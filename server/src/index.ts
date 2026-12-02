@@ -75,7 +75,7 @@ const server = createServer(async (req, res) => {
   try {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, players: game.players.size });
     if (url.pathname === "/api/map") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(req) }); return res.end(JSON.stringify(game.map)); }
-    if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10) }); }
+    if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10), gangs: await store.topGangs(5) }); }
     if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
       const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "?";
       if (limited(ip)) return json(res, 429, { error: "Too many attempts, wait a minute." });

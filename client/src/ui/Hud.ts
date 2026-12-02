@@ -18,7 +18,10 @@ export class Hud {
   jobTarget: { x: number; y: number } | null = null;
   private icons: Record<string, HTMLImageElement> = {};
   private toastTimer = 0;
-  onChat: (text: string) => void = () => {};
+  onChat: (text: string, channel: "global" | "gang" | "pm") => void = () => {};
+  onFriendsTab: () => void = () => {};
+  channel: "global" | "gang" | "pm" = "global";
+  pmTo = "";
   onFocusChange: (typing: boolean) => void = () => {};
   onZoom: (delta: number) => void = () => {};
   onEmote: (e: number) => void = () => {};
@@ -63,21 +66,21 @@ export class Hud {
       e.stopPropagation();
       if (e.key === "Enter") {
         const t = this.input.value.trim();
-        if (t) this.onChat(t);
+        if (t) this.onChat(t, this.channel);
         this.input.value = "";
         this.input.blur();
       } else if (e.key === "Escape") this.input.blur();
     });
-    const send = () => { const t = this.input.value.trim(); if (t) this.onChat(t); this.input.value = ""; this.input.blur(); };
+    const send = () => { const t = this.input.value.trim(); if (t) this.onChat(t, this.channel); this.input.value = ""; this.input.blur(); };
     this.el.querySelector(".chat .send")!.addEventListener("click", send);
     const picker = this.el.querySelector<HTMLDivElement>(".emote-picker")!;
     this.el.querySelector(".emote-btn")!.addEventListener("click", () => picker.classList.toggle("open"));
     picker.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
       this.onEmote(Number(b.dataset.e)); picker.classList.remove("open");
     }));
-    const names: Record<string, string> = { friends: "Friends", gang: "Gang", pm: "Private messages" };
     this.el.querySelectorAll<HTMLButtonElement>(".chat-tabs button").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.tab !== "global") this.addChat("", `${names[b.dataset.tab!]} chat is coming soon. You are in the global chat.`, true);
+      if (b.dataset.tab === "friends") return this.onFriendsTab();
+      this.setChannel(b.dataset.tab as "global" | "gang" | "pm");
     }));
     window.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && document.activeElement !== this.input) { e.preventDefault(); this.input.focus(); }
@@ -112,9 +115,23 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.zone.classList.remove("show"), 2600);
   }
 
-  addChat(name: string, text: string, system = false) {
+  setChannel(ch: "global" | "gang" | "pm", pmTo?: string) {
+    this.channel = ch;
+    if (pmTo !== undefined) this.pmTo = pmTo;
+    this.el.querySelectorAll<HTMLButtonElement>(".chat-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === ch));
+    this.el.querySelector(`.chat-tabs [data-tab="${ch}"]`)?.classList.remove("unread");
+    this.log.dataset.ch = ch;
+    this.input.placeholder = ch === "gang" ? "Message your gang" : ch === "pm" ? (this.pmTo ? `To ${this.pmTo} (or @name message)` : "@name message") : "Press Enter to chat";
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  addChat(name: string, text: string, system = false, ch: "global" | "gang" | "pm" = "global") {
     const line = document.createElement("div");
-    if (system) { line.className = "sys"; line.textContent = text; }
+    line.dataset.ch = ch;
+    // unread marker on the tab when the message goes to a channel you are not looking at
+    if (this.channel !== "global" && ch !== this.channel) this.el.querySelector(`.chat-tabs [data-tab="${ch}"]`)?.classList.add("unread");
+    if (ch !== "global") line.classList.add("ch-" + ch);
+    if (system) { line.classList.add("sys"); line.textContent = text; }
     else {
       const b = document.createElement("b"); b.textContent = name + ": ";
       line.append(b, document.createTextNode(text));

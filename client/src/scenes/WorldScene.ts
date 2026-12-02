@@ -32,6 +32,7 @@ export class WorldScene extends Phaser.Scene {
   private editor!: Editor;
   private admin = false;
   private miniDirty = 0;
+  private lastInviteFrom = "";
   private money = 0;
   private inv: Record<string, number> = {};
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
@@ -108,7 +109,16 @@ export class WorldScene extends Phaser.Scene {
     edBtn.addEventListener("click", () => { if (this.editor.enabled()) this.editor.toggle(); });
     document.getElementById("hud")!.append(edBtn);
     this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen(); };
-    this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.label.text);
+    this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.playerName);
+    this.menu.selfName = () => this.player.playerName;
+    this.menu.onFriend = (op, name) => this.net.send({ t: "friend", op, name });
+    this.menu.onGang = (op, a, b) => {
+      if (op === "create") this.net.send({ t: "gang", op: "create", name: a ?? "", tag: b ?? "" });
+      else if (op === "invite" || op === "kick" || op === "promote" || op === "demote") this.net.send({ t: "gang", op, name: a ?? "" });
+      else this.net.send({ t: "gang", op: op as "accept" | "decline" | "leave" | "disband" });
+    };
+    this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
+    this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
     this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.shopWin?.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
@@ -128,7 +138,17 @@ export class WorldScene extends Phaser.Scene {
       const n = Number(ev.key);
       if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
     });
-    this.hud.onChat = (text) => {
+    this.hud.onChat = (text, channel) => {
+      if (text.startsWith("/")) { this.net.send({ t: "chat", text }); return; }   // commands work from any tab
+      if (channel === "gang") { this.net.send({ t: "gchat", text }); return; }
+      if (channel === "pm") {
+        const m = /^@(\S+)\s+(.+)$/.exec(text);
+        const to = m ? m[1] : this.hud.pmTo, body = m ? m[2] : text;
+        if (!to) { this.hud.addChat("", "Write @name message to start a private chat.", true, "pm"); return; }
+        this.hud.setChannel("pm", to);
+        this.net.send({ t: "pm", to, text: body });
+        return;
+      }
       if (this.net.online) this.net.send({ t: "chat", text });
       else { this.player.say(text); this.hud.addChat(session.name, text); }
     };
@@ -199,6 +219,23 @@ export class WorldScene extends Phaser.Scene {
       case "emote": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.showEmote(m.e); break;
       case "correct": this.player.setPosition(m.x, m.y); break;
       case "teleport": this.player.setPosition(m.x, m.y); this.player.setState_(m.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); break;
+      case "social": {
+        this.menu.setSocial(m);
+        this.player.setDisplayName(this.player.playerName, m.gang?.tag);
+        if (m.invite && m.invite.from !== this.lastInviteFrom) { this.lastInviteFrom = m.invite.from; }
+        break;
+      }
+      case "pm": {
+        const mine = m.from === this.player.playerName;
+        this.hud.addChat(mine ? `→ ${m.to}` : `${m.from} →`, m.text, false, "pm");
+        if (!mine) this.hud.pmTo = this.hud.pmTo || m.from;
+        break;
+      }
+      case "gchat": {
+        if (m.from) this.hud.addChat(`[Gang] ${m.from}`, m.text, false, "gang");
+        else this.hud.addChat("", `[Gang] ${m.text}`, true, "gang");
+        break;
+      }
       case "edit": {
         const applied = applyOps(this.map, this.meta, m.ops);
         for (const a of applied) {
@@ -253,7 +290,7 @@ export class WorldScene extends Phaser.Scene {
   private applySelf(p: PlayerState) {
     this.player.setPosition(p.x, p.y);
     this.player.hp = p.hp; this.player.maxHp = p.maxHp;
-    this.player.label.setText(p.name);
+    this.player.setDisplayName(p.name, this.player.tag);
     this.hud.setHp(p.hp, p.maxHp);
     this.hud.setMoney(p.money);
     this.money = p.money;
@@ -274,6 +311,7 @@ export class WorldScene extends Phaser.Scene {
     r.tx = p.x; r.ty = p.y;
     r.ch.hp = p.hp;
     r.ch.setState_(p.dir, p.anim);
+    if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);
   }
 

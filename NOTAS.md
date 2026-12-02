@@ -145,6 +145,25 @@
   y tras reiniciar el servidor el cambio sigue ahí.
 - Pendiente: editar edificios, puertas, spawns, zonas seguras y NPCs desde el editor (ahora solo suelo y objetos).
 
+### Amigos y bandas (fase 5, primera parte) — solo cuentas registradas
+- Servidor: `server/src/social.ts` (+ métodos nuevos en `store.ts`: tablas `friends`, `blocks`, `gangs`, `gang_members`
+  en PostgreSQL; en el archivo de pruebas, listas dentro del JSON).
+- **Amigos** (Menú > pestaña de personas): añadir por nombre o desde "jugadores cerca", aceptar/rechazar, quitar,
+  punto verde si está conectado, botón "Message" para escribirle. **Bloquear**: no puede mandarte solicitudes ni privados.
+- **Mensajes privados**: pestaña Privado del chat, `@nombre mensaje` o responder al último. Los comandos `/...` funcionan desde cualquier pestaña.
+- **Bandas** (Menú > pestaña de las espadas): crear cuesta $500, nombre 3-16 y etiqueta 2-4 (únicos); rangos líder / oficial /
+  miembro; líder y oficiales invitan (a jugadores conectados, la invitación caduca en 2 min); el oficial solo expulsa miembros;
+  el líder asciende, degrada, expulsa, cede el liderazgo o disuelve; si el líder se va, hereda un oficial (o el más antiguo);
+  máximo 30 miembros. La etiqueta sale delante del nombre `[OWL] Ana` para todos. **Chat de banda** en la pestaña Banda.
+- Aviso rojo en la pestaña del chat cuando llega un mensaje a otro canal.
+- Clasificación: añadidas las 5 bandas con más miembros.
+- Los invitados ven "regístrate" en esas pestañas; el servidor también lo rechaza.
+- Probado: 4 pruebas nuevas (30 en total: amistad, bloqueos, privados, bandas con permisos y herencia, invitados) y en el
+  navegador con 3 cuentas reales (amistad, privado, crear banda, invitar, unirse, chat de banda, etiquetas).
+  La prueba encontró y se corrigió: botones con la clase `mini` del minimapa, y los comandos `/` mandados como privado.
+- No probado: con PostgreSQL real (tablas nuevas se crean solas al arrancar), en móvil real.
+- Pendiente: sede de banda solo para miembros, guerras de territorio, perfiles de jugador, moderación (denunciar).
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).

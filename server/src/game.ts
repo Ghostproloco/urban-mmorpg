@@ -7,6 +7,7 @@ import {
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
+import { Social } from "./social";
 
 export interface Conn { send(m: ServerMsg): void; close(code?: number, reason?: string): void }
 
@@ -25,13 +26,15 @@ export class Player {
   strikes = 0;              // anti-cheat corrections
   admin = false;
   inv: Record<string, number> = {};
+  tag?: string;
+  gangId?: string;
   delivery: { x: number; y: number; label: string; until: number; started: number; minMs: number; reward: number } | null = null;
   lastEcon = 0;
   constructor(public id: string, public name: string, public look: Appearance, public conn: Conn, x: number, y: number, public userId: string | null) {
     this.x = x; this.y = y;
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
-  snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look }; }
+  snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag }; }
 }
 
 export class Game {
@@ -46,8 +49,11 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
 
+  readonly social: Social;
+
   constructor(public map: MapData, private meta: WorldMeta, private store: Store) {
     this.world = new CollisionWorld(map, meta);
+    this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
     for (let ty = 0; ty < map.height; ty++) for (let tx = 0; tx < cityW; tx++) {
@@ -92,6 +98,7 @@ export class Game {
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
+    void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
 
   leave(id: string) {
@@ -99,6 +106,7 @@ export class Game {
     if (!p) return;
     this.players.delete(id);
     this.save(p);
+    void this.social.onLeave(p).catch(() => {});
     this.broadcast({ t: "left", id });
   }
 
@@ -122,6 +130,8 @@ export class Game {
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
+      case "friend": case "pm": case "gang": case "gchat":
+        void this.social.handle(p, m).catch((e) => console.error("social", e)); return;
       case "mapload": return this.onMapLoad(p, m.map);
       case "ping": return p.conn.send({ t: "pong", c: m.c, s: Date.now() });
     }
@@ -206,7 +216,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ economy
-  private wallet(p: Player, earned?: number) { p.conn.send({ t: "wallet", money: p.money, inv: p.inv, earned }); }
+  wallet(p: Player, earned?: number) { p.conn.send({ t: "wallet", money: p.money, inv: p.inv, earned }); }
   private nearShop(p: Player, id: unknown) {
     const s = this.map.shops?.find((x) => x.id === id);
     return s && !p.deadUntil && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE ? s : null;

@@ -1,4 +1,13 @@
-import { BAG_SLOTS, ITEMS } from "@urban/shared";
+import { BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+type SocialState = Extract<ServerMsg, { t: "social" }>;
+
+/** small DOM helper: never inject user-provided names as HTML */
+function el(tag: string, cls = "", text = ""): HTMLElement {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
@@ -24,6 +33,10 @@ export class Menu {
   inv = (): Record<string, number> => ({});
   onUse: (item: string) => void = () => {};
   leaderboardUrl = "";
+  social: SocialState | null = null;
+  onFriend: (op: "add" | "accept" | "decline" | "remove" | "block" | "unblock", name: string) => void = () => {};
+  onGang: (op: string, a?: string, b?: string) => void = () => {};
+  onPm: (name: string) => void = () => {};
   nearby = (): string[] => [];
   onlineUrl = "";
 
@@ -60,8 +73,147 @@ export class Menu {
   }
 
   isOpen() { return this.root.classList.contains("open"); }
+
+  private needAccount(ic: (n: string) => string) {
+    if (this.social?.account) return false;
+    this.body.innerHTML = `<div class="soon">${ic("lock")}<p class="muted">Friends and gangs are saved on your account.<br>Log out and press <b>Register</b> to create one (it's free).</p></div>`;
+    return true;
+  }
+
+  private inputRow(placeholder: string, button: string, onSubmit: (v: string) => void, max = 16) {
+    const row = el("form", "soc-add");
+    const input = el("input") as HTMLInputElement;
+    input.placeholder = placeholder; input.maxLength = max;
+    const b = el("button", "ui-btn small yellow", button) as HTMLButtonElement;
+    b.type = "submit";
+    row.append(input, b);
+    row.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value.trim(); if (v) { onSubmit(v); input.value = ""; } });
+    return row;
+  }
+
+  private renderFriends(ic: (n: string) => string) {
+    if (this.needAccount(ic)) return;
+    const s = this.social!;
+    this.body.innerHTML = "";
+    this.body.append(this.inputRow("Add friend by name", "Add", (v) => this.onFriend("add", v)));
+    const incoming = s.friends.filter((f) => f.status === "incoming");
+    if (incoming.length) {
+      this.body.append(el("p", "soc-h", "Friend requests"));
+      for (const f of incoming) {
+        const li = el("div", "soc-row");
+        li.append(el("span", "soc-name", f.name));
+        const ok = el("button", "sbtn ok", "Accept"), no = el("button", "sbtn", "Decline");
+        ok.addEventListener("click", () => this.onFriend("accept", f.name));
+        no.addEventListener("click", () => this.onFriend("decline", f.name));
+        li.append(ok, no);
+        this.body.append(li);
+      }
+    }
+    const friends = s.friends.filter((f) => f.status !== "incoming");
+    this.body.append(el("p", "soc-h", `Friends (${friends.filter((f) => f.status === "friend").length})`));
+    if (!friends.length) this.body.append(el("p", "muted", "No friends yet. Add someone by name."));
+    for (const f of friends) {
+      const li = el("div", "soc-row");
+      const dot = el("i", "dot" + (f.online ? " on" : ""));
+      li.append(dot, el("span", "soc-name", f.name));
+      if (f.status === "outgoing") li.append(el("span", "muted", "pending"));
+      else if (f.online) { const pm = el("button", "sbtn ok", "Message"); pm.addEventListener("click", () => { this.toggle(false); this.onPm(f.name); }); li.append(pm); }
+      const rm = el("button", "sbtn", f.status === "outgoing" ? "Cancel" : "Remove");
+      rm.addEventListener("click", () => this.onFriend("remove", f.name));
+      const bl = el("button", "sbtn red", "Block");
+      bl.addEventListener("click", () => { if (confirm(`Block ${f.name}?`)) this.onFriend("block", f.name); });
+      li.append(rm, bl);
+      this.body.append(li);
+    }
+    const near = this.nearby();
+    if (near.length) {
+      this.body.append(el("p", "soc-h", "Players near you"));
+      for (const n of near) {
+        const li = el("div", "soc-row");
+        li.append(el("span", "soc-name", n));
+        if (!s.friends.some((f) => f.name === n)) { const add = el("button", "sbtn ok", "Add friend"); add.addEventListener("click", () => this.onFriend("add", n)); li.append(add); }
+        this.body.append(li);
+      }
+    }
+    if (s.blocked.length) {
+      this.body.append(el("p", "soc-h", "Blocked"));
+      for (const n of s.blocked) {
+        const li = el("div", "soc-row");
+        li.append(el("span", "soc-name", n));
+        const ub = el("button", "sbtn", "Unblock"); ub.addEventListener("click", () => this.onFriend("unblock", n));
+        li.append(ub); this.body.append(li);
+      }
+    }
+  }
+
+  private renderGang(ic: (n: string) => string) {
+    if (this.needAccount(ic)) return;
+    const s = this.social!;
+    this.body.innerHTML = "";
+    if (s.invite) {
+      const box = el("div", "soc-invite");
+      box.append(el("span", "", `${s.invite.from} invited you to [${s.invite.tag}] ${s.invite.gang}`));
+      const ok = el("button", "sbtn ok", "Join"), no = el("button", "sbtn", "Decline");
+      ok.addEventListener("click", () => this.onGang("accept"));
+      no.addEventListener("click", () => this.onGang("decline"));
+      box.append(ok, no);
+      this.body.append(box);
+    }
+    const g = s.gang;
+    if (!g) {
+      this.body.append(el("p", "big", "Create your own gang"));
+      const f = el("form", "gang-create");
+      const name = el("input") as HTMLInputElement; name.placeholder = "Gang name (3-16)"; name.maxLength = 16;
+      const tag = el("input") as HTMLInputElement; tag.placeholder = "TAG"; tag.maxLength = 4; tag.className = "tag-in";
+      tag.addEventListener("input", () => { tag.value = tag.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+      const b = el("button", "ui-btn small yellow", `Create · $${GANG_PRICE}`) as HTMLButtonElement; b.type = "submit";
+      f.append(name, tag, b);
+      f.addEventListener("submit", (e) => { e.preventDefault(); this.onGang("create", name.value.trim(), tag.value.trim()); });
+      this.body.append(f);
+      this.body.append(el("p", "muted", "Your tag appears before your name. You can invite up to 29 members and chat in the Gang tab of the chat."));
+      return;
+    }
+    const head = el("div", "gang-head");
+    head.append(el("b", "gang-tag", `[${g.tag}]`), el("span", "gang-name", g.name), el("span", "gang-rank", g.rank));
+    this.body.append(head);
+    const canInvite = g.rank === "leader" || g.rank === "officer";
+    if (canInvite) this.body.append(this.inputRow("Invite player (online)", "Invite", (v) => this.onGang("invite", v)));
+    this.body.append(el("p", "soc-h", `Members (${g.members.length})`));
+    for (const m of g.members) {
+      const li = el("div", "soc-row");
+      li.append(el("i", "dot" + (m.online ? " on" : "")), el("span", "soc-name", m.name), el("span", "rank r-" + m.rank, m.rank));
+      const me = m.rank === g.rank && m.name === (this.selfName?.() ?? "");
+      if (!me) {
+        if (g.rank === "leader" && m.rank !== "leader") {
+          const up = el("button", "sbtn ok", m.rank === "officer" ? "Make leader" : "Promote");
+          up.addEventListener("click", () => { if (m.rank !== "officer" || confirm(`Give leadership to ${m.name}?`)) this.onGang("promote", m.name); });
+          li.append(up);
+          if (m.rank === "officer") { const dn = el("button", "sbtn", "Demote"); dn.addEventListener("click", () => this.onGang("demote", m.name)); li.append(dn); }
+        }
+        if ((g.rank === "leader" && m.rank !== "leader") || (g.rank === "officer" && m.rank === "member")) {
+          const k = el("button", "sbtn red", "Kick"); k.addEventListener("click", () => { if (confirm(`Kick ${m.name}?`)) this.onGang("kick", m.name); }); li.append(k);
+        }
+      }
+      this.body.append(li);
+    }
+    const leave = el("button", "ui-btn red", g.rank === "leader" && g.members.length === 1 ? "Leave (deletes gang)" : "Leave gang");
+    leave.addEventListener("click", () => { if (confirm("Leave the gang?")) this.onGang("leave"); });
+    this.body.append(leave);
+    if (g.rank === "leader" && g.members.length > 1) {
+      const d = el("button", "ui-btn", "Disband");
+      d.addEventListener("click", () => { if (confirm(`Disband [${g.tag}] ${g.name} for everyone?`)) this.onGang("disband"); });
+      this.body.append(d);
+    }
+  }
+  selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
   refresh() { if (this.isOpen() && this.tab === "bag") this.show("bag"); }
+  /** social data changed: re-render friends / gang tabs if visible */
+  setSocial(s: SocialState) {
+    this.social = s;
+    if (this.isOpen() && (this.tab === "people" || this.tab === "fight")) this.show(this.tab);
+  }
+  open(tab: Tab) { this.tab = tab; this.toggle(true); }
 
   toggle(open = !this.isOpen()) {
     this.root.classList.toggle("open", open);
@@ -72,8 +224,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { bag: "Backpack", fight: "Controls", people: "Players", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { bag: "bag", fight: "energy", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "bag") {
@@ -99,6 +251,10 @@ export class Menu {
         ? "Tap an item to use it."
         : "Your backpack is empty. Buy food at the cafe, restaurant or hospital. Earn money collecting trash or delivering pizza.";
     } else if (t === "fight") {
+      this.renderGang(ic);
+    } else if (t === "people") {
+      this.renderFriends(ic);
+    } else if (t === "controls" as Tab) {
       this.body.innerHTML = `
         <table class="keys">
           <tr><td>${ic("map")}Move</td><td><kbd>WASD</kbd> / arrows · joystick</td></tr>
@@ -111,7 +267,7 @@ export class Menu {
           <tr><td>${ic("bag")}Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag button</td></tr>
         </table>
         <p class="muted">Fighting is disabled in safe zones (plaza, civic center).</p>`;
-    } else if (t === "people") {
+    } else if (t === "nearby" as Tab) {
       const near = this.nearby();
       this.body.innerHTML = `<p class="big">${ic("city")}<b class="online">…</b> players online</p>
         <p class="muted">Nearby:</p><ul class="people"></ul>`;
@@ -124,7 +280,7 @@ export class Menu {
     } else if (t === "trophy") {
       this.body.innerHTML = `<p class="big">${ic("trophy")}Richest players</p><ol class="lb"><li class="muted">Loading...</li></ol>
         <p class="muted">Registered accounts only. Guests are not saved.</p>`;
-      fetch(this.leaderboardUrl).then((r) => r.json()).then((d: { rich: { name: string; money: number }[] }) => {
+      fetch(this.leaderboardUrl).then((r) => r.json()).then((d: { rich: { name: string; money: number }[]; gangs?: { name: string; tag: string; members: number }[] }) => {
         const ol = this.body.querySelector(".lb"); if (!ol) return;
         ol.innerHTML = d.rich.length ? "" : `<li class="muted">No accounts yet.</li>`;
         d.rich.forEach((r, i) => {
@@ -133,11 +289,33 @@ export class Menu {
           li.querySelector("span")!.textContent = r.name;
           ol.append(li);
         });
+        if (d.gangs?.length) {
+          const h = el("p", "big"); h.innerHTML = `${ic("gang")}Biggest gangs`;
+          const gl = el("ol", "lb");
+          for (const g of d.gangs) {
+            const li = el("li");
+            li.append(el("b", "gang-tag", `[${g.tag}]`), el("span", "", g.name), el("b", "", `${g.members} members`));
+            gl.append(li);
+          }
+          ol.after(h, gl);
+        }
       }).catch(() => { const ol = this.body.querySelector(".lb"); if (ol) ol.innerHTML = `<li class="muted">Offline.</li>`; });
     } else {
       const row = (k: keyof Settings, label: string, icon: string) =>
         `<label class="set"><span>${ic(icon)}${label}</span><input type="checkbox" data-k="${k}" ${this.settings[k] ? "checked" : ""}/><i></i></label>`;
       this.body.innerHTML = `${row("names", "Show player names", "user")}${row("minimap", "Show minimap", "map")}${row("chat", "Show chat", "bell")}${row("night", "Day / night lighting", "lamp")}
+        <details class="controls"><summary>${ic("energy")}Controls</summary>
+        <table class="keys">
+          <tr><td>Move</td><td><kbd>WASD</kbd> / arrows · joystick</td></tr>
+          <tr><td>Run</td><td><kbd>Shift</kbd> · shoe</td></tr>
+          <tr><td>Punch</td><td><kbd>Space</kbd> · fist</td></tr>
+          <tr><td>Interact</td><td><kbd>E</kbd> · hand</td></tr>
+          <tr><td>Sit</td><td><kbd>X</kbd> · chair</td></tr>
+          <tr><td>Chat</td><td><kbd>Enter</kbd> · chat button</td></tr>
+          <tr><td>Emotes</td><td><kbd>1</kbd>–<kbd>8</kbd> · heart</td></tr>
+          <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag</td></tr>
+          <tr><td>Private msg</td><td><kbd>@name message</kbd> in the Private tab</td></tr>
+        </table></details>
         <button class="ui-btn red logout">${ic("logout")}Log out</button>`;
       this.body.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((c) => c.addEventListener("change", () => {
         this.settings = { ...this.settings, [c.dataset.k!]: c.checked };

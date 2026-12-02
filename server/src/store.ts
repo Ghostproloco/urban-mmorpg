@@ -8,6 +8,10 @@ export interface UserRow {
   x: number | null; y: number | null; hp: number; money: number; look: Appearance; created: number;
   inv?: Record<string, number>;
 }
+export type Rank = "leader" | "officer" | "member";
+export interface FriendRow { a: string; b: string; ok: boolean }          // a = who asked
+export interface GangRow { id: string; name: string; tag: string; created: number; members: Record<string, Rank> }
+
 export interface Progress { x: number; y: number; hp: number; money: number; inv: Record<string, number>; look: Appearance }
 
 export interface Store {
@@ -19,16 +23,31 @@ export interface Store {
   topMoney(n: number): Promise<{ name: string; money: number }[]>;
   createSession(token: string, userId: string): Promise<void>;
   sessionUser(token: string): Promise<string | null>;
+  // ---- friends & blocks ----
+  friendRows(uid: string): Promise<FriendRow[]>;
+  setFriend(a: string, b: string, ok: boolean | null): Promise<void>;   // null = delete (either direction)
+  blocksOf(uid: string): Promise<string[]>;
+  setBlock(by: string, who: string, on: boolean): Promise<void>;
+  namesOf(ids: string[]): Promise<Record<string, string>>;
+  // ---- gangs ----
+  gangOf(uid: string): Promise<GangRow | null>;
+  gangById(id: string): Promise<GangRow | null>;
+  gangTaken(name: string, tag: string): Promise<boolean>;
+  createGang(name: string, tag: string, leader: string): Promise<GangRow>;
+  setRank(gangId: string, uid: string, rank: Rank | null): Promise<void>;
+  deleteGang(id: string): Promise<void>;
+  topGangs(n: number): Promise<{ name: string; tag: string; members: number }[]>;
 }
 
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 export class FileStore implements Store {
-  private data = { users: [] as UserRow[], sessions: {} as Record<string, { user: string; exp: number }> };
+  private data = { users: [] as UserRow[], sessions: {} as Record<string, { user: string; exp: number }>,
+    friends: [] as FriendRow[], blocks: [] as { by: string; who: string }[], gangs: [] as GangRow[] };
   private timer: NodeJS.Timeout | null = null;
   constructor(private file: string) {}
   async init() {
-    if (existsSync(this.file)) this.data = JSON.parse(readFileSync(this.file, "utf8"));
+    if (existsSync(this.file)) this.data = { ...this.data, ...JSON.parse(readFileSync(this.file, "utf8")) };
   }
   private flush() {
     if (this.timer) return;
@@ -58,6 +77,43 @@ export class FileStore implements Store {
     const s = this.data.sessions[token];
     return s && s.exp > Date.now() ? s.user : null;
   }
+  async friendRows(uid: string) { return this.data.friends.filter((f) => f.a === uid || f.b === uid).map((f) => ({ ...f })); }
+  async setFriend(a: string, b: string, ok: boolean | null) {
+    this.data.friends = this.data.friends.filter((f) => !((f.a === a && f.b === b) || (f.a === b && f.b === a)));
+    if (ok !== null) this.data.friends.push({ a, b, ok });
+    this.flush();
+  }
+  async blocksOf(uid: string) { return this.data.blocks.filter((x) => x.by === uid).map((x) => x.who); }
+  async setBlock(by: string, who: string, on: boolean) {
+    this.data.blocks = this.data.blocks.filter((x) => !(x.by === by && x.who === who));
+    if (on) this.data.blocks.push({ by, who });
+    this.flush();
+  }
+  async namesOf(ids: string[]) {
+    const out: Record<string, string> = {};
+    for (const u of this.data.users) if (ids.includes(u.id)) out[u.id] = u.name;
+    return out;
+  }
+  async gangOf(uid: string) { const g = this.data.gangs.find((x) => uid in x.members); return g ? structuredClone(g) : null; }
+  async gangById(id: string) { const g = this.data.gangs.find((x) => x.id === id); return g ? structuredClone(g) : null; }
+  async gangTaken(name: string, tag: string) {
+    return this.data.gangs.some((g) => g.name.toLowerCase() === name.toLowerCase() || g.tag === tag);
+  }
+  async createGang(name: string, tag: string, leader: string) {
+    const g: GangRow = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, tag, created: Date.now(), members: { [leader]: "leader" } };
+    this.data.gangs.push(g); this.flush();
+    return structuredClone(g);
+  }
+  async setRank(gangId: string, uid: string, rank: Rank | null) {
+    const g = this.data.gangs.find((x) => x.id === gangId); if (!g) return;
+    if (rank) g.members[uid] = rank; else delete g.members[uid];
+    this.flush();
+  }
+  async deleteGang(id: string) { this.data.gangs = this.data.gangs.filter((g) => g.id !== id); this.flush(); }
+  async topGangs(n: number) {
+    return this.data.gangs.map((g) => ({ name: g.name, tag: g.tag, members: Object.keys(g.members).length }))
+      .sort((a, b) => b.members - a.members).slice(0, n);
+  }
 }
 
 export class PgStore implements Store {
@@ -76,6 +132,19 @@ export class PgStore implements Store {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS inv JSONB NOT NULL DEFAULT '{}';
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires TIMESTAMPTZ NOT NULL);
+      CREATE TABLE IF NOT EXISTS friends (
+        a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ok BOOLEAN NOT NULL DEFAULT false, PRIMARY KEY (a, b));
+      CREATE TABLE IF NOT EXISTS blocks (
+        by_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, who_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (by_id, who_id));
+      CREATE TABLE IF NOT EXISTS gangs (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, tag TEXT NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT now());
+      CREATE UNIQUE INDEX IF NOT EXISTS gangs_name_lower ON gangs (lower(name));
+      CREATE UNIQUE INDEX IF NOT EXISTS gangs_tag ON gangs (tag);
+      CREATE TABLE IF NOT EXISTS gang_members (
+        gang_id TEXT NOT NULL REFERENCES gangs(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        rank TEXT NOT NULL, PRIMARY KEY (user_id));
     `);
   }
   private row(r: Record<string, unknown> | undefined): UserRow | null {
@@ -104,6 +173,57 @@ export class PgStore implements Store {
   async sessionUser(token: string) {
     const r = await this.pool.query("SELECT user_id FROM sessions WHERE token=$1 AND expires > now()", [token]);
     return (r.rows[0]?.user_id as string) ?? null;
+  }
+  async friendRows(uid: string) {
+    const r = await this.pool.query("SELECT a, b, ok FROM friends WHERE a=$1 OR b=$1", [uid]);
+    return r.rows as FriendRow[];
+  }
+  async setFriend(a: string, b: string, ok: boolean | null) {
+    await this.pool.query("DELETE FROM friends WHERE (a=$1 AND b=$2) OR (a=$2 AND b=$1)", [a, b]);
+    if (ok !== null) await this.pool.query("INSERT INTO friends (a, b, ok) VALUES ($1, $2, $3)", [a, b, ok]);
+  }
+  async blocksOf(uid: string) {
+    return (await this.pool.query("SELECT who_id FROM blocks WHERE by_id=$1", [uid])).rows.map((x) => x.who_id as string);
+  }
+  async setBlock(by: string, who: string, on: boolean) {
+    if (on) await this.pool.query("INSERT INTO blocks (by_id, who_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [by, who]);
+    else await this.pool.query("DELETE FROM blocks WHERE by_id=$1 AND who_id=$2", [by, who]);
+  }
+  async namesOf(ids: string[]) {
+    if (!ids.length) return {};
+    const r = await this.pool.query("SELECT id, name FROM users WHERE id = ANY($1)", [ids]);
+    return Object.fromEntries(r.rows.map((x) => [x.id as string, x.name as string]));
+  }
+  private async gangRow(id: string | undefined): Promise<GangRow | null> {
+    if (!id) return null;
+    const g = (await this.pool.query("SELECT * FROM gangs WHERE id=$1", [id])).rows[0];
+    if (!g) return null;
+    const m = await this.pool.query("SELECT user_id, rank FROM gang_members WHERE gang_id=$1", [id]);
+    return { id: g.id, name: g.name, tag: g.tag, created: new Date(g.created).getTime(),
+      members: Object.fromEntries(m.rows.map((x) => [x.user_id as string, x.rank as Rank])) };
+  }
+  async gangOf(uid: string) {
+    const r = await this.pool.query("SELECT gang_id FROM gang_members WHERE user_id=$1", [uid]);
+    return this.gangRow(r.rows[0]?.gang_id);
+  }
+  async gangById(id: string) { return this.gangRow(id); }
+  async gangTaken(name: string, tag: string) {
+    return (await this.pool.query("SELECT 1 FROM gangs WHERE lower(name)=lower($1) OR tag=$2", [name, tag])).rowCount! > 0;
+  }
+  async createGang(name: string, tag: string, leader: string) {
+    const id = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    await this.pool.query("INSERT INTO gangs (id, name, tag) VALUES ($1, $2, $3)", [id, name, tag]);
+    await this.pool.query("INSERT INTO gang_members (gang_id, user_id, rank) VALUES ($1, $2, 'leader')", [id, leader]);
+    return (await this.gangRow(id))!;
+  }
+  async setRank(gangId: string, uid: string, rank: Rank | null) {
+    if (rank) await this.pool.query("INSERT INTO gang_members (gang_id, user_id, rank) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET gang_id=$1, rank=$3", [gangId, uid, rank]);
+    else await this.pool.query("DELETE FROM gang_members WHERE gang_id=$1 AND user_id=$2", [gangId, uid]);
+  }
+  async deleteGang(id: string) { await this.pool.query("DELETE FROM gangs WHERE id=$1", [id]); }
+  async topGangs(n: number) {
+    const r = await this.pool.query("SELECT g.name, g.tag, count(m.user_id)::int AS members FROM gangs g LEFT JOIN gang_members m ON m.gang_id=g.id GROUP BY g.id ORDER BY members DESC LIMIT $1", [n]);
+    return r.rows.map((x) => ({ name: x.name as string, tag: x.tag as string, members: Number(x.members) }));
   }
 }
 

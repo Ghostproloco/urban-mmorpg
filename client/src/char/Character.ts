@@ -37,8 +37,11 @@ export class Character extends Phaser.GameObjects.Container {
   private actionUntil = 0;    // attack animation lock
   look: Appearance;
 
+  playerName: string;
+  tag = "";
   constructor(scene: Phaser.Scene, x: number, y: number, name: string, look: Appearance, private meta: CharMeta, isLocal = false) {
     super(scene, x, y);
+    this.playerName = name;
     this.look = look;
     this.shadow = scene.add.ellipse(0, -1, 26, 9, 0x000000, 0.32);
     this.body_ = scene.add.sprite(0, 0, `body_${look.body}`, 0)
@@ -53,6 +56,11 @@ export class Character extends Phaser.GameObjects.Container {
     scene.add.existing(this);
     this.nextBlink = scene.time.now + 1500 + Math.random() * 3000;
     this.refresh(0);
+  }
+
+  setDisplayName(name: string, tag?: string) {
+    this.playerName = name; this.tag = tag ?? "";
+    this.label.setText(this.tag ? `[${this.tag}] ${name}` : name);
   }
 
   setLook(look: Appearance) {

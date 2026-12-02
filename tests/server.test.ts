@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import type { MapData, ServerMsg, WorldMeta } from "../shared/src";
+import type { ClientMsg, MapData, ServerMsg, WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -227,5 +227,91 @@ describe("map editor (admins only)", () => {
     expect(c.got.some((m) => m.t === "reload")).toBe(false);
     game.handle(p, { t: "mapload", map: fresh() });
     expect(c.got.some((m) => m.t === "reload")).toBe(true);
+  });
+});
+
+describe("friends, blocks, PMs and gangs", () => {
+  const setup = async () => {
+    const file = `/tmp/urban-test-social-${Math.random().toString(36).slice(2)}.json`;
+    const store = new FileStore(file); await store.init();
+    const game = new Game(map, meta, store);
+    const mk = async (name: string) => {
+      const u = await store.createUser(name, "x", { head: "default", body: "default" });
+      const c = fakeConn();
+      const p = new Player(`p_${u.id}`, name, u.look, c, map.spawns[0].x, map.spawns[0].y, u.id);
+      p.money = 1000; game.join(p); await new Promise((r) => setTimeout(r, 5));
+      return { p, c, u };
+    };
+    const A = await mk("Ana"), B = await mk("Bob"), C = await mk("Cid");
+    const s = (who: { p: Player }, m: ClientMsg) => game.social.handle(who.p, m);
+    const last = (who: { c: ReturnType<typeof fakeConn> }) => [...who.c.got].reverse().find((m) => m.t === "social") as Extract<ServerMsg, { t: "social" }>;
+    return { game, store, A, B, C, s, last };
+  };
+
+  it("friend request -> accept, with online status on both sides", async () => {
+    const { A, B, s, last } = await setup();
+    await s(A, { t: "friend", op: "add", name: "Bob" });
+    expect(last(B).friends).toEqual([{ name: "Ana", online: true, status: "incoming" }]);
+    expect(last(A).friends[0].status).toBe("outgoing");
+    await s(B, { t: "friend", op: "accept", name: "Ana" });
+    expect(last(A).friends[0]).toEqual({ name: "Bob", online: true, status: "friend" });
+    await s(A, { t: "friend", op: "remove", name: "Bob" });
+    expect(last(B).friends).toEqual([]);
+  });
+
+  it("blocking stops requests and private messages", async () => {
+    const { A, B, s } = await setup();
+    await s(B, { t: "friend", op: "block", name: "Ana" });
+    await s(A, { t: "friend", op: "add", name: "Bob" });
+    expect(B.c.got.some((m) => m.t === "social" && m.friends.length)).toBe(false);
+    A.p.lastChat = 0;
+    await s(A, { t: "pm", to: "Bob", text: "hi" });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(B.c.got.some((m) => m.t === "pm")).toBe(false);
+    await s(B, { t: "friend", op: "unblock", name: "Ana" });
+    A.p.lastChat = 0;
+    await s(A, { t: "pm", to: "Bob", text: "hi again" });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(B.c.got.find((m) => m.t === "pm")).toEqual({ t: "pm", from: "Ana", to: "Bob", text: "hi again" });
+  });
+
+  it("gangs: create costs money, invite/accept, ranks, gang chat, leadership hand-over", async () => {
+    const { A, B, C, s, last } = await setup();
+    await s(A, { t: "gang", op: "create", name: "x", tag: "!!" });            // invalid
+    expect(A.p.tag).toBeUndefined();
+    await s(A, { t: "gang", op: "create", name: "Night Owls", tag: "owl" });
+    expect(A.p.tag).toBe("OWL"); expect(A.p.money).toBe(500);
+    await s(B, { t: "gang", op: "create", name: "night owls", tag: "NO" });   // name taken
+    expect(B.p.tag).toBeUndefined();
+    await s(B, { t: "gang", op: "invite", name: "Cid" });                     // not in a gang
+    await s(A, { t: "gang", op: "invite", name: "Bob" });
+    expect(last(B).invite).toEqual({ gang: "Night Owls", tag: "OWL", from: "Ana" });
+    await s(B, { t: "gang", op: "accept" });
+    expect(B.p.tag).toBe("OWL");
+    expect(last(A).gang!.members.map((m) => m.name)).toEqual(["Ana", "Bob"]);
+    await s(B, { t: "gang", op: "invite", name: "Cid" });                     // members can't invite
+    expect(last(C).invite).toBeNull();
+    await s(A, { t: "gang", op: "promote", name: "Bob" });
+    expect(last(B).gang!.rank).toBe("officer");
+    await s(B, { t: "gang", op: "kick", name: "Ana" });                       // officer can't kick leader
+    expect(last(A).gang).not.toBeNull();
+    B.p.lastChat = 0; C.p.lastChat = 0;
+    await s(B, { t: "gchat", text: "meet at HQ" });
+    expect(A.c.got.some((m) => m.t === "gchat" && m.text === "meet at HQ")).toBe(true);
+    expect(C.c.got.some((m) => m.t === "gchat")).toBe(false);
+    await s(A, { t: "gang", op: "leave" });                                   // leader leaves -> officer takes over
+    expect(last(B).gang!.rank).toBe("leader");
+    expect(A.p.tag).toBeUndefined();
+    expect(B.p.snap().tag).toBe("OWL");
+  });
+
+  it("guests can't use friends or gangs", async () => {
+    const game = new Game(map, meta, new FileStore("/tmp/urban-test-social-guest.json"));
+    const c = fakeConn();
+    const g = new Player("g1", "Guest1", { head: "default", body: "default" }, c, map.spawns[0].x, map.spawns[0].y, null);
+    game.join(g);
+    await game.social.handle(g, { t: "gang", op: "create", name: "Guests", tag: "GST" });
+    expect(g.tag).toBeUndefined();
+    expect(c.got.some((m) => m.t === "notice" && /account/.test(m.text))).toBe(true);
   });
 });

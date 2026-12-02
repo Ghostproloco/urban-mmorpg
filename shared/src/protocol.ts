@@ -18,12 +18,21 @@ export type ClientMsg =
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
   | { t: "mapload"; map: MapData }
+  | { t: "friend"; op: "add" | "accept" | "decline" | "remove" | "block" | "unblock"; name: string }
+  | { t: "pm"; to: string; text: string }
+  | { t: "gang"; op: "create"; name: string; tag: string }
+  | { t: "gang"; op: "invite" | "kick" | "promote" | "demote"; name: string }
+  | { t: "gang"; op: "accept" | "decline" | "leave" | "disband" }
+  | { t: "gchat"; text: string }
   | { t: "ping"; c: number };
 
 export interface Pickup { id: number; x: number; y: number }
+export interface FriendInfo { name: string; online: boolean; status: "friend" | "incoming" | "outgoing" }
+export interface GangInfo { name: string; tag: string; rank: "leader" | "officer" | "member"; members: { name: string; rank: "leader" | "officer" | "member"; online: boolean }[] }
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
+  tag?: string;
 }
 
 export type ServerMsg =
@@ -41,6 +50,9 @@ export type ServerMsg =
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }
+  | { t: "social"; account: boolean; friends: FriendInfo[]; blocked: string[]; gang: GangInfo | null; invite: { gang: string; tag: string; from: string } | null }
+  | { t: "pm"; from: string; to: string; text: string }
+  | { t: "gchat"; from: string; text: string }
   | { t: "correct"; x: number; y: number; seq: number }
   | { t: "hit"; target: string; from: string; dmg: number; hp: number }
   | { t: "died"; id: string }
@@ -63,3 +75,8 @@ export const RESPAWN_MS = 5000;
 export const CHAT_MAX = 140;
 export const EMOTES = ["heart", "laugh", "angry", "question", "exclaim", "music", "sleep", "money"] as const;
 export const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
+export const GANG_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _]{1,14}[A-Za-z0-9]$/;
+export const GANG_TAG_RE = /^[A-Z0-9]{2,4}$/;
+export const GANG_PRICE = 500;
+export const GANG_MAX = 30;
+export const FRIENDS_MAX = 100;
