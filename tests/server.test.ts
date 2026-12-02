@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import type { ClientMsg, MapData, ServerMsg, WorldMeta } from "../shared/src";
+import { cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -94,6 +94,28 @@ describe("game rules", () => {
   });
   it("filters blocked words", () => {
     expect(filterChat("you retard")).toBe("you ******");
+  });
+});
+
+describe("industrial base", () => {
+  it("requires a single gang to hold the open point, and pauses when contested", () => {
+    const game = new Game(map, meta, new FileStore("/tmp/urban-base-test.json"));
+    const point = cityBase(map, game.world)!;
+    expect(point).toBeTruthy();
+    const aConn = fakeConn(), bConn = fakeConn();
+    const a = new Player("ba", "Alpha", { head: "default", body: "default" }, aConn, point.x, point.y, null);
+    const b = new Player("bb", "Bravo", { head: "default", body: "default" }, bConn, point.x, point.y, null);
+    game.join(a); game.join(b);
+    a.gangId = "one"; a.tag = "ONE"; b.gangId = "two"; b.tag = "TWO";
+    const tick = () => (game as unknown as { tickBase(): void }).tickBase();
+    for (let i = 0; i < 7; i++) tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", challenger: null, progress: 0 });
+    b.x += 200;
+    for (let i = 0; i < 11; i++) tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: null, progress: 11 });
+    tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: "one", tag: "ONE", progress: 0 });
+    game.leave(a.id); game.leave(b.id);
   });
 });
 

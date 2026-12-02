@@ -61,6 +61,7 @@ export type ServerMsg =
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }
   | { t: "social"; account: boolean; friends: FriendInfo[]; blocked: string[]; gang: GangInfo | null; invite: { gang: string; tag: string; from: string } | null }
+  | { t: "base"; owner: string | null; tag: string | null; challenger: string | null; progress: number; required: number }
   | { t: "pm"; from: string; to: string; text: string }
   | { t: "gchat"; from: string; text: string }
   | { t: "correct"; x: number; y: number; seq: number }
