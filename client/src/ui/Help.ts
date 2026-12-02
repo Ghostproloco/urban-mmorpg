@@ -21,17 +21,17 @@ export function showHelp() {
     row("btn_punch", "<b>Fist</b>: punch (not in safe zones)."),
     row("btn_hand", "<b>Hand</b>: enter doors, open shops, pick up trash, deliver pizza."),
     row("btn_run", "<b>Shoe</b>: tap to switch running on or off."),
-    row("btn_sit", "<b>Chair</b>: sit down."),
+    row("btn_sit", "<b>Bench</b>: use the hand near a bench to sit or stand."),
     row("btn_chat", "<b>Chat</b>: opens the chat at the top. Tap it again to close."),
-    row("btn_bag", "<b>Bag</b> (top right): backpack, friends, gang, settings."),
+    row("btn_bag", "<b>Phone</b> (top right): backpack, friends, gang, settings."),
     row("emote_0", "In the chat, the <b>heart</b> opens the emotes."),
   ] : [
     row("btn_run", "<b>WASD</b> / arrows: move · <b>Shift</b>: run"),
     row("btn_punch", "<b>Space</b>: punch (not in safe zones)"),
     row("btn_hand", "<b>E</b>: doors, shops, trash, deliveries"),
-    row("btn_sit", "<b>X</b>: sit"),
+    row("btn_sit", "<b>E</b> near a bench: sit or stand"),
     row("btn_chat", "<b>Enter</b>: chat · <b>1-8</b>: emotes"),
-    row("btn_bag", "<b>I</b> / <b>Tab</b>: menu · <b>Esc</b>: close"),
+    row("btn_bag", "<b>I</b> / <b>Tab</b>: phone · <b>Esc</b>: close"),
   ];
   const tips = [
     "Earn money: pick up trash bags (+$15) or deliver pizzas from a restaurant.",

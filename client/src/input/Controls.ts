@@ -1,11 +1,11 @@
 import Phaser from "phaser";
 import { isTouchDevice } from "../device";
 
-export type Action = "up" | "down" | "left" | "right" | "run" | "interact" | "attack" | "sit";
+export type Action = "up" | "down" | "left" | "right" | "run" | "interact" | "attack";
 
 const DEFAULT_BINDINGS: Record<Action, string[]> = {
   up: ["W", "UP"], down: ["S", "DOWN"], left: ["A", "LEFT"], right: ["D", "RIGHT"],
-  run: ["SHIFT"], interact: ["E"], attack: ["SPACE"], sit: ["X"],
+  run: ["SHIFT"], interact: ["E"], attack: ["SPACE"],
 };
 
 const STORAGE_KEY = "urban.bindings";
@@ -70,7 +70,6 @@ export class Controls {
       <div id="joy"><div id="joy-knob"></div></div>
       <div id="btns">
         <button data-a="chat" class="tb b-chat" aria-label="Chat"></button>
-        <button data-a="sit" class="tb b-sit" aria-label="Sit"></button>
         <button data-a="run" class="tb b-run" aria-label="Run"></button>
         <button data-a="interact" class="tb b-hand" aria-label="Interact"></button>
         <button data-a="attack" class="tb b-punch" aria-label="Punch"></button>

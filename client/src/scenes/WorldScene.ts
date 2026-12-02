@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, applyOps, WEAPONS,
+  type Pickup, applyOps, WEAPONS, cityBase,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -58,6 +58,9 @@ export class WorldScene extends Phaser.Scene {
   private serverTimeOffset = 0;
   private dead = false;
   private sitting = false;
+  private baseTitle?: Phaser.GameObjects.Text;
+  private baseRing?: Phaser.GameObjects.Arc;
+  private npcs: { ch: Character; x: number; y: number; line: string }[] = [];
 
   constructor() { super("world"); }
 
@@ -72,6 +75,7 @@ export class WorldScene extends Phaser.Scene {
 
     const spawn = this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)];
     this.player = new Character(this, spawn.x, spawn.y, session.name, session.look, this.chars, true);
+    this.buildCityLife();
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile);
@@ -105,7 +109,11 @@ export class WorldScene extends Phaser.Scene {
       if (this.editor.active || this.panel.isOpen() || this.menu.isOpen() || this.shopWin.isOpen()) return;
       const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const all = [{ id: this.myId, ch: this.player }, ...[...this.remotes].map(([id, r]) => ({ id, ch: r.ch }))];
-      const hit = all.filter(({ ch }) => Math.abs(ch.x - pt.x) < 27 && pt.y >= ch.y - 78 && pt.y <= ch.y + 12)
+      const bench = this.nearestBench(pt.x, pt.y, 30);
+      if (bench && Math.hypot(this.player.x - bench.x, this.player.y - bench.y) < 60) {
+        this.sitting = !this.sitting; return;
+      }
+      const hit = all.filter(({ ch }) => Math.abs(ch.x - pt.x) < 21 && pt.y >= ch.y - 55 && pt.y <= ch.y + 12)
         .sort((a, b) => Math.abs(a.ch.x - pt.x) - Math.abs(b.ch.x - pt.x))[0];
       if (hit?.id && this.net.online) this.net.send({ t: "profile", id: hit.id });
     });
@@ -186,7 +194,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud.setHp(100, 100);
     const touch = isTouchDevice();
     if (touch && !helpSeen()) setTimeout(showHelp, 1200);
-    this.hud.addChat("", touch ? "Welcome! Joystick to move, hand for doors and shops, bag (top right) for the menu, speech bubble to chat." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
+    this.hud.addChat("", touch ? "Welcome! Joystick to move, hand to interact, phone for friends and gang. Use the hand near a bench to sit." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }
@@ -231,6 +239,39 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.zoomTo(this.zoomLevel, 150, "Linear", false, (_c: unknown, p: number) => { if (p >= 1) this.applyCameraBounds(); });
   }
 
+  private nearestBench(x: number, y: number, range: number) {
+    return this.map.objects.filter((o) => /^(bench_|weight_bench)/.test(o.type))
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+      .find((o) => Math.hypot(o.x - x, o.y - y) <= range) ?? null;
+  }
+
+  private buildCityLife() {
+    const point = cityBase(this.map, this.world);
+    if (point) {
+      const pad = this.add.ellipse(0, 0, 106, 50, 0x1b2f3e, 0.65).setStrokeStyle(3, 0x70deba);
+      const ring = this.add.circle(0, 0, 57, 0x70deba, 0.1).setStrokeStyle(3, 0xffffff);
+      const flag = this.add.text(0, -57, "⚑", { fontSize: "35px", color: "#70deba", stroke: "#172b2d", strokeThickness: 5 }).setOrigin(0.5);
+      const title = this.add.text(0, -89, "INDUSTRIAL BASE  •  UNCLAIMED", { fontFamily: "Inter, sans-serif", fontSize: "12px", color: "#ffffff", backgroundColor: "#172b2ddd", padding: { x: 8, y: 4 } }).setOrigin(0.5);
+      this.add.container(point.x, point.y, [pad, ring, flag, title]).setDepth(point.y - 1);
+      this.baseRing = ring; this.baseTitle = title;
+      this.tweens.add({ targets: flag, y: -64, yoyo: true, repeat: -1, duration: 850, ease: "Sine.InOut" });
+    }
+    const names: Record<string, [string, string]> = {
+      cafe: ["Mara", "Fresh coffee is on the menu!"], food: ["Toni", "Hungry? Take a look at today's food."],
+      clothes: ["Nia", "New looks are waiting for you."], pharmacy: ["Dr. Sol", "Take care of yourself out there."],
+      weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."],
+    };
+    for (const [i, shop] of (this.map.shops ?? []).entries()) {
+      const [name, line] = names[shop.kind];
+      const head = this.chars.head.list[(i + 1) % this.chars.head.list.length];
+      const body = this.chars.body.list[i % this.chars.body.list.length];
+      const ch = new Character(this, shop.x + 25, shop.y - 27, name, { head, body }, this.chars);
+      ch.setState_(i % 2 ? "west" : "south", "idle");
+      ch.refresh(0);
+      this.npcs.push({ ch, x: shop.x, y: shop.y, line });
+    }
+  }
+
   // ---------------------------------------------------------------- network
   private onServer(m: ServerMsg) {
     switch (m.t) {
@@ -261,9 +302,11 @@ export class WorldScene extends Phaser.Scene {
         const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
         if (!(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
-        if (w.kind === "gun") {                                                       // tracer from the muzzle to where the shot stopped
+        if (w.kind === "gun") {                                                       // originate at the actual held barrel
+          ch?.refresh(0);
+          const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
           const g = this.add.graphics().setDepth(1_000_025);
-          g.lineStyle(m.weapon === "laser" ? 3 : 2, m.weapon === "laser" ? 0x7dffe8 : 0xffe6a1, 0.9).lineBetween(m.x, m.y - 24, m.endX, m.endY - 24);
+          g.lineStyle(m.weapon === "laser" ? 3 : 2, m.weapon === "laser" ? 0x7dffe8 : 0xffe6a1, 0.9).lineBetween(sx, sy, m.endX, m.endY - 22);
           this.tweens.add({ targets: g, alpha: 0, duration: m.weapon === "laser" ? 160 : 90, onComplete: () => g.destroy() });
         }
         break;
@@ -291,6 +334,12 @@ export class WorldScene extends Phaser.Scene {
         this.menu.setSocial(m);
         this.player.setDisplayName(this.player.playerName, m.gang?.tag);
         if (m.invite && m.invite.from !== this.lastInviteFrom) { this.lastInviteFrom = m.invite.from; }
+        break;
+      }
+      case "base": {
+        const label = m.tag ? `[${m.tag}]` : "UNCLAIMED";
+        this.baseTitle?.setText(m.challenger ? `${label}  •  Capturing ${m.progress}/${m.required}` : `INDUSTRIAL BASE  •  ${label}`);
+        this.baseRing?.setStrokeStyle(3, m.challenger ? 0xffd166 : m.owner ? 0x70deba : 0xffffff, 0.9);
         break;
       }
       case "pm": {
@@ -401,6 +450,7 @@ export class WorldScene extends Phaser.Scene {
       else r.ch.setPosition(r.ch.x + (r.tx - r.ch.x) * k, r.ch.y + (r.ty - r.ch.y) * k);
       r.ch.refresh(dtMs);
     }
+    for (const n of this.npcs) n.ch.refresh(dtMs);
     this.updateDayNight();
     this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
   }
@@ -432,14 +482,13 @@ export class WorldScene extends Phaser.Scene {
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
         else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
       } else if (this.sitting) anim = "sit";
-      if (this.controls.consume("attack")) {
+      if (this.controls.consume("attack") && !this.sitting) {
         const w = WEAPONS[p.weapon] ?? WEAPONS.fists, now = Date.now();
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z));
         if (ready || !this.net.online) { this.lastAttack = now; this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack" });
       }
-      if (this.controls.consume("sit")) this.sitting = !this.sitting;
     }
     p.setState_(dir, anim);
     p.refresh(dtMs);
@@ -450,7 +499,9 @@ export class WorldScene extends Phaser.Scene {
     let pick: { data: Pickup } | null = null;
     for (const it of this.pickups.values()) if (Math.hypot(it.data.x - p.x, it.data.y - p.y) < PICKUP_RANGE) { pick = it; break; }
     const shop = this.map.shops?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < SHOP_RANGE) ?? null;
-    const prompt = deliver ? "Deliver the pizza" : door ? door.label : pick ? `Pick up trash +$${TRASH_REWARD}` : shop ? `${shop.title} shop` : null;
+    const bench = this.nearestBench(p.x, p.y, 56);
+    const npc = this.npcs.find((n) => Math.hypot(n.x - p.x, n.y - p.y) < SHOP_RANGE) ?? null;
+    const prompt = deliver ? "Deliver the pizza" : door ? door.label : pick ? `Pick up trash +$${TRASH_REWARD}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("interact") && !this.dead) {
       if (deliver) this.net.send({ t: "deliver" });
@@ -459,9 +510,10 @@ export class WorldScene extends Phaser.Scene {
         else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
       } else if (pick) this.net.send({ t: "collect", id: pick.data.id });
       else if (shop) {
+        npc?.ch.say(npc.line);
         if (this.net.online) this.shopWin.open(shop, session.look);
         else this.hud.addChat("", "Shops need a connection to the server.", true);
-      }
+      } else if (bench) this.sitting = !this.sitting;
     }
     this.updateJobHud();
     const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;

@@ -12,7 +12,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
-type Tab = "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true };
@@ -24,7 +24,7 @@ export function loadSettings(): Settings {
 export class Menu {
   private root: HTMLDivElement;
   private body: HTMLDivElement;
-  private tab: Tab = "bag";
+  private tab: Tab = "home";
   settings = loadSettings();
   onSettings: (s: Settings) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
@@ -47,7 +47,7 @@ export class Menu {
   constructor() {
     const btn = document.createElement("button");
     btn.className = "menu-btn";
-    btn.setAttribute("aria-label", "Menu");
+    btn.setAttribute("aria-label", "City phone"); btn.title = "City phone"; btn.textContent = "📱";
     btn.addEventListener("click", () => this.toggle());
     document.getElementById("hud")!.append(btn);
 
@@ -58,7 +58,7 @@ export class Menu {
         <div class="menu-title"></div>
         <button class="menu-close" aria-label="Close"></button>
         <div class="menu-tabs">
-          ${(["bag", "fight", "people", "trophy", "gear"] as Tab[]).map((t) => `<button data-tab="${t}" class="wtab wtab-${t}" aria-label="${t}"></button>`).join("")}
+          ${(["home", "bag", "fight", "people", "trophy", "gear"] as Tab[]).map((t) => `<button data-tab="${t}" class="wtab wtab-${t}" aria-label="${t}">${t === "home" ? "⌂" : ""}</button>`).join("")}
         </div>
         <div class="menu-body"></div>
       </div>`;
@@ -228,11 +228,19 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
-    if (t === "bag") {
+    if (t === "home") {
+      this.body.innerHTML = "";
+      const grid = el("div", "phone-apps");
+      for (const [tab, icon, name] of [["people", "friends", "Friends"], ["fight", "gang", "Gang & base"], ["bag", "bag", "Backpack"], ["trophy", "trophy", "Rankings"], ["gear", "gear", "Settings"]] as const) {
+        const app = el("button", "phone-app"); app.innerHTML = `${ic(icon)}<span>${name}</span>`;
+        app.addEventListener("click", () => this.show(tab)); grid.append(app);
+      }
+      this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "bag") {
       this.body.innerHTML = `
         <div class="bag-money">${ic("cash")} $ <b></b></div>
         <div class="slots"></div>
@@ -274,7 +282,7 @@ export class Menu {
           <tr><td>${ic("energy")}Run</td><td><kbd>Shift</kbd> · shoe button</td></tr>
           <tr><td>${ic("star")}Punch</td><td><kbd>Space</kbd> · fist button</td></tr>
           <tr><td>${ic("house")}Enter doors</td><td><kbd>E</kbd> · hand button</td></tr>
-          <tr><td>${ic("bench")}Sit</td><td><kbd>X</kbd> · chair button</td></tr>
+          <tr><td>${ic("bench")}Sit</td><td>Interact next to a bench</td></tr>
           <tr><td>${ic("bell")}Chat</td><td><kbd>Enter</kbd> · chat button</td></tr>
           <tr><td>${ic("gift")}Emotes</td><td><kbd>1</kbd>–<kbd>8</kbd> · heart button</td></tr>
           <tr><td>${ic("bag")}Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag button</td></tr>

@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 const FEET: P = [40, 68];
-const WEAPON_SCALE = 1.7;      // weapon sprites are drawn larger than their sheet size so they read on a phone
+const WEAPON_SCALE = 1.35;
 
 export type HeldMode = "hold" | "windup" | "swing" | "thrust" | "aim" | "reload";
 
@@ -21,7 +21,7 @@ const ANCHORS: Record<string, Record<Dir, { h: P; s: P }>> = {
 
 /** Weapon angles in degrees for east; 0 = pointing right, +90 = down. West mirrors east. */
 const ANGLES = {
-  hold:   { melee: { east: -55, south: -105, north: -75 }, gun: { east: 25, south: 70, north: -65 } },
+  hold:   { melee: { east: -55, south: -105, north: -75 }, gun: { east: 0, south: 90, north: -90 } },
   windup: { east: -115, south: -98, north: -82 },
   swing:  { east: 55, south: 78, north: 72 },
   thrust: { east: 0, south: 90, north: -90 },

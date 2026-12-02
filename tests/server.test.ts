@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import type { ClientMsg, MapData, ServerMsg, WorldMeta } from "../shared/src";
+import { cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -97,6 +97,42 @@ describe("game rules", () => {
   });
 });
 
+describe("industrial base", () => {
+  it("restores a captured base after a server restart", async () => {
+    const file = `/tmp/urban-base-persist-${Date.now()}-${Math.random()}.json`;
+    const store = new FileStore(file); await store.init();
+    const user = await store.createUser("BaseKeeper", "hash", { head: "default", body: "default" });
+    const gang = await store.createGang("Keepers", "KEEP", user.id);
+    await store.saveBase({ gangId: gang.id, tag: gang.tag });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const restarted = new FileStore(file); await restarted.init();
+    const game = new Game(map, meta, restarted); await game.initializeBase();
+    const conn = fakeConn();
+    game.join(new Player("owner", user.name, user.look, conn, map.spawns[0].x, map.spawns[0].y, user.id));
+    expect(conn.got.find((m) => m.t === "base")).toMatchObject({ owner: gang.id, tag: "KEEP" });
+  });
+
+  it("requires a single gang to hold the open point, and pauses when contested", () => {
+    const game = new Game(map, meta, new FileStore("/tmp/urban-base-test.json"));
+    const point = cityBase(map, game.world)!;
+    expect(point).toBeTruthy();
+    const aConn = fakeConn(), bConn = fakeConn();
+    const a = new Player("ba", "Alpha", { head: "default", body: "default" }, aConn, point.x, point.y, null);
+    const b = new Player("bb", "Bravo", { head: "default", body: "default" }, bConn, point.x, point.y, null);
+    game.join(a); game.join(b);
+    a.gangId = "one"; a.tag = "ONE"; b.gangId = "two"; b.tag = "TWO";
+    const tick = () => (game as unknown as { tickBase(): void }).tickBase();
+    for (let i = 0; i < 7; i++) tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", challenger: null, progress: 0 });
+    b.x += 200;
+    for (let i = 0; i < 11; i++) tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: null, progress: 11 });
+    tick();
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: "one", tag: "ONE", progress: 0 });
+    game.leave(a.id); game.leave(b.id);
+  });
+});
+
 describe("appearance", () => {
   it("only accepts existing heads and bodies", async () => {
     process.env.PORT = "0";
@@ -104,6 +140,10 @@ describe("appearance", () => {
     expect(meta.body.list.length).toBeGreaterThanOrEqual(1);
     expect(meta.body.list[0]).toBe("default");
     expect(meta.head.list.length).toBeGreaterThanOrEqual(4);
+    expect(meta.head.list).toContain("silver_undercut");
+    expect(meta.body.list).toContain("teal_bomber");
+    for (const id of meta.head.list) expect(readFileSync(`client/public/assets/characters/head_${id}.png`).length).toBeGreaterThan(100);
+    for (const id of meta.body.list) expect(readFileSync(`client/public/assets/characters/body_${id}.png`).length).toBeGreaterThan(100);
     for (const r of ["idle", "walk1", "run1", "attack", "sit", "dead", "hit", "windup"]) expect(meta.body.rows).toContain(r);
     for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(meta.body.rows.length * 4);
   });

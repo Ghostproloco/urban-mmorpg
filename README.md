@@ -69,8 +69,11 @@ in `raw/` (columns = south, north, west, east): `parts_body_move_a.png` (idle, w
 thrust, aim, reload). Sleeves end in a plain cuff: hands and weapons are separate pieces that animation scripts
 place on top. The script scales all sheets to one neck size, puts them in 80x72 frames (17 animation rows, see
 `ROWS`) and stores the neck attach point of every frame in `characters.json`, so heads always line up.
-Currently there is **one body** (`default`). More outfits need four more sheets each and a small change in
-`build_body_parts.py` to read them by name; the server only accepts bodies listed in `characters.json`.
+The default body is assembled from four source sheets. A second body, `teal_bomber`, is made from the
+original 4x17 `raw/outfit_teal_bomber.webp` sheet. `tools/import_outfit.py` aligns its 68 poses to the default
+body's frame footprints and retains the same neck anchors. To add another outfit, place an original
+`raw/outfit_<name>.png` (or WebP) sheet with all 68 separate figures and run `python3 tools/process_characters.py raw client/public/assets/characters`.
+The server accepts only bodies listed in `characters.json`.
 
 ### Add tiles, objects or building pieces
 1. Put the sheet in `raw/` and add its name to `SHEETS` in `extract_tilesets.py`.

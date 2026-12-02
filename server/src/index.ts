@@ -20,6 +20,7 @@ const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/worl
 const store = makeStore();
 await store.init();
 const game = new Game(map, meta, store);
+await game.initializeBase();
 game.start();
 let mapSaveTimer: NodeJS.Timeout | null = null;
 game.onMapChanged = (m) => {

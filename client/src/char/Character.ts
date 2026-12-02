@@ -39,6 +39,7 @@ export class Character extends Phaser.GameObjects.Container {
   private attackStyle: WeaponStyle = "punch";
   private held: Held;
   private heldNorth = false;
+  private muzzle: [number, number] | null = null;
   weapon = "fists";
   reloading = false;
   look: Appearance;
@@ -57,6 +58,8 @@ export class Character extends Phaser.GameObjects.Container {
     this.add([this.shadow, this.body_, this.head]);
     this.held = new Held(scene);
     this.add(this.held.objects);
+    // Keep a compact street scale while preserving the original sprite-frame anchors.
+    this.setScale(0.72);
     this.label = scene.add.text(x, y, name, {
       fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: isLocal ? "#ffe680" : "#ffffff",
       stroke: "#000000", strokeThickness: 3, resolution: 3,
@@ -90,6 +93,9 @@ export class Character extends Phaser.GameObjects.Container {
   }
 
   setWeapon(id: string) { this.weapon = WEAPONS[id] ? id : "fists"; }
+  muzzleWorld(): [number, number] | null {
+    return this.muzzle ? [this.x + this.muzzle[0] * this.scaleX, this.y + this.muzzle[1] * this.scaleY] : null;
+  }
 
   /** Speech bubble (nine-slice of assets/ui/bubble.png, tail bottom-left) with the text inside. */
   say(text: string) {
@@ -179,7 +185,7 @@ export class Character extends Phaser.GameObjects.Container {
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
     const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
-    this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld });
+    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld });
     const north = this.dir === "north";
     if (north !== this.heldNorth) {
       this.heldNorth = north;
@@ -188,7 +194,7 @@ export class Character extends Phaser.GameObjects.Container {
     }
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
-    const top = this.y + ny - 38;
+    const top = this.y + (ny - 38) * this.scaleY;
     this.label.setPosition(this.x, top);
     if (this.bubble) {
       if (now > this.bubbleUntil) { this.bubble.destroy(); this.bubble = undefined; }

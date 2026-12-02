@@ -32,10 +32,353 @@
    "east"
   ],
   "list": [
-   "default"
+   "default",
+   "teal_bomber"
   ],
   "neck": {
    "default": {
+    "idle_south": [
+     0,
+     -48,
+     0
+    ],
+    "idle_north": [
+     0,
+     -47,
+     0
+    ],
+    "idle_west": [
+     0,
+     -49,
+     0
+    ],
+    "idle_east": [
+     0,
+     -48,
+     0
+    ],
+    "walk1_south": [
+     0,
+     -47,
+     0
+    ],
+    "walk1_north": [
+     0,
+     -47,
+     0
+    ],
+    "walk1_west": [
+     0,
+     -47,
+     0
+    ],
+    "walk1_east": [
+     0,
+     -47,
+     0
+    ],
+    "walk2_south": [
+     0,
+     -47,
+     0
+    ],
+    "walk2_north": [
+     0,
+     -47,
+     0
+    ],
+    "walk2_west": [
+     0,
+     -47,
+     0
+    ],
+    "walk2_east": [
+     0,
+     -47,
+     0
+    ],
+    "walk3_south": [
+     0,
+     -46,
+     0
+    ],
+    "walk3_north": [
+     0,
+     -46,
+     0
+    ],
+    "walk3_west": [
+     0,
+     -46,
+     0
+    ],
+    "walk3_east": [
+     0,
+     -46,
+     0
+    ],
+    "walk4_south": [
+     0,
+     -45,
+     0
+    ],
+    "walk4_north": [
+     0,
+     -45,
+     0
+    ],
+    "walk4_west": [
+     0,
+     -44,
+     0
+    ],
+    "walk4_east": [
+     0,
+     -44,
+     0
+    ],
+    "run1_south": [
+     0,
+     -46,
+     0
+    ],
+    "run1_north": [
+     0,
+     -45,
+     0
+    ],
+    "run1_west": [
+     0,
+     -44,
+     0
+    ],
+    "run1_east": [
+     0,
+     -44,
+     0
+    ],
+    "run2_south": [
+     0,
+     -47,
+     0
+    ],
+    "run2_north": [
+     0,
+     -46,
+     0
+    ],
+    "run2_west": [
+     0,
+     -44,
+     0
+    ],
+    "run2_east": [
+     0,
+     -46,
+     0
+    ],
+    "run3_south": [
+     0,
+     -49,
+     0
+    ],
+    "run3_north": [
+     0,
+     -49,
+     0
+    ],
+    "run3_west": [
+     0,
+     -48,
+     0
+    ],
+    "run3_east": [
+     0,
+     -48,
+     0
+    ],
+    "attack_south": [
+     0,
+     -45,
+     0
+    ],
+    "attack_north": [
+     0,
+     -45,
+     0
+    ],
+    "attack_west": [
+     0,
+     -45,
+     0
+    ],
+    "attack_east": [
+     0,
+     -45,
+     0
+    ],
+    "hold_south": [
+     0,
+     -48,
+     0
+    ],
+    "hold_north": [
+     0,
+     -47,
+     0
+    ],
+    "hold_west": [
+     0,
+     -49,
+     0
+    ],
+    "hold_east": [
+     0,
+     -48,
+     0
+    ],
+    "sit_south": [
+     0,
+     -38,
+     0
+    ],
+    "sit_north": [
+     0,
+     -37,
+     0
+    ],
+    "sit_west": [
+     0,
+     -36,
+     0
+    ],
+    "sit_east": [
+     0,
+     -36,
+     0
+    ],
+    "dead_south": [
+     -1,
+     -33,
+     0
+    ],
+    "dead_north": [
+     0,
+     -33,
+     0
+    ],
+    "dead_west": [
+     -25,
+     -10,
+     90
+    ],
+    "dead_east": [
+     23,
+     -10,
+     -90
+    ],
+    "hit_south": [
+     0,
+     -47,
+     0
+    ],
+    "hit_north": [
+     0,
+     -46,
+     0
+    ],
+    "hit_west": [
+     0,
+     -47,
+     0
+    ],
+    "hit_east": [
+     0,
+     -47,
+     0
+    ],
+    "windup_south": [
+     0,
+     -51,
+     0
+    ],
+    "windup_north": [
+     0,
+     -51,
+     0
+    ],
+    "windup_west": [
+     0,
+     -50,
+     0
+    ],
+    "windup_east": [
+     0,
+     -51,
+     0
+    ],
+    "thrust_south": [
+     0,
+     -45,
+     0
+    ],
+    "thrust_north": [
+     0,
+     -45,
+     0
+    ],
+    "thrust_west": [
+     0,
+     -45,
+     0
+    ],
+    "thrust_east": [
+     0,
+     -45,
+     0
+    ],
+    "aim_south": [
+     0,
+     -48,
+     0
+    ],
+    "aim_north": [
+     0,
+     -48,
+     0
+    ],
+    "aim_west": [
+     0,
+     -48,
+     0
+    ],
+    "aim_east": [
+     0,
+     -48,
+     0
+    ],
+    "reload_south": [
+     0,
+     -50,
+     0
+    ],
+    "reload_north": [
+     0,
+     -49,
+     0
+    ],
+    "reload_west": [
+     0,
+     -49,
+     0
+    ],
+    "reload_east": [
+     0,
+     -50,
+     0
+    ]
+   },
+   "teal_bomber": {
     "idle_south": [
      0,
      -48,
@@ -406,7 +749,8 @@
    "default",
    "braids",
    "curly_bun",
-   "red_waves"
+   "red_waves",
+   "silver_undercut"
   ]
  }
 }

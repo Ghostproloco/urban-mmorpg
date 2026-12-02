@@ -3,7 +3,7 @@ import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
-  pointInRect, validateMove,
+  pointInRect, validateMove, cityBase,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
@@ -52,6 +52,11 @@ export class Game {
   readonly pickups = new Map<number, Pickup>();
   private pickupSeq = 1;
   private trashSpots: { x: number; y: number }[] = [];
+  private baseOwner: string | null = null;
+  private baseTag: string | null = null;
+  private baseChallenger: string | null = null;
+  private baseProgress = 0;
+  private readonly baseRequired = 12;
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
 
@@ -87,8 +92,17 @@ export class Game {
     this.timers.push(setInterval(() => this.broadcastSnapshots(), 1000 / SNAP_RATE));
     this.timers.push(setInterval(() => { for (const p of this.players.values()) p.tokens = Math.min(40, p.tokens + 20); }, 1000));
     this.timers.push(setInterval(() => this.saveAll(), 30_000));
+    this.timers.push(setInterval(() => this.tickBase(), 1000));
   }
   stop() { this.timers.forEach(clearInterval); }
+
+  async initializeBase() {
+    const owner = await this.store.loadBase();
+    if (owner && await this.store.gangById(owner.gangId)) {
+      this.baseOwner = owner.gangId;
+      this.baseTag = owner.tag;
+    } else if (owner) await this.store.saveBase(null);
+  }
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
 
@@ -104,6 +118,7 @@ export class Game {
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     this.arsenal(p);
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
+    p.conn.send(this.baseMessage());
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
@@ -160,7 +175,8 @@ export class Game {
     }
     p.x = m.x; p.y = m.y;
     if (DIRS.includes(m.dir)) p.dir = m.dir;
-    if (ANIMS.includes(m.anim) && m.anim !== "dead") p.anim = m.anim;
+    if (ANIMS.includes(m.anim) && m.anim !== "dead" && (m.anim !== "sit" ||
+      this.map.objects.some((o) => /^(bench_|weight_bench)/.test(o.type) && Math.hypot(o.x - p.x, o.y - p.y) <= 56))) p.anim = m.anim;
   }
 
   private onChat(p: Player, text: unknown) {
@@ -387,7 +403,7 @@ export class Game {
   private onAttack(p: Player) {
     const now = Date.now();
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
-    if (p.deadUntil || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
+    if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     p.lastPunch = now;
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
@@ -412,8 +428,14 @@ export class Game {
       if (d < bestD) { best = o; bestD = d; }
     }
     // everybody near sees the attack, hit or miss; the end point is where the shot stops
+    let reach = w.range;
+    if (w.kind === "gun" && !best) {
+      for (let step = 18; step <= w.range; step += 9) {
+        if (this.world.playerBlocked(p.x + fx * step, p.y + fy * step)) { reach = Math.max(0, step - 9); break; }
+      }
+    }
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
-      endX: best?.x ?? p.x + fx * w.range, endY: best?.y ?? p.y + fy * w.range });
+      endX: best?.x ?? p.x + fx * reach, endY: best?.y ?? p.y + fy * reach });
     if (!best) return;
     const dmg = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage;
     best.hp = Math.max(0, best.hp - dmg);
@@ -450,6 +472,37 @@ export class Game {
     p.x = d.to.x; p.y = d.to.y; p.dir = d.to.dir;
     p.lastMoveAt = Date.now();
     p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
+  }
+
+  private baseMessage(): Extract<ServerMsg, { t: "base" }> {
+    return { t: "base", owner: this.baseOwner, tag: this.baseTag, challenger: this.baseChallenger,
+      progress: this.baseProgress, required: this.baseRequired };
+  }
+
+  /** One gang must occupy the marker uncontested for twelve consecutive seconds. */
+  private tickBase() {
+    const point = cityBase(this.map, this.world);
+    if (!point) return;
+    const present = [...this.players.values()].filter((p) => p.gangId && !p.deadUntil && p.hp > 0 &&
+      Math.hypot(p.x - point.x, p.y - point.y) <= 68);
+    const gangs = new Set(present.map((p) => p.gangId!));
+    const challenger = gangs.size === 1 ? present[0].gangId! : null;
+    if (challenger && challenger !== this.baseOwner) {
+      this.baseProgress = challenger === this.baseChallenger ? this.baseProgress + 1 : 1;
+      this.baseChallenger = challenger;
+      if (this.baseProgress >= this.baseRequired) {
+        this.baseOwner = challenger;
+        this.baseTag = present[0].tag ?? null;
+        void this.store.saveBase({ gangId: challenger, tag: this.baseTag ?? "Gang" }).catch((e) => console.error("save base", e));
+        this.baseChallenger = null;
+        this.baseProgress = 0;
+        this.broadcast({ t: "notice", text: `[${this.baseTag ?? "Gang"}] captured the Industrial Base!` });
+      }
+    } else {
+      this.baseProgress = 0;
+      this.baseChallenger = null;
+    }
+    this.broadcast(this.baseMessage());
   }
 
   /** Interest management: each player only receives players within VIEW_RADIUS. */
