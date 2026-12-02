@@ -15,6 +15,7 @@ export class Hud {
   private mini!: HTMLCanvasElement;
   private miniBase?: ImageData;
   private pois: { x: number; y: number; icon: string }[] = [];
+  jobTarget: { x: number; y: number } | null = null;
   private icons: Record<string, HTMLImageElement> = {};
   private toastTimer = 0;
   onChat: (text: string) => void = () => {};
@@ -32,6 +33,7 @@ export class Hud {
       </div>
       <div class="zone"></div>
       <div class="prompt"></div>
+      <div class="job"></div>
       <div class="mini-wrap"><canvas class="mini" width="150" height="110"></canvas><img class="mini-compass" src="assets/ui/compass.png" alt="" /></div>
       <div class="zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="chat">
@@ -94,6 +96,11 @@ export class Hud {
   setOnline(on: boolean) {
     this.status.src = `assets/ui/signal_${on ? "on" : "off"}.png`;
     this.status.title = this.status.alt = on ? "online" : "offline";
+  }
+  setJob(text: string | null) {
+    const el = this.el.querySelector<HTMLDivElement>(".job")!;
+    el.textContent = text ?? "";
+    el.style.display = text ? "block" : "none";
   }
   setPrompt(text: string | null) { this.prompt.textContent = text ?? ""; this.prompt.style.display = text ? "block" : "none"; }
 
@@ -159,6 +166,12 @@ export class Hud {
     }
     const { sx, sy, tile, cityW } = this.miniScale;
     const toMini = (x: number, y: number) => [x / tile / sx, y / tile / sy];
+    if (this.jobTarget) {
+      const jx = this.jobTarget.x / this.miniScale.tile / this.miniScale.sx, jy = this.jobTarget.y / this.miniScale.tile / this.miniScale.sy;
+      const r = 3 + (Math.sin(performance.now() / 150) + 1) * 1.5;
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(jx, jy, r + 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#ffd166"; ctx.fillRect(jx - 2, jy - 2, 4, 4);
+    }
     ctx.fillStyle = "#4cc3ff";
     for (const o of others) { if (o.x / tile > cityW) continue; const [mx, my] = toMini(o.x, o.y); ctx.fillRect(mx - 1, my - 1, 3, 3); }
     if (px / tile <= cityW) {

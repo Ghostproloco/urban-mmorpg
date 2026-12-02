@@ -1,6 +1,8 @@
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import {
-  CHAT_MAX, CollisionWorld, EMOTES, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
+  BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
+  MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
+  type Pickup, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
   pointInRect, validateMove,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -22,6 +24,9 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
+  inv: Record<string, number> = {};
+  delivery: { x: number; y: number; label: string; until: number; started: number; minMs: number; reward: number } | null = null;
+  lastEcon = 0;
   constructor(public id: string, public name: string, public look: Appearance, public conn: Conn, x: number, y: number, public userId: string | null) {
     this.x = x; this.y = y;
   }
@@ -33,9 +38,35 @@ export class Game {
   readonly world: CollisionWorld;
   readonly players = new Map<string, Player>();
   private timers: NodeJS.Timeout[] = [];
+  readonly pickups = new Map<number, Pickup>();
+  private pickupSeq = 1;
+  private trashSpots: { x: number; y: number }[] = [];
+  /** heads/bodies that exist (set by index.ts from characters.json) */
+  looks = { head: ["default"], body: ["default"] };
 
   constructor(readonly map: MapData, meta: WorldMeta, private store: Store) {
     this.world = new CollisionWorld(map, meta);
+    // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
+    const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
+    for (let ty = 0; ty < map.height; ty++) for (let tx = 0; tx < cityW; tx++) {
+      const name = map.palette[map.ground[ty * map.width + tx]] ?? "";
+      if (!/^(sidewalk|pavers|cobble|plaza)/.test(name)) continue;
+      const x = (tx + 0.5) * T, y = (ty + 0.75) * T;
+      if (!this.world.playerBlocked(x, y) && !this.world.playerBlocked(x, y + 10)) this.trashSpots.push({ x, y });
+    }
+    for (let i = 0; i < TRASH_COUNT; i++) this.spawnTrash(false);
+  }
+
+  private spawnTrash(announce = true) {
+    if (!this.trashSpots.length) return;
+    for (let tries = 0; tries < 20; tries++) {
+      const s = this.trashSpots[Math.floor(Math.random() * this.trashSpots.length)];
+      if ([...this.pickups.values()].some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 200)) continue;
+      const item = { id: this.pickupSeq++, x: s.x, y: s.y };
+      this.pickups.set(item.id, item);
+      if (announce) this.broadcast({ t: "pickup_new", item });
+      return;
+    }
   }
 
   start() {
@@ -55,6 +86,8 @@ export class Game {
     if (this.world.playerBlocked(p.x, p.y)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
+    p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
+    p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
   }
 
@@ -67,7 +100,7 @@ export class Game {
   }
 
   private save(p: Player) {
-    if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money }).catch(() => {});
+    if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look }).catch(() => {});
   }
   saveAll() { for (const p of this.players.values()) this.save(p); }
 
@@ -79,6 +112,12 @@ export class Game {
       case "attack": return this.onAttack(p);
       case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
+      case "collect": return this.onCollect(p, m.id);
+      case "buy": return this.onBuy(p, m.shop, m.item, m.qty);
+      case "outfit": return this.onOutfit(p, m.shop, m.look);
+      case "use": return this.onUse(p, m.item);
+      case "job": return this.onJob(p, m.shop);
+      case "deliver": return this.onDeliver(p);
       case "ping": return p.conn.send({ t: "pong", c: m.c, s: Date.now() });
     }
   }
@@ -133,9 +172,111 @@ export class Game {
         break;
       }
       case "where": p.conn.send({ t: "notice", text: `x=${Math.round(p.x)} y=${Math.round(p.y)}` }); break;
-      case "heal": p.hp = MAX_HP; p.conn.send({ t: "hit", target: p.id, from: p.id, dmg: 0, hp: p.hp }); break;
-      default: p.conn.send({ t: "notice", text: "Commands: /tp x y, /goto zone, /where, /heal" });
+      case "heal": p.hp = MAX_HP; p.conn.send({ t: "hp", hp: p.hp }); break;
+      case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 100000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
+      default: p.conn.send({ t: "notice", text: "Commands: /tp x y, /goto zone, /where, /heal, /money n" });
     }
+  }
+
+  // ------------------------------------------------------------------ economy
+  private wallet(p: Player, earned?: number) { p.conn.send({ t: "wallet", money: p.money, inv: p.inv, earned }); }
+  private nearShop(p: Player, id: unknown) {
+    const s = this.map.shops?.find((x) => x.id === id);
+    return s && !p.deadUntil && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE ? s : null;
+  }
+  private econThrottle(p: Player) {
+    const now = Date.now();
+    if (now - p.lastEcon < 150) return true;
+    p.lastEcon = now; return false;
+  }
+
+  private onCollect(p: Player, id: unknown) {
+    const item = typeof id === "number" ? this.pickups.get(id) : undefined;
+    if (!item || p.deadUntil || Math.hypot(item.x - p.x, item.y - p.y) > PICKUP_RANGE) return;
+    this.pickups.delete(item.id);
+    p.money += TRASH_REWARD;
+    this.wallet(p, TRASH_REWARD);
+    this.broadcast({ t: "pickup_gone", id: item.id, by: p.id });
+    const t = setTimeout(() => this.spawnTrash(), TRASH_RESPAWN_MS);
+    this.timers.push(t);
+  }
+
+  private onBuy(p: Player, shopId: unknown, itemId: unknown, qty: unknown) {
+    if (this.econThrottle(p)) return;
+    const shop = this.nearShop(p, shopId);
+    const def = typeof itemId === "string" ? ITEMS[itemId] : undefined;
+    const n = qty === undefined ? 1 : Number(qty);
+    if (!shop || !def || !SHOP_STOCK[shop.kind].includes(def.id) || !Number.isInteger(n) || n < 1 || n > 5) return;
+    const have = p.inv[def.id] ?? 0;
+    if (have + n > MAX_STACK) return p.conn.send({ t: "notice", text: `You can carry at most ${MAX_STACK} ${def.name}.` });
+    if (!have && invCount(p.inv) >= BAG_SLOTS) return p.conn.send({ t: "notice", text: "Your backpack is full." });
+    const cost = def.price * n;
+    if (p.money < cost) return p.conn.send({ t: "notice", text: `Not enough money: ${def.name} costs $${cost}.` });
+    p.money -= cost;
+    p.inv[def.id] = have + n;
+    this.wallet(p);
+    p.conn.send({ t: "notice", text: `Bought ${n} ${def.name} for $${cost}.` });
+  }
+
+  private onOutfit(p: Player, shopId: unknown, look: unknown) {
+    if (this.econThrottle(p)) return;
+    const shop = this.nearShop(p, shopId);
+    const l = (look ?? {}) as Partial<Appearance>;
+    if (!shop || shop.kind !== "clothes" || typeof l.head !== "string" || typeof l.body !== "string"
+      || !this.looks.head.includes(l.head) || !this.looks.body.includes(l.body)) return;
+    if (l.head === p.look.head && l.body === p.look.body) return;
+    if (p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
+    p.money -= OUTFIT_PRICE;
+    p.look = { head: l.head, body: l.body };
+    this.wallet(p);
+    this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });
+    p.conn.send({ t: "notice", text: `New look! (-$${OUTFIT_PRICE})` });
+  }
+
+  private onUse(p: Player, itemId: unknown) {
+    if (this.econThrottle(p)) return;
+    const def = typeof itemId === "string" ? ITEMS[itemId] : undefined;
+    if (!def || !(p.inv[def.id] > 0) || p.deadUntil) return;
+    if (def.heal && p.hp >= MAX_HP) return p.conn.send({ t: "notice", text: "You are already at full health." });
+    p.inv[def.id]--;
+    if (!p.inv[def.id]) delete p.inv[def.id];
+    if (def.heal) p.hp = Math.min(MAX_HP, p.hp + def.heal);
+    this.wallet(p);
+    p.conn.send({ t: "hp", hp: p.hp });
+  }
+
+  private onJob(p: Player, shopId: unknown) {
+    const shop = this.nearShop(p, shopId);
+    if (!shop || shop.kind !== "food") return;
+    if (p.delivery && p.delivery.until > Date.now()) return p.conn.send({ t: "notice", text: "Finish your current delivery first." });
+    const homes = this.map.doors.filter((d) => d.id.startsWith("door_") && (d.label === "House" || d.label === "Apartments"));
+    const cands = homes.filter((d) => Math.hypot(d.rect.x - p.x, d.rect.y - p.y) > 600);
+    const d = (cands.length ? cands : homes)[Math.floor(Math.random() * (cands.length || homes.length))];
+    if (!d) return;
+    const x = d.rect.x + d.rect.w / 2, y = d.rect.y + d.rect.h;
+    // distance from the restaurant's front door, in tiles
+    const front = this.map.doors.find((e) => e.label === shop.title && e.id.startsWith("door_"));
+    const fx = front ? front.rect.x : p.x, fy = front ? front.rect.y : p.y;
+    const tiles = Math.hypot(x - fx, y - fy) / this.map.tile;
+    const reward = Math.round(DELIVERY_BASE + tiles * DELIVERY_PER_TILE);
+    const now = Date.now();
+    p.delivery = { x, y, label: "Pizza delivery", until: now + DELIVERY_TIME_MS, started: now,
+      minMs: (tiles * this.map.tile / RUN_SPEED) * 1000 * 0.6, reward };
+    p.conn.send({ t: "job", target: { x, y, label: "Deliver the pizza" }, until: p.delivery.until, reward });
+  }
+
+  private onDeliver(p: Player) {
+    const d = p.delivery;
+    if (!d || p.deadUntil) return;
+    const now = Date.now();
+    if (now > d.until) { p.delivery = null; p.conn.send({ t: "job", target: null }); return p.conn.send({ t: "notice", text: "Too late! The pizza got cold." }); }
+    if (Math.hypot(d.x - p.x, d.y - p.y) > DELIVERY_RANGE) return;
+    if (now - d.started < d.minMs) return p.conn.send({ t: "notice", text: "That was suspiciously fast..." });
+    p.delivery = null;
+    p.money += d.reward;
+    this.wallet(p, d.reward);
+    p.conn.send({ t: "job", target: null });
+    p.conn.send({ t: "notice", text: `Delivered! +$${d.reward}` });
   }
 
   private onEmote(p: Player, e: unknown) {

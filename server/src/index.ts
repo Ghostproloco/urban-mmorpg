@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { NAME_RE, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { NAME_RE, START_MONEY, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -30,6 +30,7 @@ export function cleanLook(l: unknown): Appearance {
     body: typeof o.body === "string" && charMeta.body.list.includes(o.body) ? o.body : DEFAULT_LOOK.body,
   };
 }
+game.looks = { head: charMeta.head.list, body: charMeta.body.list };
 const loginAttempts = new Map<string, { n: number; reset: number }>();
 
 function json(res: ServerResponse, code: number, body: unknown) {
@@ -61,6 +62,7 @@ const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, cors(req)); return res.end(); }
   try {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, players: game.players.size });
+    if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10) }); }
     if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
       const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "?";
       if (limited(ip)) return json(res, 429, { error: "Too many attempts, wait a minute." });
@@ -117,12 +119,14 @@ wss.on("connection", (ws: WebSocket, req) => {
         if (!u) { conn.send({ t: "error", code: "auth", text: "Session expired, please log in again." }); return ws.close(4004, "auth"); }
         const s = u.x != null && u.y != null ? { x: u.x, y: u.y } : game.spawnPoint();
         player = new Player(`p_${u.id}`, u.name, u.look, conn, s.x, s.y, u.id);
-        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin";
+        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin"; player.inv = { ...(u.inv ?? {}) };
+        player.look = cleanLook(u.look);
       } else {
         const want = m.guest?.name ?? "";
         const name = NAME_RE.test(want) ? want : `Guest${1000 + (guestSeq++ % 9000)}`;
         const s = game.spawnPoint();
         player = new Player(`g_${Date.now().toString(36)}${guestSeq++}`, name, cleanLook(m.guest?.look), conn, s.x, s.y, null);
+        player.money = START_MONEY;
       }
       clearTimeout(helloTimer);
       game.join(player);

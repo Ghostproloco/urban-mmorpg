@@ -9,7 +9,15 @@ export type ClientMsg =
   | { t: "door"; id: string }
   | { t: "sit" }
   | { t: "emote"; e: number }
+  | { t: "collect"; id: number }
+  | { t: "buy"; shop: string; item: string; qty?: number }
+  | { t: "outfit"; shop: string; look: Appearance }
+  | { t: "use"; item: string }
+  | { t: "job"; shop: string }
+  | { t: "deliver" }
   | { t: "ping"; c: number };
+
+export interface Pickup { id: number; x: number; y: number }
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
@@ -21,6 +29,13 @@ export type ServerMsg =
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }
   | { t: "emote"; from: string; e: number }
+  | { t: "wallet"; money: number; inv: Record<string, number>; earned?: number }
+  | { t: "hp"; hp: number }
+  | { t: "pickups"; items: Pickup[] }
+  | { t: "pickup_gone"; id: number; by: string }
+  | { t: "pickup_new"; item: Pickup }
+  | { t: "job"; target: { x: number; y: number; label: string } | null; until?: number; reward?: number }
+  | { t: "look"; id: string; look: Appearance }
   | { t: "correct"; x: number; y: number; seq: number }
   | { t: "hit"; target: string; from: string; dmg: number; hp: number }
   | { t: "died"; id: string }

@@ -31,6 +31,7 @@ export class BootScene extends Phaser.Scene {
     for (const h of chars.head.list) this.load.spritesheet(`head_${h}`, BASE + `characters/head_${h}.png`,
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     this.load.image("ui_bubble", "assets/ui/bubble.png");
+    this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
       this.makeGlowTexture();

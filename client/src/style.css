@@ -224,3 +224,31 @@ kbd { background: #2b3245; border-radius: 4px; padding: 1px 5px; font-size: 12px
 #login .card { max-height: calc(100vh - 24px); overflow-y: auto; }
 #login .logo { max-width: 230px; }
 @media (max-height: 760px) and (orientation: landscape) and (min-height: 501px) { #l-preview { width: 110px; height: 120px; } #login .logo { max-width: 190px; } }
+
+/* ---------- shop, inventory, jobs ---------- */
+.shop-win { padding-left: 26px; }
+.shop-money { position: absolute; top: 50px; right: 30px; font-weight: 800; color: #b8f5b8; display: flex; align-items: center; }
+.shop-body { margin-top: 26px; height: calc(100% - 26px); }
+.shop-row, .shop-job { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.shop-job { margin-top: 6px; background: rgba(255, 209, 102, .07); border-radius: 8px; }
+.shop-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.slot.item { display: grid; place-items: center; position: relative; border: 0; padding: 0; cursor: pointer; }
+.slot.item img { max-width: 64%; max-height: 64%; image-rendering: pixelated; }
+.slot.item i { position: absolute; right: 6px; bottom: 4px; font-style: normal; font-weight: 800; font-size: 12px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+.shop-row .slot { flex: 0 0 48px; width: 48px; height: 48px; cursor: default; }
+.ic.big { width: 40px; height: 40px; margin: 0 4px; }
+.ui-btn.small { width: 92px; height: 34px; margin: 0; font-size: 14px; flex: 0 0 auto; }
+.ui-btn.yellow { background-image: url(/assets/ui/btn_yellow.png); color: #2a1d00; text-shadow: none; }
+.ui-btn.yellow:active { background-image: url(/assets/ui/btn_yellow_on.png); }
+.ui-btn:disabled { filter: grayscale(.8) brightness(.7); }
+.outfit { display: flex; align-items: center; gap: 12px; height: 100%; }
+.outfit canvas { width: 150px; height: 170px; flex: 0 0 auto; }
+.outfit-pick { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.outfit-pick .picker { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; text-align: center; }
+.outfit-pick .picker button { height: 36px; border: 0; border-radius: 8px; background: #2b3245; color: var(--text); font-size: 20px; }
+.outfit-pick .ui-btn { margin: 4px 0 0; width: 100%; }
+.lb { margin: 6px 0; padding-left: 0; list-style: none; }
+.lb li { display: flex; align-items: center; gap: 4px; padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.lb li span { flex: 1; } .lb li b { color: #b8f5b8; }
+.job { display: none; position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 38px); left: 10px; padding: 6px 14px; font-weight: 800; font-size: 13px;
+  color: #ffe9b0; border-image: url(/assets/ui/toast.png) 22 fill / 10px stretch; image-rendering: pixelated; pointer-events: none; }

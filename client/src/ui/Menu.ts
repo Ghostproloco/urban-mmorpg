@@ -1,3 +1,4 @@
+import { BAG_SLOTS, ITEMS } from "@urban/shared";
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
@@ -20,6 +21,9 @@ export class Menu {
   onLogout: () => void = () => {};
   /** data providers filled by the game scene */
   money = () => 0;
+  inv = (): Record<string, number> => ({});
+  onUse: (item: string) => void = () => {};
+  leaderboardUrl = "";
   nearby = (): string[] => [];
   onlineUrl = "";
 
@@ -56,6 +60,8 @@ export class Menu {
   }
 
   isOpen() { return this.root.classList.contains("open"); }
+  /** re-render the current tab (e.g. after the inventory changed) */
+  refresh() { if (this.isOpen() && this.tab === "bag") this.show("bag"); }
 
   toggle(open = !this.isOpen()) {
     this.root.classList.toggle("open", open);
@@ -73,9 +79,25 @@ export class Menu {
     if (t === "bag") {
       this.body.innerHTML = `
         <div class="bag-money">${ic("cash")} $ <b></b></div>
-        <div class="slots">${Array.from({ length: 16 }, (_, i) => `<div class="slot${i >= 12 ? " locked" : ""}"></div>`).join("")}</div>
-        <p class="muted">Your backpack is empty. Shops and items are coming soon.</p>`;
+        <div class="slots"></div>
+        <p class="muted bag-hint"></p>`;
       this.body.querySelector(".bag-money b")!.textContent = this.money().toLocaleString("en-US");
+      const items = Object.entries(this.inv()).filter(([id, n]) => n > 0 && ITEMS[id]);
+      const grid = this.body.querySelector(".slots")!;
+      for (let i = 0; i < 16; i++) {
+        const el = document.createElement(items[i] ? "button" : "div");
+        el.className = "slot" + (i >= BAG_SLOTS ? " locked" : "") + (items[i] ? " item" : "");
+        if (items[i]) {
+          const [id, n] = items[i], def = ITEMS[id];
+          el.innerHTML = `<img src="assets/${def.icon}" alt="" /><i>${n}</i>`;
+          el.title = `${def.name} - ${def.desc} (tap to use)`;
+          el.addEventListener("click", () => this.onUse(id));
+        }
+        grid.append(el);
+      }
+      this.body.querySelector(".bag-hint")!.textContent = items.length
+        ? "Tap an item to use it."
+        : "Your backpack is empty. Buy food at the cafe, restaurant or hospital. Earn money collecting trash or delivering pizza.";
     } else if (t === "fight") {
       this.body.innerHTML = `
         <table class="keys">
@@ -100,7 +122,18 @@ export class Menu {
         const el = this.body.querySelector(".online"); if (el) el.textContent = String(d.players);
       }).catch(() => { const el = this.body.querySelector(".online"); if (el) el.textContent = "?"; });
     } else if (t === "trophy") {
-      this.body.innerHTML = `<div class="soon">${ic("trophy")}<p class="muted">Leaderboards (richest players, top fighters, best gangs) are coming soon.</p></div>`;
+      this.body.innerHTML = `<p class="big">${ic("trophy")}Richest players</p><ol class="lb"><li class="muted">Loading...</li></ol>
+        <p class="muted">Registered accounts only. Guests are not saved.</p>`;
+      fetch(this.leaderboardUrl).then((r) => r.json()).then((d: { rich: { name: string; money: number }[] }) => {
+        const ol = this.body.querySelector(".lb"); if (!ol) return;
+        ol.innerHTML = d.rich.length ? "" : `<li class="muted">No accounts yet.</li>`;
+        d.rich.forEach((r, i) => {
+          const li = document.createElement("li");
+          li.innerHTML = `${ic(i === 0 ? "trophy" : i < 3 ? "star" : "user")}<span></span><b>$${r.money.toLocaleString("en-US")}</b>`;
+          li.querySelector("span")!.textContent = r.name;
+          ol.append(li);
+        });
+      }).catch(() => { const ol = this.body.querySelector(".lb"); if (ol) ol.innerHTML = `<li class="muted">Offline.</li>`; });
     } else {
       const row = (k: keyof Settings, label: string, icon: string) =>
         `<label class="set"><span>${ic(icon)}${label}</span><input type="checkbox" data-k="${k}" ${this.settings[k] ? "checked" : ""}/><i></i></label>`;

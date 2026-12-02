@@ -6,14 +6,17 @@ import type { Appearance } from "@urban/shared";
 export interface UserRow {
   id: string; name: string; pass: string; role: "player" | "admin";
   x: number | null; y: number | null; hp: number; money: number; look: Appearance; created: number;
+  inv?: Record<string, number>;
 }
+export interface Progress { x: number; y: number; hp: number; money: number; inv: Record<string, number>; look: Appearance }
 
 export interface Store {
   init(): Promise<void>;
   userByName(name: string): Promise<UserRow | null>;
   userById(id: string): Promise<UserRow | null>;
   createUser(name: string, pass: string, look: Appearance): Promise<UserRow>;
-  saveProgress(id: string, p: { x: number; y: number; hp: number; money: number }): Promise<void>;
+  saveProgress(id: string, p: Progress): Promise<void>;
+  topMoney(n: number): Promise<{ name: string; money: number }[]>;
   createSession(token: string, userId: string): Promise<void>;
   sessionUser(token: string): Promise<string | null>;
 }
@@ -43,9 +46,12 @@ export class FileStore implements Store {
     this.data.users.push(u); this.flush();
     return u;
   }
-  async saveProgress(id: string, p: { x: number; y: number; hp: number; money: number }) {
+  async saveProgress(id: string, p: Progress) {
     const u = await this.userById(id); if (!u) return;
     Object.assign(u, p); this.flush();
+  }
+  async topMoney(n: number) {
+    return [...this.data.users].sort((a, b) => b.money - a.money).slice(0, n).map((u) => ({ name: u.name, money: u.money }));
   }
   async createSession(token: string, userId: string) { this.data.sessions[token] = { user: userId, exp: Date.now() + SESSION_TTL }; this.flush(); }
   async sessionUser(token: string) {
@@ -67,6 +73,7 @@ export class PgStore implements Store {
         x REAL, y REAL, hp INTEGER NOT NULL DEFAULT 100, money BIGINT NOT NULL DEFAULT 250,
         look JSONB NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT now());
       CREATE UNIQUE INDEX IF NOT EXISTS users_name_lower ON users (lower(name));
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS inv JSONB NOT NULL DEFAULT '{}';
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires TIMESTAMPTZ NOT NULL);
     `);
@@ -75,7 +82,7 @@ export class PgStore implements Store {
     if (!r) return null;
     return { id: r.id as string, name: r.name as string, pass: r.pass as string, role: r.role as UserRow["role"],
       x: r.x as number | null, y: r.y as number | null, hp: r.hp as number, money: Number(r.money),
-      look: r.look as Appearance, created: new Date(r.created as string).getTime() };
+      look: r.look as Appearance, created: new Date(r.created as string).getTime(), inv: (r.inv ?? {}) as Record<string, number> };
   }
   async userByName(name: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE lower(name)=lower($1)", [name])).rows[0]); }
   async userById(id: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE id=$1", [id])).rows[0]); }
@@ -84,8 +91,12 @@ export class PgStore implements Store {
     const r = await this.pool.query("INSERT INTO users (id,name,pass,look) VALUES ($1,$2,$3,$4) RETURNING *", [id, name, pass, look]);
     return this.row(r.rows[0])!;
   }
-  async saveProgress(id: string, p: { x: number; y: number; hp: number; money: number }) {
-    await this.pool.query("UPDATE users SET x=$2,y=$3,hp=$4,money=$5 WHERE id=$1", [id, p.x, p.y, p.hp, p.money]);
+  async saveProgress(id: string, p: Progress) {
+    await this.pool.query("UPDATE users SET x=$2,y=$3,hp=$4,money=$5,inv=$6,look=$7 WHERE id=$1", [id, p.x, p.y, p.hp, p.money, p.inv, p.look]);
+  }
+  async topMoney(n: number) {
+    const r = await this.pool.query("SELECT name, money FROM users ORDER BY money DESC LIMIT $1", [n]);
+    return r.rows.map((x) => ({ name: x.name as string, money: Number(x.money) }));
   }
   async createSession(token: string, userId: string) {
     await this.pool.query("INSERT INTO sessions (token,user_id,expires) VALUES ($1,$2,$3)", [token, userId, new Date(Date.now() + SESSION_TTL)]);

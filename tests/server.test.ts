@@ -93,3 +93,80 @@ describe("emotes", () => {
     expect(cb.got.filter((m) => m.t === "emote").length).toBe(1);
   });
 });
+
+describe("economy (server-authoritative)", () => {
+  const make = () => {
+    const game = new Game(map, meta, new FileStore("/tmp/urban-test-store3.json"));
+    game.looks = { head: ["default", "braids"], body: ["default", "red_jacket"] };
+    const c = fakeConn();
+    const p = new Player("e", "Eco", { head: "default", body: "default" }, c, map.spawns[0].x, map.spawns[0].y, null);
+    p.money = 250; game.join(p);
+    return { game, c, p };
+  };
+  const at = (p: Player, x: number, y: number) => { p.x = x; p.y = y; p.lastEcon = 0; };
+  const cafe = map.shops!.find((s) => s.kind === "cafe")!;
+  const food = map.shops!.find((s) => s.kind === "food")!;
+  const clothes = map.shops!.find((s) => s.kind === "clothes")!;
+
+  it("buys only near the counter, with enough money, and items from that shop", () => {
+    const { game, p } = make();
+    game.handle(p, { t: "buy", shop: cafe.id, item: "coffee" });          // far away
+    expect(p.money).toBe(250);
+    at(p, cafe.x, cafe.y);
+    game.handle(p, { t: "buy", shop: cafe.id, item: "coffee" });
+    expect(p.money).toBe(242); expect(p.inv.coffee).toBe(1);
+    p.lastEcon = 0; game.handle(p, { t: "buy", shop: cafe.id, item: "medkit" });   // not sold here
+    expect(p.inv.medkit).toBeUndefined();
+    p.money = 3; p.lastEcon = 0; game.handle(p, { t: "buy", shop: cafe.id, item: "energy" });
+    expect(p.inv.energy).toBeUndefined(); expect(p.money).toBe(3);
+    p.lastEcon = 0; game.handle(p, { t: "buy", shop: cafe.id, item: "coffee", qty: -5 });
+    expect(p.money).toBe(3);
+  });
+
+  it("using food heals and consumes it", () => {
+    const { game, p, c } = make();
+    p.inv = { pizza: 1 }; p.hp = 30;
+    game.handle(p, { t: "use", item: "pizza" });
+    expect(p.hp).toBe(75); expect(p.inv.pizza).toBeUndefined();
+    expect(c.got.some((m) => m.t === "hp")).toBe(true);
+    p.lastEcon = 0; game.handle(p, { t: "use", item: "pizza" });        // none left
+    expect(p.hp).toBe(75);
+  });
+
+  it("collecting trash pays once and only when close", () => {
+    const { game, p } = make();
+    const [item] = [...game.pickups.values()];
+    at(p, item.x + 300, item.y);
+    game.handle(p, { t: "collect", id: item.id });
+    expect(p.money).toBe(250);
+    at(p, item.x, item.y);
+    game.handle(p, { t: "collect", id: item.id });
+    game.handle(p, { t: "collect", id: item.id });
+    expect(p.money).toBe(265);
+    game.stop();
+  });
+
+  it("pizza delivery pays at the target, rejects instant teleports", () => {
+    const { game, p, c } = make();
+    at(p, food.x, food.y);
+    game.handle(p, { t: "job", shop: food.id });
+    const job = c.got.find((m) => m.t === "job" && m.target) as Extract<typeof c.got[number], { t: "job" }>;
+    expect(job?.target).toBeTruthy();
+    at(p, job.target!.x, job.target!.y);
+    game.handle(p, { t: "deliver" });                                    // too fast
+    expect(p.money).toBe(250);
+    p.delivery!.started -= 10 * 60 * 1000;
+    game.handle(p, { t: "deliver" });
+    expect(p.money).toBe(250 + job.reward!);
+    expect(p.delivery).toBeNull();
+  });
+
+  it("changes outfit only at the clothing store, to existing looks, for a price", () => {
+    const { game, p } = make();
+    at(p, clothes.x, clothes.y);
+    game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "hacker", body: "default" } });
+    expect(p.look.head).toBe("default");
+    p.lastEcon = 0; game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "braids", body: "red_jacket" } });
+    expect(p.look).toEqual({ head: "braids", body: "red_jacket" }); expect(p.money).toBe(150);
+  });
+});

@@ -110,6 +110,22 @@
 - Probado: 1100x700, 1366x768 y iPhone 13 horizontal; el botón de invitado queda visible en las tres y el juego arranca.
 - **Interfaz completa (las 6 imágenes del prompt integradas).**
 
+### Economía, trabajos, tiendas e inventario (fase 4, primera parte)
+- Todo lo decide el **servidor** (`server/src/game.ts`); el cliente solo pide y muestra. Catálogo en `shared/src/items.ts`.
+- **Dinero inicial** $250 (cuentas e invitados). Se guarda en la cuenta junto con inventario y aspecto (PostgreSQL: columna `inv`).
+- **Recoger basura:** 24 bolsas repartidas por aceras y plazas; [E] cerca (52 px) → +$15; reaparece otra en 20 s.
+- **Reparto de pizzas:** en el restaurante o el diner → "Start"; casa al azar marcada en el minimapa y en el mundo,
+  150 s, pago $40 + distancia. El servidor rechaza entregas demasiado rápidas (teletransporte).
+- **Tiendas** (mostrador de cada local, [E]): cafetería (café $8, bebida energética $15), restaurante/diner (pizza $25, café),
+  hospital (botiquín $60), tienda del puerto (energética, café), **tienda de ropa** (cambiar cabeza/ropa con vista previa, $100).
+- **Mochila:** 12 huecos, hasta 20 por objeto; tocar un objeto lo usa (cura). No deja usar comida con la vida llena.
+- **Clasificación:** los 10 más ricos (`/api/leaderboard`, solo cuentas registradas).
+- Comando de pruebas `/money n` (solo admin o `DEV_COMMANDS=1`).
+- Probado: 22 pruebas (compras cerca/lejos, sin dinero, objeto de otra tienda, cantidades negativas, curar, basura una sola vez,
+  reparto con antitrampas, ropa solo válida y pagando) + recorrido completo en el navegador.
+- No probado: con PostgreSQL real (la columna nueva se crea sola con `ALTER TABLE ... IF NOT EXISTS`), en móvil real.
+- Faltan iconos propios de comida (se usan el café y la pizza de las hojas de interior); prompt nº 15 en ASSET_PROMPTS.md.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).

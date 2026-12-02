@@ -54,6 +54,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   const labels: MapData["labels"] = [];
   const spawns: MapData["spawns"] = [];
   const rooms: NonNullable<MapData["rooms"]> = [];
+  const shops: NonNullable<MapData["shops"]> = [];
   /** place an object on tile (tx, ty): feet at bottom-centre of the tile */
   const obj = (type: string, tx: number, ty: number, dx = 0, dy = 0) => {
     if (!meta.objects[type]) throw new Error("unknown object " + type);
@@ -241,6 +242,13 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       },
     };
     furn[kind]();
+    // shop counter = in front of the till / bar / reception of this room
+    const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
+      cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
+      shop: [title === "Bait Shop" ? "bait" : "clothes", title === "Bait Shop" ? 9.5 : 9.9, 7.4],
+    };
+    const c = counter[kind];
+    if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
     const exitId = `exit_${roomIdx}`;
     doors.push({ id: exitId, rect: { x: gx * T, y: (ry + ROOM_H - 1) * T + 18, w: T, h: 30 }, to: { ...outside, dir: "south" }, label: "Exit" });
     return { x: (gx + 0.5) * T, y: (ry + ROOM_H - 2) * T + 20 };
@@ -449,6 +457,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   return {
     name: "city", version: 1, width: MAP_W, height: MAP_H, tile: T,
     palette, ground, rot: rot.some((r) => r) ? rot : undefined,
-    decals, objects, buildings, doors, spawns, zones, labels, rooms,
+    decals, objects, buildings, doors, spawns, zones, labels, rooms, shops,
   };
 }

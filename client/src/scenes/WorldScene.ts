@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
-  CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED,
+  CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
+  type Pickup,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -8,6 +9,7 @@ import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
+import { ShopWindow } from "../ui/Shop";
 import { Net } from "../net/Net";
 import { session } from "../session";
 
@@ -25,7 +27,11 @@ export class WorldScene extends Phaser.Scene {
   private controls!: Controls;
   private hud!: Hud;
   private menu!: Menu;
+  private shopWin!: ShopWindow;
   private money = 0;
+  private inv: Record<string, number> = {};
+  private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
+  private job: { x: number; y: number; until: number; reward: number; marker: Phaser.GameObjects.Container } | null = null;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -72,9 +78,20 @@ export class WorldScene extends Phaser.Scene {
     this.hud.onZoom = (d) => this.zoomBy(d);
     this.menu = new Menu();
     this.menu.money = () => this.money;
+    this.menu.inv = () => this.inv;
+    this.menu.onUse = (item) => this.net.send({ t: "use", item });
+    this.menu.leaderboardUrl = `${session.httpUrl}/api/leaderboard`;
+    this.shopWin = new ShopWindow();
+    this.shopWin.money = () => this.money;
+    this.shopWin.hasJob = () => !!this.job;
+    this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
+    this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
+    this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
+    this.shopWin.onJob = (shop) => this.net.send({ t: "job", shop });
+    this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen(); };
     this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.label.text);
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { this.controls.enabled = !open; };
+    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.shopWin?.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -161,6 +178,28 @@ export class WorldScene extends Phaser.Scene {
       case "emote": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.showEmote(m.e); break;
       case "correct": this.player.setPosition(m.x, m.y); break;
       case "teleport": this.player.setPosition(m.x, m.y); this.player.setState_(m.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); break;
+      case "wallet": {
+        this.money = m.money; this.inv = m.inv;
+        this.hud.setMoney(m.money);
+        if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
+        this.menu.refresh(); this.shopWin.refresh();
+        break;
+      }
+      case "hp": this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); this.floatText(this.player.x, this.player.y - 70, "+HP", "#ff8fb1"); break;
+      case "pickups": for (const p of this.pickups.values()) p.img.destroy(); this.pickups.clear(); for (const it of m.items) this.addPickup(it); break;
+      case "pickup_new": this.addPickup(m.item); break;
+      case "pickup_gone": {
+        const p = this.pickups.get(m.id);
+        if (p) { this.tweens.add({ targets: p.img, y: p.img.y - 24, alpha: 0, duration: 250, onComplete: () => p.img.destroy() }); this.pickups.delete(m.id); }
+        break;
+      }
+      case "job": this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0 } : null); break;
+      case "look": {
+        const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
+        ch?.setLook(m.look);
+        if (m.id === this.myId) session.look = m.look;
+        break;
+      }
       case "hit": {
         const ch = m.target === this.myId ? this.player : this.remotes.get(m.target)?.ch;
         if (ch) { ch.hp = m.hp; ch.flashHurt(); this.hitFx(ch.x, ch.y - 30, m.dmg); }
@@ -203,6 +242,7 @@ export class WorldScene extends Phaser.Scene {
     r.tx = p.x; r.ty = p.y;
     r.ch.hp = p.hp;
     r.ch.setState_(p.dir, p.anim);
+    if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);
   }
 
   private hitFx(x: number, y: number, dmg: number) {
@@ -255,13 +295,26 @@ export class WorldScene extends Phaser.Scene {
     p.setState_(dir, anim);
     p.refresh(dtMs);
 
-    // doors & zones
+    // interactions, in priority order: pizza delivery > door > trash > shop counter
     const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
-    this.hud.setPrompt(door ? door.label : null);
-    if (door && this.controls.consume("interact")) {
-      if (this.net.online) this.net.send({ t: "door", id: door.id });
-      else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
-    } else this.controls.consume("interact");
+    const deliver = this.job && Math.hypot(this.job.x - p.x, this.job.y - p.y) < DELIVERY_RANGE ? this.job : null;
+    let pick: { data: Pickup } | null = null;
+    for (const it of this.pickups.values()) if (Math.hypot(it.data.x - p.x, it.data.y - p.y) < PICKUP_RANGE) { pick = it; break; }
+    const shop = this.map.shops?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < SHOP_RANGE) ?? null;
+    const prompt = deliver ? "Deliver the pizza" : door ? door.label : pick ? `Pick up trash +$${TRASH_REWARD}` : shop ? `${shop.title} shop` : null;
+    this.hud.setPrompt(prompt);
+    if (this.controls.consume("interact") && !this.dead) {
+      if (deliver) this.net.send({ t: "deliver" });
+      else if (door) {
+        if (this.net.online) this.net.send({ t: "door", id: door.id });
+        else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
+      } else if (pick) this.net.send({ t: "collect", id: pick.data.id });
+      else if (shop) {
+        if (this.net.online) this.shopWin.open(shop, session.look);
+        else this.hud.addChat("", "Shops need a connection to the server.", true);
+      }
+    }
+    this.updateJobHud();
     const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
     if (room !== this.currentRoom) {
       this.currentRoom = room;
@@ -293,6 +346,43 @@ export class WorldScene extends Phaser.Scene {
       this.net.send({ t: "move", seq: ++this.seq, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, dir: p.dir, anim: p.anim });
       Object.assign(ls, { x: p.x, y: p.y, dir: p.dir, anim: p.anim, t: now });
     }
+  }
+
+  private addPickup(it: Pickup) {
+    if (this.pickups.has(it.id)) return;
+    const img = this.add.image(it.x, it.y, "obj_trash_bags").setOrigin(0.5, 1).setDepth(it.y).setScale(0.85);
+    this.tweens.add({ targets: img, scaleY: 0.8, yoyo: true, repeat: -1, duration: 600 + Math.random() * 300, ease: "Sine.InOut" });
+    this.pickups.set(it.id, { data: it, img });
+  }
+
+  private setJob(j: { x: number; y: number; until: number; reward: number } | null) {
+    this.job?.marker.destroy();
+    this.job = null;
+    this.hud.jobTarget = null;
+    if (!j) { this.hud.setJob(null); return; }
+    const ring = this.add.ellipse(0, 0, 54, 20, 0xffd166, 0.25).setStrokeStyle(2, 0xffd166);
+    const pin = this.add.image(0, -70, "item_icon_pizza").setScale(0.9);
+    const marker = this.add.container(j.x, j.y, [ring, pin]).setDepth(j.y + 1);
+    this.tweens.add({ targets: pin, y: -82, yoyo: true, repeat: -1, duration: 500, ease: "Sine.InOut" });
+    this.tweens.add({ targets: ring, scale: 1.25, alpha: 0.5, yoyo: true, repeat: -1, duration: 600 });
+    this.job = { ...j, marker };
+    this.hud.jobTarget = { x: j.x, y: j.y };
+    this.hud.addChat("", `Pizza delivery: take it to the house marked on your minimap. Reward $${j.reward}.`, true);
+  }
+
+  private updateJobHud() {
+    if (!this.job) return;
+    const left = Math.max(0, this.job.until - (Date.now() + this.serverTimeOffset));
+    const s = Math.ceil(left / 1000);
+    const dist = Math.round(Math.hypot(this.job.x - this.player.x, this.job.y - this.player.y) / this.map.tile);
+    this.hud.setJob(`Pizza delivery  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  ${dist} m  ·  $${this.job.reward}`);
+    if (left <= 0) { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
+  }
+
+  private floatText(x: number, y: number, text: string, color: string) {
+    const t = this.add.text(x, y, text, { fontFamily: "Inter, system-ui", fontStyle: "bold", fontSize: "15px", color, stroke: "#000", strokeThickness: 4, resolution: 3 })
+      .setOrigin(0.5).setDepth(1_000_030);
+    this.tweens.add({ targets: t, y: y - 30, alpha: 0, duration: 1100, ease: "Cubic.Out", onComplete: () => t.destroy() });
   }
 
   private applySettings(s: Settings) {

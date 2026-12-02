@@ -162,3 +162,12 @@ silhouette behind the letters, transparent background. Separately, on the same t
 a wide pixel art night city skyline background (buildings with lit windows, purple-blue sky) for a
 landscape title screen, and a small app icon version (a stylized yellow "U" over a skyline).
 ```
+
+## 15. Objetos e iconos de comida y tienda → `raw/items_food.png`
+```
+Pixel art item icon sheet for a modern urban 2D RPG, 64x64 style, crisp dark outline, soft shading, vibrant colors,
+transparent background, every icon separated in a neat grid, NO text.
+Icons: coffee cup to go, energy drink can (generic, no brand), soda can, water bottle, slice of pizza, whole pizza box,
+burger, hot dog, taco, donut, ice cream cone, sandwich, french fries, apple, first aid kit, bandage, pill bottle,
+pizza delivery bag, trash bag, fish, fishing rod, toolbox, phone, wallet.
+```

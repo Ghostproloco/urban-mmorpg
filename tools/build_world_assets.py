@@ -151,7 +151,8 @@ SIZED = {
     "plant_flowers": (DB, 13, 36, (.7, 10), "prop"), "plant_bonsai": (DB, 18, 40, (.7, 10), "prop"),
     "plant_bamboo": (DB, 16, 40, (.8, 10), "prop"), "plant_tree": (DB, 15, 36, (.6, 10), "prop"),
     "lamp_arc": (DB, 20, 40, (.4, 8), "prop"), "lamp_paper": (DB, 21, 22, (.8, 8), "prop"),
-    "basketball": (DB, 76, 18, None, "decal"), "cactus": (DB, 78, 20, (.8, 6), "prop"),
+    "basketball": (DB, 76, 18, None, "decal"),
+    "item_coffee": (DB, 82, 40, None, "item"), "item_pizza": (DB, 83, 56, None, "item"), "cactus": (DB, 78, 20, (.8, 6), "prop"),
     "bin_office": (DB, 84, 20, (.8, 6), "prop"),
     # --- rugs & wall decorations (drawn flat, no collision) ---
     **{f"rug_{n}": (DB, i, w, None, "decal") for n, i, w in [

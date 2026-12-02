@@ -57,6 +57,8 @@ export interface MapData {
   labels: { x: number; y: number; text: string }[];
   /** interior rooms (px); the camera is clamped to the room while inside */
   rooms?: (Rect & { title: string })[];
+  /** shop counters (px, the spot the player must be near) */
+  shops?: { id: string; kind: "cafe" | "food" | "pharmacy" | "clothes" | "bait"; x: number; y: number; title: string }[];
 }
 
 /** Object metadata produced by tools/build_world_assets.py (world.json). */

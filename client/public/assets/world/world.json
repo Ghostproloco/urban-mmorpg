@@ -1223,6 +1223,18 @@
    "h": 18,
    "kind": "decal"
   },
+  "item_coffee": {
+   "file": "objects/item_coffee.png",
+   "w": 40,
+   "h": 38,
+   "kind": "item"
+  },
+  "item_pizza": {
+   "file": "objects/item_pizza.png",
+   "w": 56,
+   "h": 33,
+   "kind": "item"
+  },
   "cactus": {
    "file": "objects/cactus.png",
    "w": 20,

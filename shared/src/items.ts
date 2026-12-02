@@ -1,0 +1,48 @@
+// Item catalogue and shop/job rules shared by client and server.
+// The server is the only one that changes money or inventory; the client only displays.
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  icon: string;        // path under client/public/assets
+  price: number;
+  heal?: number;       // HP restored when used
+  desc: string;
+}
+
+export const ITEMS: Record<string, ItemDef> = {
+  coffee: { id: "coffee", name: "Coffee", icon: "world/objects/item_coffee.png", price: 8, heal: 15, desc: "Hot coffee. Restores 15 HP." },
+  energy: { id: "energy", name: "Energy Drink", icon: "ui/icon_energy.png", price: 15, heal: 25, desc: "Fizzy energy. Restores 25 HP." },
+  pizza: { id: "pizza", name: "Pizza", icon: "world/objects/item_pizza.png", price: 25, heal: 45, desc: "A whole pizza. Restores 45 HP." },
+  medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 100, desc: "Restores all your HP." },
+};
+
+export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait";
+
+export const SHOP_STOCK: Record<ShopKind, string[]> = {
+  cafe: ["coffee", "energy"],
+  food: ["pizza", "coffee"],
+  pharmacy: ["medkit", "energy"],
+  clothes: [],
+  bait: ["energy", "coffee"],
+};
+
+export const OUTFIT_PRICE = 100;     // change head/body at the clothing store
+export const START_MONEY = 250;
+export const MAX_STACK = 20;
+export const BAG_SLOTS = 12;
+
+// ---- jobs ----
+export const TRASH_REWARD = 15;
+export const TRASH_COUNT = 24;
+export const TRASH_RESPAWN_MS = 20_000;
+export const PICKUP_RANGE = 52;
+export const DELIVERY_BASE = 40;
+export const DELIVERY_PER_TILE = 1.2;
+export const DELIVERY_TIME_MS = 150_000;
+export const DELIVERY_RANGE = 70;
+export const SHOP_RANGE = 120;
+
+export function invCount(inv: Record<string, number>): number {
+  return Object.values(inv).filter((n) => n > 0).length;
+}
