@@ -4,3 +4,5 @@ out/
 server/data/
 *.log
 .env
+client/dist-next/
+client/dist-old/

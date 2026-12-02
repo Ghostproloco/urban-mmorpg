@@ -1,0 +1,14 @@
+[Unit]
+Description=Urban City - auto-despliegue desde GitHub (main)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+EnvironmentFile=-/etc/urbancity/autoupdate.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/urbancity/server/deploy/autoupdate.sh
+TimeoutStartSec=600
+# que compilar no le quite recursos al juego ni a Legend Court
+Nice=10
+IOSchedulingClass=idle
