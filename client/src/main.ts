@@ -10,16 +10,38 @@ const { http, ws } = serverBase();
 session.httpUrl = http;
 session.wsUrl = ws;
 
+// ---- landscape only: on phones/tablets, block portrait with a "rotate" screen ----
+const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+let game: Phaser.Game | null = null;
+function checkOrientation() {
+  const portrait = isTouch && innerHeight > innerWidth;
+  document.body.classList.toggle("portrait", portrait);
+  if (game) { if (portrait) game.loop.sleep(); else game.loop.wake(); }
+}
+checkOrientation();
+window.addEventListener("resize", checkOrientation);
+window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 200));
+/** Android/Chrome: go fullscreen and lock landscape (iOS Safari does not allow it). */
+async function lockLandscape() {
+  if (!isTouch) return;
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    await o.lock?.("landscape");
+  } catch { /* not supported: the rotate screen covers it */ }
+}
+
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const login = $("#login");
 const msg = $<HTMLDivElement>("#l-msg");
 
 function startGame() {
   login.remove();
+  void lockLandscape();
   // Render at the device pixel ratio so text and sprites stay sharp on phones,
   // then scale the canvas back down with CSS (Phaser's `zoom`).
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  const game = new Phaser.Game({
+  game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: "game",
     backgroundColor: "#0b0d12",
@@ -29,7 +51,8 @@ function startGame() {
     scene: [BootScene, WorldScene],
     input: { activePointers: 3 },
   });
-  const fit = () => { game.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr)); game.scale.setZoom(1 / dpr); };
+  const g = game;
+  const fit = () => { g.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr)); g.scale.setZoom(1 / dpr); };
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", () => setTimeout(fit, 200));
 }

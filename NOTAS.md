@@ -54,6 +54,15 @@
 - Probado: vista previa de las 24 combinaciones en todas las poses; 3 jugadores con aspectos distintos se ven bien entre sí.
 - No probado en móvil real. Al iniciar sesión con una cuenta ya creada se usa el aspecto guardado al registrarse (aún no se puede cambiar después).
 
+### Solo horizontal
+- En móvil/tablet, si el dispositivo está en vertical aparece una pantalla "Rotate your phone" y el juego se pausa
+  (`body.portrait`, `checkOrientation` en `client/src/main.ts`). En ordenador nunca sale.
+- Al entrar al juego se pide pantalla completa + bloqueo horizontal (funciona en Android/Chrome; iOS Safari no lo permite,
+  ahí solo actúa el aviso). `manifest.webmanifest` con `orientation: landscape` para cuando se añade a la pantalla de inicio.
+- Login y HUD compactos para móviles en horizontal.
+- Probado en Chromium simulando iPhone 13: vertical → aviso; horizontal → login y juego; girar a vertical en partida → aviso
+  y al volver sigue conectado; ventana alta de ordenador → sin aviso. No probado en un iPhone/Android real.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
