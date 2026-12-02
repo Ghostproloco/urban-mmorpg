@@ -202,3 +202,10 @@ IMAGE 6 - COMBAT EFFECTS: a neat grid. White slash arc in 3 sizes, thrust streak
 - el cuerpo, la cabeza, las manos y el arma como capas separadas, con la profundidad correcta en cada dirección;
 - los **scripts de animación** (golpe, estocada, disparo, recarga) con la posición y el giro de cada pieza en cada fotograma, y los efectos y sonidos que disparan;
 - el arsenal otra vez (comprar, equipar, daño, alcance, munición), ahora con las armas nuevas.
+
+## 18b. Cuerpo en combate: 2 hojas de 4 filas (el 18 de 8 filas no lo siguió bien)
+La primera vez ChatGPT repitió las poses de andar (adjuntar la hoja anterior hace que las copie). Se piden **2 hojas de 4 filas**, adjuntando la hoja 1 **solo** como referencia de ropa:
+- **2A** → `raw/parts_body_combat_a.png`: sentado (figura ~60 % de alto), KO tumbado (más ancha que alta), golpe recibido, preparar el golpe.
+- **2B** → `raw/parts_body_combat_b.png`: golpe, estocada, apuntar, recargar.
+Los textos exactos están en el historial de la conversación; la idea: describir la ropa con palabras, numerar las filas y decir "DO NOT copy its poses".
+Comprobación rápida de que salió bien: figuras sentadas ≈100 px de alto y tumbadas más anchas que altas (en una hoja de 887x1774), no todas ≈170.
