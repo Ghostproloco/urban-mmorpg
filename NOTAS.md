@@ -63,10 +63,23 @@
 - Probado en Chromium simulando iPhone 13: vertical → aviso; horizontal → login y juego; girar a vertical en partida → aviso
   y al volver sigue conectado; ventana alta de ordenador → sin aviso. No probado en un iPhone/Android real.
 
+### Mapa e interiores con las imágenes nuevas
+- `extract_tilesets.py` recorta también las 9 hojas de interior y los 6 packs de exterior (umbral de alfa por hoja).
+- `build_world_assets.py` → catálogo `SIZED` (tamaño en px destino): ~60 muebles con colisión, alfombras, cuadros,
+  ventanas, cortinas y lámparas de pared (sin colisión), suelos `fl_*`, paredes de interior `wall_in_*` (sólidas)
+  y objetos de exterior (fuente, puestos, carpa, estatua, contenedores, barriles, cajas, depósito de agua,
+  marquesina de bus, jardineras, setos, flores, árboles nuevos, vallas metálicas).
+- Interiores: 11 tipos con su suelo, pared y muebles (casa con 3 distribuciones que se alternan: dormitorio+salón,
+  cocina+comedor, estudio gamer con baño; tienda de ropa, cafetería, restaurante, hospital, policía, banco,
+  gimnasio, discoteca, almacén, sede de banda). Felpudo en cada salida.
+- Exterior: fuente en la plaza, mercadillo en el puerto y el distrito comercial, zona industrial con contenedores,
+  barriles y depósito de agua, flores y setos en barrios y parque, estatua en el parque, palmeras grandes.
+- Probado: 16 pruebas (todas las puertas alcanzables); capturas de los 13 interiores y 5 zonas exteriores sin errores.
+- No probado en móvil real. Los packs de exterior tienen piezas de estilo fantasía (lava, ruinas, torii) que no se usan.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
-- `interior_*.png` (9 hojas: muebles, suelos, paredes, puertas, ventanas, cocina, baño, decoración): para amueblar interiores y el editor de casas.
 - `pack_outdoor_1..6.png`: exteriores (algunos de estilo fantasía: lava, ruinas, cuevas). Útiles: fuentes, puestos de mercado, vallas, contenedores, tuberías, paradas.
 
 ### Pendiente (siguientes fases)

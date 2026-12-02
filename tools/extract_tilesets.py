@@ -10,14 +10,19 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-SHEETS = ["tileset_city_a", "tileset_buildings", "tileset_city_b", "tileset_city_c"]
+SHEETS = ["tileset_city_a", "tileset_buildings", "tileset_city_b", "tileset_city_c",
+          "interior_furniture", "interior_floors_a", "interior_walls_a", "interior_decor_a", "interior_stairs_doors",
+          "interior_floors_b", "interior_walls_b", "interior_decor_b", "interior_kitchen_bath",
+          "pack_outdoor_1", "pack_outdoor_2", "pack_outdoor_3", "pack_outdoor_4", "pack_outdoor_5", "pack_outdoor_6"]
+# sheets whose background is a soft semi-opaque blur need a higher alpha threshold
+THRESHOLDS = {"interior_floors_b": 235, "interior_walls_b": 235, "pack_outdoor_3": 120, "pack_outdoor_4": 175, "pack_outdoor_6": 200}
 
 def extract(src_dir, out_dir, alpha_thr=150, min_area=180):
     os.makedirs(out_dir, exist_ok=True)
     index = {}
     for name in SHEETS:
         im = np.array(Image.open(os.path.join(src_dir, name + ".png")).convert("RGBA"))
-        mask = im[..., 3] > alpha_thr
+        mask = im[..., 3] > THRESHOLDS.get(name, alpha_thr)
         mask = ndimage.binary_opening(mask, iterations=1)
         lab, n = ndimage.label(mask)
         objs = ndimage.find_objects(lab)

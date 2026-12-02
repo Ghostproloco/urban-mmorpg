@@ -13,6 +13,8 @@ from PIL import Image
 
 TILE = 48
 A, B, C, D = "tileset_city_a", "tileset_buildings", "tileset_city_b", "tileset_city_c"
+IF, KB, DB, FB, WB = "interior_furniture", "interior_kitchen_bath", "interior_decor_b", "interior_floors_b", "interior_walls_b"
+P5, P6 = "pack_outdoor_5", "pack_outdoor_6"
 
 # name: (sheet, index, crop box as fractions (x0,y0,x1,y1) of the piece)
 GROUND = {
@@ -37,6 +39,24 @@ GROUND = {
     "floor_marble": (B, 60, (.03, .03, .97, .97)), "floor_wood": (B, 61, (.03, .03, .97, .97)),
     "floor_parquet": (B, 62, (.03, .03, .97, .97)), "floor_checker": (B, 77, (.03, .03, .97, .97)),
     "floor_wood_dark": (B, 75, (.03, .03, .97, .97)),
+    # interior floors (second sheet)
+    **{f"fl_{n}": (FB, i, (.06, .06, .94, .94)) for n, i in [
+        ("oak", 0), ("walnut", 1), ("cherry", 2), ("birch", 3), ("herring", 4), ("slate", 5), ("stone", 6),
+        ("marble_black", 8), ("marble_white", 9), ("marble_gold", 10), ("tile_beige", 11), ("tile_grey", 12),
+        ("tile_dark", 13), ("tile_octa", 14), ("checker", 15), ("tile_pattern", 16), ("tile_floral", 17),
+        ("terracotta", 18), ("carpet_beige", 22), ("carpet_dark", 23), ("carpet_red", 24), ("carpet_blue", 25),
+        ("carpet_green", 26)]},
+    # interior back walls: two tile rows (top with moulding, bottom with baseboard); names start with
+    # "wall_" so the collision world treats them as solid
+    **{f"wall_in_{n}_t": (WB, i, (.08, .1, .92, .55)) for n, i in [
+        ("cream", 0), ("grey", 1), ("spot", 2), ("concrete", 3), ("woodlit", 4), ("marble_black", 5),
+        ("marble_white", 6), ("brick", 7), ("brick_white", 8), ("brick_black", 9)]},
+    **{f"wall_in_{n}_b": (WB, i, (.08, .5, .92, .95)) for n, i in [
+        ("cream", 0), ("grey", 1), ("spot", 2), ("concrete", 3), ("woodlit", 4), ("marble_black", 5),
+        ("marble_white", 6), ("brick", 7), ("brick_white", 8), ("brick_black", 9)]},
+    "wall_in_edge": (WB, 1, (.3, .35, .7, .75)),
+    "grass_lush": (P6, 50, (.08, .08, .92, .92)), "grass_flowers2": (P6, 51, (.08, .08, .92, .92)),
+    "cobble_old": (P6, 22, (.08, .08, .92, .92)), "brick_paving": (P6, 32, (.08, .08, .92, .92)),
 }
 # name: (sheet, index, scale, collision footprint [w,h] as fraction of sprite width / px height at feet, kind)
 OBJ_S = 0.58
@@ -98,6 +118,76 @@ BUILDING = {
     "awning_vines": (B, 11, None), "pillar_light": (B, 88, None), "pillar_dark": (B, 91, None),
 }
 
+# name: (sheet, index, target width px, collision footprint (fraction of width, px height) or None, kind)
+SIZED = {
+    # --- furniture ---
+    "bed_double": (IF, 0, 118, (.9, 60), "prop"), "bed_single": (IF, 1, 56, (.9, 56), "prop"),
+    "sofa": (IF, 2, 104, (.92, 26), "prop"), "armchair": (IF, 4, 46, (.85, 22), "prop"),
+    "table_coffee": (IF, 5, 70, (.9, 18), "prop"), "table_dining": (IF, 3, 92, (.9, 40), "prop"),
+    "bookshelf": (IF, 6, 64, (.95, 18), "prop"), "kitchen": (IF, 7, 140, (.98, 26), "prop"),
+    "fridge": (IF, 8, 46, (.95, 18), "prop"), "wardrobe": (IF, 9, 92, (.97, 18), "prop"),
+    "tv_stand": (IF, 10, 116, (.95, 18), "prop"), "stove": (IF, 11, 44, (.95, 18), "prop"),
+    "gaming_chair": (IF, 12, 34, (.7, 12), "prop"), "lamp_floor": (IF, 13, 28, (.5, 8), "prop"),
+    "plant_palm": (IF, 14, 44, (.6, 12), "prop"), "desk_gaming": (IF, 15, 104, (.95, 22), "prop"),
+    "plant_monstera": (IF, 18, 40, (.6, 12), "prop"), "plant_snake": (IF, 19, 28, (.6, 10), "prop"),
+    "bed_hospital": (IF, 20, 100, (.9, 40), "prop"), "reception": (IF, 21, 112, (.95, 26), "prop"),
+    "bank_counter": (IF, 22, 132, (.98, 26), "prop"), "treadmill": (IF, 23, 58, (.8, 30), "prop"),
+    "weight_bench": (IF, 24, 70, (.8, 26), "prop"), "dumbbells": (IF, 25, 64, (.9, 18), "prop"),
+    "dj_booth": (IF, 26, 122, (.95, 26), "prop"), "bar": (IF, 27, 136, (.98, 30), "prop"),
+    "clothes_rack": (IF, 28, 96, (.95, 16), "prop"), "mannequin": (IF, 29, 26, (.7, 8), "prop"),
+    "register": (IF, 30, 82, (.95, 20), "prop"),
+    "sink_counter": (KB, 20, 112, (.98, 24), "prop"), "kitchen_island": (KB, 26, 126, (.95, 30), "prop"),
+    "wine_rack": (KB, 11, 36, (.95, 14), "prop"), "pantry": (KB, 12, 48, (.95, 14), "prop"),
+    "glass_cabinet": (KB, 10, 50, (.95, 14), "prop"), "dresser": (KB, 33, 52, (.95, 16), "prop"),
+    "shoe_rack": (KB, 34, 52, (.95, 16), "prop"), "closet": (KB, 35, 60, (.95, 16), "prop"),
+    "vanity": (KB, 38, 92, (.95, 18), "prop"), "shower": (KB, 40, 76, (.95, 30), "prop"),
+    "bathtub": (KB, 41, 86, (.95, 26), "prop"), "toilet": (KB, 42, 30, (.8, 14), "prop"),
+    "double_sink": (KB, 44, 86, (.95, 18), "prop"), "washer": (KB, 45, 44, (.95, 16), "prop"),
+    "nightstand": (KB, 55, 32, (.9, 12), "prop"), "desk_laptop": (KB, 73, 86, (.95, 20), "prop"),
+    "lockers": (KB, 75, 66, (.95, 14), "prop"), "storage_shelf": (KB, 76, 66, (.95, 14), "prop"),
+    "safe": (KB, 78, 40, (.9, 14), "prop"), "first_aid": (KB, 79, 34, (.9, 10), "prop"),
+    "vending_drinks": (KB, 80, 50, (.95, 16), "prop"), "filing": (KB, 74, 34, (.9, 12), "prop"),
+    "plant_tall": (KB, 17, 46, (.6, 12), "prop"), "plant_stand": (KB, 27, 38, (.6, 12), "prop"),
+    "plant_flowers": (DB, 13, 36, (.7, 10), "prop"), "plant_bonsai": (DB, 18, 40, (.7, 10), "prop"),
+    "plant_bamboo": (DB, 16, 40, (.8, 10), "prop"), "plant_tree": (DB, 15, 36, (.6, 10), "prop"),
+    "lamp_arc": (DB, 20, 40, (.4, 8), "prop"), "lamp_paper": (DB, 21, 22, (.8, 8), "prop"),
+    "basketball": (DB, 76, 18, None, "decal"), "cactus": (DB, 78, 20, (.8, 6), "prop"),
+    "bin_office": (DB, 84, 20, (.8, 6), "prop"),
+    # --- rugs & wall decorations (drawn flat, no collision) ---
+    **{f"rug_{n}": (DB, i, w, None, "decal") for n, i, w in [
+        ("persian", 0, 118), ("navy", 1, 104), ("beige", 2, 104), ("diamond", 3, 110), ("round_beige", 4, 80),
+        ("round_black", 5, 80), ("zebra", 6, 120), ("gold", 7, 120)]},
+    "mat": (FB, 77, 50, None, "decal"),
+    **{f"pic_{n}": (DB, i, w, None, "wall") for n, i, w in [
+        ("city", 32, 54), ("mountain", 33, 50), ("wave", 34, 48), ("sunset", 35, 54), ("vinyl", 37, 34),
+        ("jersey", 38, 34), ("mirror", 31, 30)]},
+    **{f"win_{n}": (DB, i, w, None, "wall") for n, i, w in [
+        ("night", 44, 66), ("day", 45, 62), ("rain", 46, 60), ("dusk", 47, 62), ("arch", 48, 58)]},
+    **{f"curtain_{n}": (DB, i, 66, None, "wall") for n, i in [("beige", 49), ("black", 50), ("red", 51), ("white", 52)]},
+    "wall_lamp": (DB, 26, 26, None, "wall"), "wall_sconce": (DB, 28, 12, None, "wall"),
+    # --- outdoor ---
+    "fountain": (P5, 132, 150, (.86, 50), "prop"), "market_stall": (P5, 160, 120, (.95, 22), "prop"),
+    "market_tent": (P5, 155, 118, (.9, 20), "prop"), "statue": (P5, 133, 60, (.7, 18), "prop"),
+    "map_board": (P5, 121, 76, (.9, 10), "prop"), "mailbox": (P5, 125, 24, (.8, 8), "prop"),
+    "bus_sign": (P5, 120, 24, (.4, 6), "prop"), "crate_stack": (P5, 156, 46, (.95, 16), "prop"),
+    "barrel_wood": (P5, 163, 30, (.9, 12), "prop"), "hay": (P5, 164, 48, (.95, 18), "prop"),
+    "tree_round": (P5, 60, 96, (.2, 10), "tree"), "tree_sakura": (P5, 61, 96, (.2, 10), "tree"),
+    "tree_autumn": (P5, 62, 96, (.2, 10), "tree"), "tree_lilac": (P5, 64, 92, (.2, 10), "tree"),
+    "palm_big": (P5, 65, 84, (.15, 8), "tree"),
+    "flowers_white": (P5, 85, 40, (.8, 10), "plant"), "flowers_red": (P5, 86, 40, (.8, 10), "plant"),
+    "flowers_mix": (P5, 87, 40, (.8, 10), "plant"), "hedge": (P5, 68, 70, (.98, 16), "plant"),
+    "dumpster_green": (P6, 92, 66, (.95, 18), "prop"), "dumpster_blue": (P6, 91, 50, (.95, 18), "prop"),
+    "trash_bags": (P6, 93, 46, (.9, 12), "prop"), "crate": (P6, 95, 32, (.95, 12), "prop"),
+    "barrel_red": (P6, 103, 26, (.9, 10), "prop"), "barrel_blue": (P6, 104, 26, (.9, 10), "prop"),
+    "water_tower": (P6, 117, 92, (.8, 20), "prop"), "bus_shelter": (P6, 118, 120, (.95, 14), "prop"),
+    "bench_park": (P6, 122, 66, (.95, 12), "prop"), "fence_chain": (P6, 67, 120, (1.0, 8), "prop"),
+    "planter_pink": (P6, 124, 74, (.95, 16), "prop"), "planter_yellow": (P6, 125, 72, (.95, 16), "prop"),
+    "planter_purple": (P6, 132, 64, (.95, 16), "prop"), "planter_vines": (P6, 131, 86, (.95, 18), "prop"),
+    "tree_city": (P6, 110, 100, (.2, 10), "tree"), "tree_city2": (P6, 111, 100, (.2, 10), "tree"),
+    "tree_cherry": (P6, 109, 100, (.2, 10), "tree"), "tree_maple": (P6, 112, 100, (.2, 10), "tree"),
+    "bush_round": (P6, 120, 64, (.85, 14), "plant"),
+}
+
 def load(ext, sheet, idx):
     if isinstance(idx, str):           # "81:2" -> split merged component into 4 equal parts
         i, part = map(int, idx.split(":"))
@@ -134,6 +224,15 @@ def main(ext, dst):
         im = load(ext, sh, i)
         s = OBJ_S * sc
         im = resize(im, round(im.width * s), round(im.height * s))
+        im.save(os.path.join(dst, "objects", name + ".png"))
+        o = {"file": f"objects/{name}.png", "w": im.width, "h": im.height, "kind": kind}
+        if foot:
+            o["body"] = [round(im.width * foot[0]), foot[1]]
+        meta["objects"][name] = o
+    for name, (sh, i, tw, foot, kind) in SIZED.items():
+        im = load(ext, sh, i)
+        h = round(im.height * tw / im.width)
+        im = resize(im, tw, h)
         im.save(os.path.join(dst, "objects", name + ".png"))
         o = {"file": f"objects/{name}.png", "w": im.width, "h": im.height, "kind": kind}
         if foot:
