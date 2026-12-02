@@ -74,3 +74,17 @@ vertical, seamless), dock edges with posts, mooring bollards, ropes, small fishi
 barrels, fishing nets, lifebuoy, lighthouse, harbor crane. Transparent background, items separated,
 same style as a detailed modern pixel art city tileset. No text.
 ```
+
+## 8. Trajes (un traje por imagen, formato correcto)
+Las hojas de trajes con muchos personajes no se pueden usar: pide **un solo traje por imagen** con este prompt.
+```
+Pixel art sprite sheet of ONE original headless chibi character body for a top-down 2D RPG.
+Exactly 4 columns and 12 rows, transparent background, every cell the same size, nothing touching.
+Only one outfit in the whole image.
+Columns: 1 facing front, 2 facing away, 3 facing left, 4 facing right.
+Rows: 1 standing, 2-5 walking cycle (4 frames), 6-8 running cycle (3 frames), 9 punching,
+10 holding a phone, 11 sitting on the ground, 12 lying down knocked out.
+Short chunky body with a small neck stub on top and NO head.
+Outfit: [black tuxedo with bow tie and black shoes].
+Crisp dark outline, soft shading, same proportions in every frame. No text, no labels.
+```

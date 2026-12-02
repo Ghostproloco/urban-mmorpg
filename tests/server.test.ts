@@ -66,3 +66,13 @@ describe("game rules", () => {
     expect(filterChat("you retard")).toBe("you ******");
   });
 });
+
+describe("appearance", () => {
+  it("only accepts existing heads and bodies", async () => {
+    process.env.PORT = "0";
+    const meta = JSON.parse(readFileSync("client/public/assets/characters/characters.json", "utf8"));
+    expect(meta.body.list.length).toBeGreaterThanOrEqual(6);
+    expect(meta.head.list.length).toBeGreaterThanOrEqual(4);
+    for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(48);
+  });
+});

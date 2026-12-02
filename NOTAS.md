@@ -44,6 +44,22 @@
 - **No probado:** en un móvil real, con PostgreSQL real (solo con el almacén en archivo),
   con muchos jugadores a la vez, ni desplegado en un servidor.
 
+### Personajes nuevos (2ª tanda de imágenes)
+- `tools/process_characters.py` procesa **todas** las hojas `raw/bodies_<nombre>.png` y `raw/heads_<nombre>.png`,
+  ajusta el tamaño solo (cuerpo 50 px de alto, cabeza 40 px de ancho) y guarda el cuello por cuerpo.
+  Hojas con 11 o 9 filas (sin correr) reutilizan los cuadros de andar (`ROW_MAPS`).
+- Ahora hay **6 cuerpos** (default, black_jacket, crop_hoodie, hoodie_black, offshoulder, red_jacket) y **4 cabezas**
+  (default, braids, curly_bun, red_waves). Selector en la pantalla de entrada (‹ ›), recordado en el navegador.
+- El servidor solo acepta cabezas/cuerpos que existan (`cleanLook`); se guarda al registrarse.
+- Probado: vista previa de las 24 combinaciones en todas las poses; 3 jugadores con aspectos distintos se ven bien entre sí.
+- No probado en móvil real. Al iniciar sesión con una cuenta ya creada se usa el aspecto guardado al registrarse (aún no se puede cambiar después).
+
+### Imágenes guardadas en `raw/` sin integrar todavía
+- `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
+  y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
+- `interior_*.png` (9 hojas: muebles, suelos, paredes, puertas, ventanas, cocina, baño, decoración): para amueblar interiores y el editor de casas.
+- `pack_outdoor_1..6.png`: exteriores (algunos de estilo fantasía: lava, ruinas, cuevas). Útiles: fuentes, puestos de mercado, vallas, contenedores, tuberías, paradas.
+
 ### Pendiente (siguientes fases)
 - Fase 3: selección de cabeza/cuerpo/color en la creación de personaje (solo hay 1 cabeza y 1 cuerpo), outfits guardados.
 - Editor de mapas para admins (pincel, borrador, capas, colisión, puertas, spawns, deshacer, guardar/cargar JSON).

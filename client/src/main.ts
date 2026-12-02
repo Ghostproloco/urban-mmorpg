@@ -74,34 +74,47 @@ try {
   }
 } catch { /* storage unavailable */ }
 
-// animated character preview on the login screen (head + body composed like in game)
+// character creator: animated preview (head + body composed like in game) with pickers
 (async function preview() {
   const cv = $<HTMLCanvasElement>("#l-preview");
   const ctx = cv.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
   const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   try {
-    const [meta, body, head] = await Promise.all([
-      fetch("assets/characters/characters.json").then((r) => r.json()),
-      load("assets/characters/body_default.png"), load("assets/characters/head_default.png"),
-    ]);
+    const meta = await fetch("assets/characters/characters.json").then((r) => r.json());
+    const bodies: string[] = meta.body.list, heads: string[] = meta.head.list;
+    const img: Record<string, HTMLImageElement> = {};
+    await Promise.all([...bodies.map((b) => load(`assets/characters/body_${b}.png`).then((i) => (img["b_" + b] = i))),
+      ...heads.map((h) => load(`assets/characters/head_${h}.png`).then((i) => (img["h_" + h] = i)))]);
+    try {
+      const saved = JSON.parse(localStorage.getItem("urban.look") ?? "null");
+      if (saved && bodies.includes(saved.body) && heads.includes(saved.head)) session.look = saved;
+    } catch { /* ignore */ }
+    const pick = (kind: "head" | "body", step: number) => {
+      const list = kind === "head" ? heads : bodies;
+      session.look = { ...session.look, [kind]: list[(list.indexOf(session.look[kind]) + step + list.length) % list.length] };
+      $("#l-look-" + kind).textContent = `${list.indexOf(session.look[kind]) + 1}/${list.length}`;
+      try { localStorage.setItem("urban.look", JSON.stringify(session.look)); } catch { /* ignore */ }
+    };
+    document.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((b) =>
+      b.addEventListener("click", () => pick(b.dataset.pick as "head" | "body", Number(b.dataset.step))));
+    pick("head", 0); pick("body", 0);
     const dirs = [0, 3, 1, 2];
     let f = 0;
     setInterval(() => {
       f++;
+      ctx.imageSmoothingEnabled = false;
       const d = dirs[Math.floor(f / 16) % 4];
       const row = 1 + (f % 4);           // walk1..walk4
-      const rowName = meta.body.rows[row];
       const dirName = meta.body.dirs[d];
-      const [nx, ny] = meta.body.neck[`${rowName}_${dirName}`];
+      const [nx, ny] = meta.body.neck[session.look.body][`${meta.body.rows[row]}_${dirName}`];
       const S = 3, fw = meta.body.frameWidth, fh = meta.body.frameHeight;
       const feetX = cv.width / 2, feetY = cv.height - 12;
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(feetX, feetY - 2, 40, 12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(body, d * fw, row * fh, fw, fh, feetX - meta.body.feet[0] * S, feetY - meta.body.feet[1] * S, fw * S, fh * S);
+      ctx.drawImage(img["b_" + session.look.body], d * fw, row * fh, fw, fh, feetX - meta.body.feet[0] * S, feetY - meta.body.feet[1] * S, fw * S, fh * S);
       const hw = meta.head.frameWidth, hh = meta.head.frameHeight;
       const blink = f % 30 === 0 ? 1 : 0;
-      ctx.drawImage(head, d * hw, blink * hh, hw, hh, feetX + nx * S - meta.head.chin[0] * S, feetY + (ny + 7) * S - meta.head.chin[1] * S, hw * S, hh * S);
+      ctx.drawImage(img["h_" + session.look.head], d * hw, blink * hh, hw, hh, feetX + nx * S - meta.head.chin[0] * S, feetY + (ny + 7) * S - meta.head.chin[1] * S, hw * S, hh * S);
     }, 120);
   } catch { /* preview is optional */ }
 })();

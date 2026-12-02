@@ -26,9 +26,9 @@ export class BootScene extends Phaser.Scene {
     for (const [k, f] of Object.entries(world.ground)) this.load.image(`ground_${k}`, BASE + "world/" + f);
     for (const [k, o] of Object.entries(world.objects)) this.load.image(`obj_${k}`, BASE + "world/" + o.file);
     for (const [k, o] of Object.entries(world.building)) this.load.image(`building_${k}`, BASE + "world/" + o.file);
-    this.load.spritesheet("body_default", BASE + "characters/body_default.png",
+    for (const b of chars.body.list) this.load.spritesheet(`body_${b}`, BASE + `characters/body_${b}.png`,
       { frameWidth: chars.body.frameWidth, frameHeight: chars.body.frameHeight });
-    this.load.spritesheet("head_default", BASE + "characters/head_default.png",
+    for (const h of chars.head.list) this.load.spritesheet(`head_${h}`, BASE + `characters/head_${h}.png`,
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     this.load.once("complete", () => {
       this.makeGlowTexture();

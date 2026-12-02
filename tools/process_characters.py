@@ -9,6 +9,7 @@ into a fixed-size frame anchored so that animations do not slide:
   * bodies: anchored at the feet (bottom centre of the torso)
   * heads : anchored at the chin (bottom centre)
 For every body frame we also store the neck point where the head is attached.
+Processes every raw/bodies_<name>.png and raw/heads_<name>.png.
 Usage: python3 tools/process_characters.py raw client/public/assets/characters
 """
 import json, os, sys
@@ -20,8 +21,6 @@ DIRS = ["south", "north", "west", "east"]
 HEAD_ROWS = ["neutral", "blink", "talk", "angry", "hurt", "injured", "unconscious", "dead"]
 BODY_ROWS = ["idle", "walk1", "walk2", "walk3", "walk4", "run1", "run2", "run3", "attack", "hold", "sit", "dead"]
 
-BODY_SCALE = 0.40   # source px -> game px
-HEAD_SCALE = 0.215
 BODY_FRAME = (64, 64)  # w, h ; feet at (32, 60)
 BODY_FEET = (32, 60)
 HEAD_FRAME = (48, 48)  # chin at (24, 44)
@@ -61,14 +60,18 @@ def bbox(a):
     ys, xs = np.nonzero(a[..., 3])
     return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 
-def process(src, dst):
-    os.makedirs(dst, exist_ok=True)
-    meta = {"body": {"frameWidth": BODY_FRAME[0], "frameHeight": BODY_FRAME[1], "feet": BODY_FEET,
-                     "rows": BODY_ROWS, "dirs": DIRS, "neck": {}},
-            "head": {"frameWidth": HEAD_FRAME[0], "frameHeight": HEAD_FRAME[1], "chin": HEAD_CHIN,
-                     "rows": HEAD_ROWS, "dirs": DIRS}}
-    # ---------- bodies ----------
-    b = np.array(Image.open(os.path.join(src, "bodies.png")).convert("RGBA"))
+# Sheets with fewer rows than the standard 12: which source row feeds each standard row.
+ROW_MAPS = {
+    12: list(range(12)),
+    11: [0, 1, 2, 3, 4, 1, 2, 3, 5, 7, 8, 10],   # crop hoodie: no run rows (walk reused)
+    9:  [0, 1, 2, 3, 4, 1, 2, 3, 5, 6, 7, 8],    # off-shoulder: no run rows
+}
+IDLE_H = 50          # target idle height in game px (feet to neck)
+HEAD_W = 40          # target neutral head width in game px
+
+def process_body(path, name, dst):
+    neck_out = {}
+    b = np.array(Image.open(path).convert("RGBA"))
     # The body sheet is not an even grid: locate every figure by its silhouette, then
     # cluster figures into 12 rows and 4 columns by their centres.
     m = b[..., 3] > 110
@@ -81,16 +84,21 @@ def process(src, dst):
         gaps = sorted(range(len(order) - 1), key=lambda j: order[j + 1] - order[j])[-(k - 1):]
         cuts = sorted(order[j] for j in gaps)
         return lambda v: sum(v > c for c in cuts)
-    rowof = groups([c[0] for c in cents.values()], 12)
+    nrows = round(len(cents) / 4)
+    rowof = groups([c[0] for c in cents.values()], nrows)
     colof = groups([c[1] for c in cents.values()], 4)
     grid = {}
     for i, (cy, cx) in cents.items():
         grid.setdefault((rowof(cy), colof(cx)), []).append(i)
-    assert len(grid) == 48, len(grid)
+    assert len(grid) == nrows * 4, (path, len(grid))
+    rmap = ROW_MAPS[nrows]
+    # scale so the idle-south figure is IDLE_H px tall
+    ys_, _ = np.nonzero(np.isin(lab, grid[(0, 0)]))
+    scale = IDLE_H / (ys_.max() - ys_.min())
     sheet = np.zeros((BODY_FRAME[1] * 12, BODY_FRAME[0] * 4, 4), np.uint8)
     for r, row in enumerate(BODY_ROWS):
         for c, d in enumerate(DIRS):
-            ids = grid[(r, c)]
+            ids = grid[(rmap[r], c)]
             mm = np.isin(lab, ids)
             ys_, xs_ = np.nonzero(mm)
             y0_, y1_, x0_, x1_ = ys_.min(), ys_.max() + 1, xs_.min(), xs_.max() + 1
@@ -98,7 +106,7 @@ def process(src, dst):
             keep = ndimage.binary_fill_holes(mm[y0_:y1_, x0_:x1_])
             cell[..., 3] = np.where(keep, 255, 0); cell[~keep] = 0
             x0, y0, x1, y1 = bbox(cell)
-            spr = downscale(cell[y0:y1, x0:x1], BODY_SCALE)
+            spr = downscale(cell[y0:y1, x0:x1], scale)
             h, w = spr.shape[:2]
             al = spr[..., 3] > 0
             # horizontal anchor: centre of the torso (upper 45% rows) so swinging legs/arms don't shift it
@@ -130,10 +138,16 @@ def process(src, dst):
                 ty = ys.min()
                 top_xs = xs[ys < ty + 4]
                 neck = (int(round(top_xs.mean())) - BODY_FEET[0], int(ty) - BODY_FEET[1], 0)
-            meta["body"]["neck"][f"{row}_{d}"] = neck
-    Image.fromarray(sheet).save(os.path.join(dst, "body_default.png"))
-    # ---------- heads ----------
-    hsrc = np.array(Image.open(os.path.join(src, "heads.png")).convert("RGBA"))
+            neck_out[f"{row}_{d}"] = neck
+    Image.fromarray(sheet).save(os.path.join(dst, f"body_{name}.png"))
+    return neck_out
+
+def process_head(path, name, dst):
+    hsrc = np.array(Image.open(path).convert("RGBA"))
+    # scale so the neutral front head is HEAD_W px wide
+    c0 = clean_cell(hsrc[:int(hsrc.shape[0] / 8), :int(hsrc.shape[1] / 4)])
+    x0, _, x1, _ = bbox(c0)
+    HEAD_SCALE = HEAD_W / (x1 - x0)
     ch, cw = hsrc.shape[0] / 8, hsrc.shape[1] / 4
     sheet = np.zeros((HEAD_FRAME[1] * 8, HEAD_FRAME[0] * 4, 4), np.uint8)
     # use the neutral frame's chin/centre per direction as the reference so emote marks don't shift heads
@@ -159,10 +173,28 @@ def process(src, dst):
                 X, Y = x + ox, y + oy
                 if 0 <= X < HEAD_FRAME[0] and 0 <= Y < HEAD_FRAME[1]:
                     dst_c[Y, X] = spr[y, x]
-    Image.fromarray(sheet).save(os.path.join(dst, "head_default.png"))
+    Image.fromarray(sheet).save(os.path.join(dst, f"head_{name}.png"))
+
+def process(src, dst):
+    import glob
+    os.makedirs(dst, exist_ok=True)
+    meta = {"body": {"frameWidth": BODY_FRAME[0], "frameHeight": BODY_FRAME[1], "feet": BODY_FEET,
+                     "rows": BODY_ROWS, "dirs": DIRS, "list": [], "neck": {}},
+            "head": {"frameWidth": HEAD_FRAME[0], "frameHeight": HEAD_FRAME[1], "chin": HEAD_CHIN,
+                     "rows": HEAD_ROWS, "dirs": DIRS, "list": []}}
+    for f in sorted(glob.glob(os.path.join(src, "bodies_*.png"))):
+        name = os.path.basename(f)[7:-4]
+        meta["body"]["neck"][name] = process_body(f, name, dst)
+        meta["body"]["list"].append(name)
+    for f in sorted(glob.glob(os.path.join(src, "heads_*.png"))):
+        name = os.path.basename(f)[6:-4]
+        process_head(f, name, dst)
+        meta["head"]["list"].append(name)
+    for k in ("body", "head"):   # default first
+        meta[k]["list"].sort(key=lambda n: (n != "default", n))
     with open(os.path.join(dst, "characters.json"), "w") as f:
         json.dump(meta, f, indent=1)
-    print("ok")
+    print("bodies", meta["body"]["list"], "heads", meta["head"]["list"])
 
 if __name__ == "__main__":
     process(sys.argv[1], sys.argv[2])

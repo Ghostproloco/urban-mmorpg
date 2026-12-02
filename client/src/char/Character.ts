@@ -4,8 +4,8 @@ import { DIRS } from "@urban/shared";
 
 /** Layout data produced by tools/process_characters.py */
 export interface CharMeta {
-  body: { frameWidth: number; frameHeight: number; feet: [number, number]; rows: string[]; dirs: Dir[]; neck: Record<string, [number, number, number]> };
-  head: { frameWidth: number; frameHeight: number; chin: [number, number]; rows: string[]; dirs: Dir[] };
+  body: { frameWidth: number; frameHeight: number; feet: [number, number]; rows: string[]; dirs: Dir[]; list: string[]; neck: Record<string, Record<string, [number, number, number]>> };
+  head: { frameWidth: number; frameHeight: number; chin: [number, number]; rows: string[]; dirs: Dir[]; list: string[] };
 }
 
 type HeadRow = "neutral" | "blink" | "talk" | "angry" | "hurt" | "injured" | "unconscious" | "dead";
@@ -115,7 +115,7 @@ export class Character extends Phaser.GameObjects.Container {
     const hRow = this.meta.head.rows.indexOf(expr);
     this.head.setFrame(hRow * 4 + d);
     // ---- attach head to the neck point of this exact body frame ----
-    const [nx, ny, rotDeg] = this.meta.body.neck[`${row}_${this.dir}`] ?? [0, -44, 0];
+    const [nx, ny, rotDeg] = (this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default)[`${row}_${this.dir}`] ?? [0, -44, 0];
     if (rotDeg) {
       // lying down: rotate head and move it outward from the neck along the body axis
       this.head.setRotation(Phaser.Math.DegToRad(rotDeg));

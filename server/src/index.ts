@@ -21,6 +21,15 @@ const game = new Game(map, meta, store);
 game.start();
 
 const DEFAULT_LOOK: Appearance = { head: "default", body: "default" };
+const charMeta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/characters/characters.json"), "utf8")) as { body: { list: string[] }; head: { list: string[] } };
+/** Only accept appearances that exist on the server; anything else falls back to default. */
+export function cleanLook(l: unknown): Appearance {
+  const o = (l ?? {}) as Partial<Appearance>;
+  return {
+    head: typeof o.head === "string" && charMeta.head.list.includes(o.head) ? o.head : DEFAULT_LOOK.head,
+    body: typeof o.body === "string" && charMeta.body.list.includes(o.body) ? o.body : DEFAULT_LOOK.body,
+  };
+}
 const loginAttempts = new Map<string, { n: number; reset: number }>();
 
 function json(res: ServerResponse, code: number, body: unknown) {
@@ -62,7 +71,7 @@ const server = createServer(async (req, res) => {
       let user = await store.userByName(name);
       if (url.pathname === "/api/register") {
         if (user) return json(res, 409, { error: "That username is taken" });
-        user = await store.createUser(name, await hashPassword(password), DEFAULT_LOOK);
+        user = await store.createUser(name, await hashPassword(password), cleanLook(b.look));
       } else if (!user || !(await verifyPassword(password, user.pass))) {
         return json(res, 401, { error: "Wrong username or password" });
       }
@@ -113,7 +122,7 @@ wss.on("connection", (ws: WebSocket, req) => {
         const want = m.guest?.name ?? "";
         const name = NAME_RE.test(want) ? want : `Guest${1000 + (guestSeq++ % 9000)}`;
         const s = game.spawnPoint();
-        player = new Player(`g_${Date.now().toString(36)}${guestSeq++}`, name, DEFAULT_LOOK, conn, s.x, s.y, null);
+        player = new Player(`g_${Date.now().toString(36)}${guestSeq++}`, name, cleanLook(m.guest?.look), conn, s.x, s.y, null);
       }
       clearTimeout(helloTimer);
       game.join(player);
