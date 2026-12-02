@@ -83,7 +83,11 @@
   online/offline, minimapa con marco y brújula, cartel de zona con escudo de zona segura, aviso [E] con tecla.
   Se usa CSS `border-image` para que los marcos se estiren sin deformar las esquinas.
 - Probado en Chromium (ordenador y iPhone 13 horizontal), sin errores ni imágenes rotas. No probado en móvil real.
-- Faltan las imágenes 2-6 del prompt de interfaz (controles táctiles, chat, ventanas, iconos, logo).
+- Imagen 2 (`raw/ui_touch.png`, cortada por cajas en `extract_ui.py`): joystick y pomo (se iluminan en verde al tocar),
+  botones puño, mano (interactuar), zapatilla (correr, se queda verde activado), silla (sentarse), chat (abre el teclado)
+  y zoom +/−. Los botones mochila, mapa y ajustes ya están recortados (`btn_bag/map/gear`) para cuando existan esos menús.
+- Probado (iPhone 13 horizontal simulado): el joystick mueve al personaje, correr se activa, chat enfoca la caja de texto.
+- Faltan las imágenes 3-6 (chat, ventanas, iconos, logo).
 
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)

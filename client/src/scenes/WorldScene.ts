@@ -73,7 +73,7 @@ export class WorldScene extends Phaser.Scene {
     };
     this.hud.setHp(100, 100);
     const touch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
-    this.hud.addChat("", touch ? "Welcome! Joystick to move, 👊 to punch, E to enter doors." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
+    this.hud.addChat("", touch ? "Welcome! Joystick to move, fist to punch, hand to enter doors, shoe to run." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }

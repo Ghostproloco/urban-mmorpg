@@ -68,10 +68,11 @@ export class Controls {
     root.innerHTML = `
       <div id="joy"><div id="joy-knob"></div></div>
       <div id="btns">
-        <button data-a="attack" class="b-attack">👊</button>
-        <button data-a="interact" class="b-int">E</button>
-        <button data-a="run" class="b-run">RUN</button>
-        <button data-a="sit" class="b-sit">SIT</button>
+        <button data-a="chat" class="tb b-chat" aria-label="Chat"></button>
+        <button data-a="sit" class="tb b-sit" aria-label="Sit"></button>
+        <button data-a="run" class="tb b-run" aria-label="Run"></button>
+        <button data-a="interact" class="tb b-hand" aria-label="Interact"></button>
+        <button data-a="attack" class="tb b-punch" aria-label="Punch"></button>
       </div>`;
     const joy = root.querySelector<HTMLDivElement>("#joy")!;
     const knob = root.querySelector<HTMLDivElement>("#joy-knob")!;
@@ -87,24 +88,28 @@ export class Controls {
       const nx = dx / R, ny = dy / R;
       this.joy = Math.hypot(nx, ny) < dead ? { x: 0, y: 0 } : { x: nx, y: ny };
     };
-    joy.addEventListener("touchstart", (e) => { e.preventDefault(); const t = e.changedTouches[0]; id = t.identifier; setFrom(t); }, { passive: false });
+    joy.addEventListener("touchstart", (e) => { e.preventDefault(); const t = e.changedTouches[0]; id = t.identifier; joy.classList.add("on"); setFrom(t); }, { passive: false });
     joy.addEventListener("touchmove", (e) => {
       e.preventDefault();
       for (const t of Array.from(e.changedTouches)) if (t.identifier === id) setFrom(t);
     }, { passive: false });
     const end = (e: TouchEvent) => {
       for (const t of Array.from(e.changedTouches)) if (t.identifier === id) {
-        id = null; this.joy = { x: 0, y: 0 }; knob.style.transform = "translate(0,0)";
+        id = null; this.joy = { x: 0, y: 0 }; knob.style.transform = "translate(0,0)"; joy.classList.remove("on");
       }
     };
     joy.addEventListener("touchend", end); joy.addEventListener("touchcancel", end);
     root.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => {
-      const a = b.dataset.a as Action;
+      const a = b.dataset.a as Action | "chat";
       b.addEventListener("touchstart", (e) => {
         e.preventDefault();
-        if (a === "run") { this.touchRun = !this.touchRun; b.classList.toggle("on", this.touchRun); }
+        b.classList.add("down");
+        if (a === "chat") document.querySelector<HTMLInputElement>(".chat input")?.focus();
+        else if (a === "run") { this.touchRun = !this.touchRun; b.classList.toggle("on", this.touchRun); }
         else this.pressed.add(a);
       }, { passive: false });
+      const up = () => b.classList.remove("down");
+      b.addEventListener("touchend", up); b.addEventListener("touchcancel", up);
     });
   }
 }

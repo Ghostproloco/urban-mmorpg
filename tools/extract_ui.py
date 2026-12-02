@@ -10,6 +10,33 @@ SHEETS = {
                13: "toast", 14: "banner", 15: "shield", 16: "prompt"},
 }
 SCALE = 0.5
+# sheets cut by explicit boxes (x, y, w, h) in source pixels
+BOXES = {
+    "ui_touch": {
+        "joy_base": (25, 192, 317, 323), "joy_base_on": (25, 529, 317, 322),
+        "joy_knob": (352, 308, 113, 119), "joy_knob_on": (474, 309, 114, 118),
+        "btn_punch": (617, 131, 172, 175), "btn_punch_on": (798, 130, 167, 176),
+        "btn_hand": (1015, 131, 173, 176), "btn_hand_on": (1194, 131, 169, 175),
+        "btn_run": (617, 327, 172, 176), "btn_run_on": (798, 327, 169, 176),
+        "btn_sit": (1015, 327, 173, 176), "btn_sit_on": (1195, 327, 170, 176),
+        "btn_bag": (617, 524, 173, 177), "btn_bag_on": (798, 525, 169, 177),
+        "btn_chat": (1013, 525, 173, 177), "btn_chat_on": (1194, 525, 171, 177),
+        "btn_map": (608, 722, 175, 178), "btn_map_on": (791, 722, 172, 180),
+        "btn_gear": (1008, 722, 176, 181), "btn_gear_on": (1192, 722, 173, 181),
+        "btn_plus": (1395, 400, 119, 122), "btn_minus": (1395, 545, 119, 124),
+    },
+}
+
+for sheet, boxes in BOXES.items():
+    a = np.array(Image.open(f"raw/{sheet}.png").convert("RGBA"))
+    for name, (x, y, w, h) in boxes.items():
+        crop = a[y:y + h, x:x + w].copy()
+        keep = ndimage.binary_fill_holes(crop[..., 3] > 200)
+        crop[..., 3] = np.where(keep, 255, 0)
+        im = Image.fromarray(crop).resize((round(w * SCALE), round(h * SCALE)), Image.LANCZOS)
+        al = np.array(im); al[..., 3] = np.where(al[..., 3] > 128, 255, 0)
+        Image.fromarray(al).save(f"client/public/assets/ui/{name}.png")
+    print(sheet, len(boxes), "pieces")
 
 for sheet, names in SHEETS.items():
     a = np.array(Image.open(f"raw/{sheet}.png").convert("RGBA"))
