@@ -88,3 +88,77 @@ Short chunky body with a small neck stub on top and NO head.
 Outfit: [black tuxedo with bow tie and black shoes].
 Crisp dark outline, soft shading, same proportions in every frame. No text, no labels.
 ```
+
+---
+
+# Interfaz (GUI) — una imagen por prompt
+Estilo común a todas: pixel art moderno urbano, oscuro (gris azulado #10121a) con acentos amarillo dorado (#ffd166)
+y verde (#3fbf6f), contorno oscuro nítido, sombreado suave, fondo transparente, piezas separadas, sin texto.
+
+## 9. HUD → `raw/ui_hud.png`
+```
+Pixel art game UI sprite sheet for a modern urban top-down 2D RPG. Dark slate panels (#10121a) with
+golden yellow (#ffd166) and green (#3fbf6f) accents, crisp dark outline, soft shading, transparent
+background, every element separated by empty space, NO text, NO letters, NO numbers.
+Elements: empty health bar frame (long horizontal, rounded ends) plus separate green fill, red fill and
+yellow fill strips that fit inside it; small heart icon; money pill frame with a green banknote icon;
+round minimap frame and square minimap frame with a compass N marker shape (no letter); small
+online/offline signal icon (green and red versions); zone name banner ribbon (empty); notification
+toast panel (empty); small "safe zone" shield icon; interaction prompt bubble (empty, rounded) with a
+small keycap shape on the left.
+```
+
+## 10. Controles táctiles → `raw/ui_touch.png`
+```
+Pixel art mobile game controls sprite sheet for a modern urban 2D RPG, semi-transparent glass look,
+dark slate (#10121a) with golden yellow (#ffd166) accents, crisp outline, transparent background,
+every element separated, NO text, NO letters.
+Elements: virtual joystick base (large circle with subtle direction arrows) and joystick knob (smaller
+circle) in 2 states (normal, pressed); 8 round action buttons, each in normal and pressed state, with
+these icons: fist (punch), hand (interact), running shoe (sprint), chair (sit), backpack (inventory),
+speech bubble (chat), map, gear (settings); small round zoom-in and zoom-out buttons (plus and minus
+symbols only).
+```
+
+## 11. Chat y bocadillos → `raw/ui_chat.png`
+```
+Pixel art chat UI sprite sheet for a modern urban 2D RPG, dark slate (#10121a) panels with golden
+yellow (#ffd166) accents, crisp outline, transparent background, elements separated, NO text.
+Elements: chat window frame (wide, rounded, semi-transparent dark) as 9-slice friendly pieces;
+chat input box (empty) with a send arrow button; 4 chat channel tab buttons (empty, in normal and
+selected state) with icons: globe, people, star (gang), envelope (private); white speech bubble with
+a tail (empty) in 3 sizes; thought bubble; emote bubbles with icons: heart, laugh, angry, question
+mark, exclamation mark, music note, sleeping Zzz shape, money.
+```
+
+## 12. Ventanas de menú → `raw/ui_windows.png`
+```
+Pixel art game menu window kit for a modern urban 2D RPG, dark slate (#10121a) with golden yellow
+(#ffd166) trim, crisp outline, soft shading, transparent background, elements separated, NO text.
+Elements: large empty window panel with header bar (9-slice friendly corners, edges and center
+pieces shown separately); close X button (normal, hover); 5 empty tab buttons (normal, selected);
+empty item slot square (normal, selected, locked with padlock); item rarity slot borders in grey,
+green, blue, purple, gold; long empty button in yellow, dark and red versions (normal, pressed);
+vertical scrollbar track and thumb; checkbox (off, on); toggle switch (off, on); slider track and knob;
+small coin price tag; tooltip panel (empty).
+```
+
+## 13. Iconos del menú → `raw/ui_icons.png`
+```
+Pixel art icon set for a modern urban 2D RPG menu, 48x48 style, crisp dark outline, soft shading,
+vibrant colors, transparent background, icons separated in a neat grid, NO text.
+Icons: backpack (inventory), t-shirt (outfits), cap (hats), shopping bag (shop), map, people
+(friends), crown with bandana (gang), house key (housing), clipboard with check (daily missions),
+briefcase (jobs), trophy (leaderboard), gear (settings), speaker on and muted (sound), bell
+(notifications), user silhouette (profile), door with arrow (log out), padlock, plus, trash can,
+gift box, lightning bolt (energy), star (experience), coin, banknote stack, diamond (premium).
+```
+
+## 14. Logo y pantalla de inicio → `raw/ui_title.png`
+```
+Original pixel art game logo for a modern urban multiplayer RPG called "URBAN CITY", bold chunky
+street-style letters in white with golden yellow (#ffd166) outline and dark shadow, small city skyline
+silhouette behind the letters, transparent background. Separately, on the same transparent sheet:
+a wide pixel art night city skyline background (buildings with lit windows, purple-blue sky) for a
+landscape title screen, and a small app icon version (a stylized yellow "U" over a skyline).
+```
