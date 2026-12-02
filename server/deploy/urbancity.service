@@ -1,0 +1,27 @@
+[Unit]
+Description=Urban City Online - servidor del juego (HTTP + WebSocket)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/opt/urbancity
+EnvironmentFile=/etc/urbancity/server.env
+Environment=NODE_ENV=production
+Environment=TRUST_PROXY=1
+ExecStart=/usr/bin/node --max-old-space-size=200 --import tsx server/src/index.ts
+Restart=always
+RestartSec=3
+# servidor de 1 GB compartido con Legend Court: si se pasa de memoria, systemd lo reinicia
+MemoryHigh=250M
+MemoryMax=350M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/urbancity/server/data
+CapabilityBoundingSet=
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -77,7 +77,8 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/map") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(req) }); return res.end(JSON.stringify(game.map)); }
     if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10), gangs: await store.topGangs(5) }); }
     if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
-      const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "?";
+      // behind nginx the real client address is in X-Real-IP (set by nginx, cannot be forged by the client)
+      const ip = (process.env.TRUST_PROXY === "1" ? (req.headers["x-real-ip"] as string | undefined) : undefined) ?? req.socket.remoteAddress ?? "?";
       if (limited(ip)) return json(res, 429, { error: "Too many attempts, wait a minute." });
       const b = await readBody(req);
       const name = String(b.name ?? ""), password = String(b.password ?? "");
