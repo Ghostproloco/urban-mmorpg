@@ -317,6 +317,7 @@ export class Menu {
           <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag</td></tr>
           <tr><td>Private msg</td><td><kbd>@name message</kbd> in the Private tab</td></tr>
         </table></details>
+        <p class="muted ver">Urban City · build ${__BUILD__}</p>
         <button class="ui-btn yellow howto">${ic("missions")}How to play</button>
         <button class="ui-btn red logout">${ic("logout")}Log out</button>`;
       this.body.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((c) => c.addEventListener("change", () => {

@@ -36,6 +36,7 @@ async function lockLandscape() {
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const login = $("#login");
 const msg = $<HTMLDivElement>("#l-msg");
+$("#l-ver").textContent = `build ${__BUILD__}`;
 
 function startGame() {
   login.remove();
