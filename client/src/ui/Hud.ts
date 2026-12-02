@@ -1,4 +1,5 @@
 import type { MapData } from "@urban/shared";
+import { isTouchDevice } from "../device";
 import { CHAT_MAX } from "@urban/shared";
 
 /** DOM-based HUD: health, money, zone, chat, prompt, minimap, connection status. */
@@ -13,6 +14,7 @@ export class Hud {
   private input!: HTMLInputElement;
   private status!: HTMLImageElement;
   private mini!: HTMLCanvasElement;
+  private chatEl!: HTMLDivElement;
   private miniBase?: ImageData;
   private pois: { x: number; y: number; icon: string }[] = [];
   jobTarget: { x: number; y: number } | null = null;
@@ -41,7 +43,7 @@ export class Hud {
       <div class="zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="chat">
         <div class="chat-tabs">
-          <button data-tab="global" class="on" aria-label="Global"></button><button data-tab="friends" aria-label="Friends"></button><button data-tab="gang" aria-label="Gang"></button><button data-tab="pm" aria-label="Private"></button>
+          <button data-tab="global" class="on" aria-label="Global"></button><button data-tab="friends" aria-label="Friends"></button><button data-tab="gang" aria-label="Gang"></button><button data-tab="pm" aria-label="Private"></button><button class="chat-x" aria-label="Close chat">✕</button>
         </div>
         <div class="log"></div>
         <div class="chat-bar">
@@ -60,6 +62,9 @@ export class Hud {
     this.input = this.el.querySelector(".chat input")!;
     this.status = this.el.querySelector<HTMLImageElement>(".status")!;
     this.mini = this.el.querySelector(".mini")!;
+    this.chatEl = this.el.querySelector<HTMLDivElement>(".chat")!;
+    this.el.querySelector(".chat-x")!.addEventListener("click", () => this.setChatOpen(false));
+    document.addEventListener("urban:chat", () => this.setChatOpen(!this.chatEl.classList.contains("open")));
     this.input.addEventListener("focus", () => this.onFocusChange(true));
     this.input.addEventListener("blur", () => this.onFocusChange(false));
     this.input.addEventListener("keydown", (e) => {
@@ -69,9 +74,14 @@ export class Hud {
         if (t) this.onChat(t, this.channel);
         this.input.value = "";
         this.input.blur();
-      } else if (e.key === "Escape") this.input.blur();
+        if (isTouchDevice()) this.setChatOpen(false);
+      } else if (e.key === "Escape") { this.input.blur(); if (isTouchDevice()) this.setChatOpen(false); }
     });
-    const send = () => { const t = this.input.value.trim(); if (t) this.onChat(t, this.channel); this.input.value = ""; this.input.blur(); };
+    const send = () => {
+      const t = this.input.value.trim(); if (t) this.onChat(t, this.channel);
+      this.input.value = ""; this.input.blur();
+      if (isTouchDevice()) this.setChatOpen(false);
+    };
     this.el.querySelector(".chat .send")!.addEventListener("click", send);
     const picker = this.el.querySelector<HTMLDivElement>(".emote-picker")!;
     this.el.querySelector(".emote-btn")!.addEventListener("click", () => picker.classList.toggle("open"));
@@ -115,6 +125,14 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.zone.classList.remove("show"), 2600);
   }
 
+  /** touch devices: the chat is a small feed of recent messages; "open" shows the full panel at the top */
+  setChatOpen(open: boolean) {
+    this.chatEl.classList.toggle("open", open);
+    document.body.classList.toggle("chat-open", open);
+    if (open) { this.input.focus(); this.log.scrollTop = this.log.scrollHeight; }
+    else { this.input.blur(); this.el.querySelector(".emote-picker")?.classList.remove("open"); }
+  }
+
   setChannel(ch: "global" | "gang" | "pm", pmTo?: string) {
     this.channel = ch;
     if (pmTo !== undefined) this.pmTo = pmTo;
@@ -128,6 +146,11 @@ export class Hud {
   addChat(name: string, text: string, system = false, ch: "global" | "gang" | "pm" = "global") {
     const line = document.createElement("div");
     line.dataset.ch = ch;
+    // the last 3 messages stay visible for a few seconds in the collapsed (touch) feed
+    line.classList.add("fresh");
+    const fresh = this.log.querySelectorAll(".fresh");
+    for (let i = 0; i < fresh.length - 2; i++) fresh[i].classList.remove("fresh");
+    setTimeout(() => line.classList.remove("fresh"), 8000);
     // unread marker on the tab when the message goes to a channel you are not looking at
     if (this.channel !== "global" && ch !== this.channel) this.el.querySelector(`.chat-tabs [data-tab="${ch}"]`)?.classList.add("unread");
     if (ch !== "global") line.classList.add("ch-" + ch);

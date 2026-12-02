@@ -25,7 +25,6 @@
   "sand": "ground/sand.png",
   "water1": "ground/water1.png",
   "water2": "ground/water2.png",
-  "shore_n": "ground/shore_n.png",
   "floor_tile_dark": "ground/floor_tile_dark.png",
   "floor_tile_light": "ground/floor_tile_light.png",
   "floor_marble": "ground/floor_marble.png",
@@ -80,7 +79,10 @@
   "grass_lush": "ground/grass_lush.png",
   "grass_flowers2": "ground/grass_flowers2.png",
   "cobble_old": "ground/cobble_old.png",
-  "brick_paving": "ground/brick_paving.png"
+  "brick_paving": "ground/brick_paving.png",
+  "sand_damp": "ground/sand_damp.png",
+  "water_shore": "ground/water_shore.png",
+  "water_deep": "ground/water_deep.png"
  },
  "objects": {
   "tree_green": {

@@ -11,6 +11,8 @@ import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
+import { helpSeen, showHelp } from "../ui/Help";
+import { isTouchDevice } from "../device";
 import { Net } from "../net/Net";
 import { session } from "../session";
 
@@ -98,8 +100,8 @@ export class WorldScene extends Phaser.Scene {
     this.editor.enabled = () => this.admin && this.net.online;
     this.editor.onToggle = (on) => {
       const cam = this.cameras.main;
-      if (on) { cam.stopFollow(); cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile); }
-      else { cam.startFollow(this.player, true, 0.18, 0.18); this.currentRoom = null; }
+      if (on) { cam.stopFollow(); this.applyCameraBounds(); }
+      else { cam.startFollow(this.player, true, 0.18, 0.18); this.currentRoom = null; this.applyCameraBounds(); }
       edBtn.classList.toggle("on", on);
     };
     const edBtn = document.createElement("button");
@@ -153,8 +155,9 @@ export class WorldScene extends Phaser.Scene {
       else { this.player.say(text); this.hud.addChat(session.name, text); }
     };
     this.hud.setHp(100, 100);
-    const touch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
-    this.hud.addChat("", touch ? "Welcome! Joystick to move, fist to punch, hand to enter doors, shoe to run." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
+    const touch = isTouchDevice();
+    if (touch && !helpSeen()) setTimeout(showHelp, 1200);
+    this.hud.addChat("", touch ? "Welcome! Joystick to move, hand for doors and shops, bag (top right) for the menu, speech bubble to chat." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }
@@ -182,10 +185,21 @@ export class WorldScene extends Phaser.Scene {
     this.zoomLevel = Phaser.Math.Clamp(Math.round(z * 2) / 2, 0.5, 3);
     this.cameras.main.setZoom(this.zoomLevel);
     this.nightOverlay?.setSize(width, height);
+    this.applyCameraBounds();
+  }
+
+  /** World bounds for the camera. Inside a house the room is centred on screen (not stuck to a corner). */
+  private applyCameraBounds() {
+    const cam = this.cameras.main, W = this.map.width * this.map.tile, H = this.map.height * this.map.tile;
+    const r = this.currentRoom;
+    if (!r || this.editor?.active) { cam.setBounds(0, 0, W, H); return; }
+    const pad = 48, vw = cam.width / cam.zoom, vh = cam.height / cam.zoom;
+    const bw = Math.max(r.w + pad * 2, vw), bh = Math.max(r.h + pad * 2, vh);
+    cam.setBounds(r.x + r.w / 2 - bw / 2, r.y + r.h / 2 - bh / 2, bw, bh);
   }
   private zoomBy(d: number) {
     this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel + d * 0.5, 0.5, 3);
-    this.cameras.main.zoomTo(this.zoomLevel, 150);
+    this.cameras.main.zoomTo(this.zoomLevel, 150, "Linear", false, (_c: unknown, p: number) => { if (p >= 1) this.applyCameraBounds(); });
   }
 
   // ---------------------------------------------------------------- network
@@ -396,9 +410,7 @@ export class WorldScene extends Phaser.Scene {
     const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
     if (room !== this.currentRoom) {
       this.currentRoom = room;
-      const cam = this.cameras.main;
-      if (room) cam.setBounds(room.x - 48, room.y - 48, room.w + 96, room.h + 96);
-      else cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile);
+      this.applyCameraBounds();
       this.roomMask.clear().setVisible(!!room);
       if (room) {
         const big = 6000;

@@ -1,3 +1,4 @@
+import { showHelp } from "./Help";
 import { BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
@@ -316,6 +317,7 @@ export class Menu {
           <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag</td></tr>
           <tr><td>Private msg</td><td><kbd>@name message</kbd> in the Private tab</td></tr>
         </table></details>
+        <button class="ui-btn yellow howto">${ic("missions")}How to play</button>
         <button class="ui-btn red logout">${ic("logout")}Log out</button>`;
       this.body.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((c) => c.addEventListener("change", () => {
         this.settings = { ...this.settings, [c.dataset.k!]: c.checked };
@@ -323,6 +325,7 @@ export class Menu {
         this.onSettings(this.settings);
       }));
       this.body.querySelector(".logout")!.addEventListener("click", () => this.onLogout());
+      this.body.querySelector(".howto")!.addEventListener("click", () => { this.toggle(false); showHelp(); });
     }
   }
 }

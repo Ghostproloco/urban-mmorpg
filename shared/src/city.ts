@@ -119,9 +119,11 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
 
   // ---------- beach & harbour ----------
   const beachY = roadBottom;
-  fill(0, beachY, CITY_W, BEACH_SAND, "sand");
-  fill(0, beachY + BEACH_SAND, CITY_W, 1, "shore_n");
-  fill(0, beachY + BEACH_SAND + 1, CITY_W, BEACH_WATER - 1, () => (R() < 0.5 ? "water1" : "water2"));
+  fill(0, beachY, CITY_W, BEACH_SAND - 1, "sand");
+  fill(0, beachY + BEACH_SAND - 1, CITY_W, 1, "sand_damp");
+  fill(0, beachY + BEACH_SAND, CITY_W, 1, "water_shore");          // wet sand -> foam -> water (solid: you can't walk into it)
+  for (let k = 1; k < BEACH_WATER; k++)
+    fill(0, beachY + BEACH_SAND + k, CITY_W, 1, () => (k > 3 ? "water_deep" : R() < 0.15 ? "water2" : "water1"));
   // pier into the water (walkable wooden deck)
   const pierX = vx(3) + C + 4;
   fill(pierX, beachY + BEACH_SAND, 4, BEACH_WATER - 1, "floor_wood");

@@ -5,13 +5,15 @@ import { BootScene } from "./scenes/BootScene";
 import { WorldScene } from "./scenes/WorldScene";
 import { serverBase } from "./net/Net";
 import { session } from "./session";
+import { isTouchDevice, tagDevice } from "./device";
 
 const { http, ws } = serverBase();
 session.httpUrl = http;
 session.wsUrl = ws;
 
 // ---- landscape only: on phones/tablets, block portrait with a "rotate" screen ----
-const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+const isTouch = isTouchDevice();
+tagDevice();
 let game: Phaser.Game | null = null;
 function checkOrientation() {
   const portrait = isTouch && innerHeight > innerWidth;

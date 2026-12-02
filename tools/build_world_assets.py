@@ -31,9 +31,8 @@ GROUND = {
     "road_dash_v": (A, 15, (.03, .1, .97, .9)),
     "parking": (A, 30, (.0, .0, 1, 1)), "arrow_up": (A, 32, (.0, .0, 1, 1)),
     "drain": (A, 26, (.0, .0, 1, 1)), "manhole": (A, 42, (.0, .0, 1, 1)),
-    "sand": (A, 49, (.0, .0, .45, .35)),
+    "sand": ("pack_outdoor_6", 38, (.12, .12, .88, .88)),          # plain sand (the old one was the corner of a shoreline piece)
     "water1": (A, 54, (.05, .05, .95, .95)), "water2": (A, 56, (.05, .05, .95, .95)),
-    "shore_n": (A, 55, (.0, .0, 1, 1)),
     # interior floors
     "floor_tile_dark": (B, 58, (.03, .03, .97, .97)), "floor_tile_light": (B, 59, (.03, .03, .97, .97)),
     "floor_marble": (B, 60, (.03, .03, .97, .97)), "floor_wood": (B, 61, (.03, .03, .97, .97)),
@@ -212,6 +211,44 @@ def crop_frac(im, f):
     w, h = im.size
     return im.crop((int(f[0] * w), int(f[1] * h), int(f[2] * w), int(f[3] * h)))
 
+SEAMLESS = {"sand", "water1", "water2"}
+
+def seamless(im):
+    """Make a texture tile without visible seams: cross-fade it with a half-shifted copy."""
+    a = np.array(im.convert("RGB")).astype(np.float32)
+    h, w = a.shape[:2]
+    mx = np.sin(np.pi * (np.arange(w) + .5) / w)[None, :]
+    my = np.sin(np.pi * (np.arange(h) + .5) / h)[:, None]
+    m = np.clip((mx * my) ** 0.8, 0, 1)[..., None]
+    shifted = np.roll(np.roll(a, w // 2, axis=1), h // 2, axis=0)
+    out = a * m + shifted * (1 - m)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert("RGBA")
+
+def shore_tiles(dst, meta):
+    """Procedural beach tiles that tile horizontally: damp sand and the wet-sand / foam / water edge."""
+    sand = np.array(Image.open(os.path.join(dst, "ground", "sand.png")).convert("RGB")).astype(np.float32)
+    water = np.array(Image.open(os.path.join(dst, "ground", "water1.png")).convert("RGB")).astype(np.float32)
+    T = TILE
+    damp = np.clip(sand * np.array([.9, .87, .84]), 0, 255)
+    wet = np.clip(sand * np.array([.72, .68, .66]), 0, 255)
+    deep = np.clip(water * np.array([.78, .82, .9]), 0, 255)
+    xs = np.arange(T)
+    edge = 22 + 3 * np.sin(2 * np.pi * xs / T * 2) + 1.4 * np.sin(2 * np.pi * xs / T * 5 + 1)   # periodic: tiles seamlessly
+    out = np.zeros((T, T, 3), np.float32)
+    foam = np.array([242, 250, 255], np.float32); lite = np.array([170, 226, 240], np.float32)
+    for y in range(T):
+        for x in range(T):
+            d = y - edge[x]
+            if d < -6: c = wet[y, x]
+            elif d < -2.5: c = wet[y, x] * .35 + foam * .65
+            elif d < 0.5: c = foam
+            elif d < 3: c = water[y, x] * .45 + lite * .55
+            else: c = water[y, x]
+            out[y, x] = c
+    for name, arr in (("sand_damp", damp), ("water_shore", out), ("water_deep", deep)):
+        Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(os.path.join(dst, "ground", name + ".png"))
+        meta["ground"][name] = f"ground/{name}.png"
+
 def main(ext, dst):
     meta = {"tile": TILE, "ground": {}, "objects": {}, "building": {}}
     for sub in ("ground", "objects", "building"):
@@ -219,8 +256,11 @@ def main(ext, dst):
     for name, (sh, i, f) in GROUND.items():
         im = crop_frac(load(ext, sh, i), f).convert("RGBA")
         im = resize(im, TILE, TILE)
+        if name in SEAMLESS:
+            im = seamless(im)
         a = np.array(im); a[..., 3] = 255; Image.fromarray(a).save(os.path.join(dst, "ground", name + ".png"))
         meta["ground"][name] = f"ground/{name}.png"
+    shore_tiles(dst, meta)
     for name, (sh, i, sc, foot, kind) in OBJECTS.items():
         im = load(ext, sh, i)
         s = OBJ_S * sc

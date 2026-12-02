@@ -164,6 +164,30 @@
 - No probado: con PostgreSQL real (tablas nuevas se crean solas al arrancar), en móvil real.
 - Pendiente: sede de banda solo para miembros, guerras de territorio, perfiles de jugador, moderación (denunciar).
 
+### Publicado en city.legendcourt.com + arreglos tras la primera prueba en iPhone real (2-dic)
+- Publicado en el servidor de Hetzner (guía en `server/DEPLOY.md`): servicio `urbancity` (puerto 2600), PostgreSQL `urbancity`,
+  nginx + certificado Let's Encrypt, DNS `city` creado en Cloudflare con un token de API de solo-DNS (caduca a 30 días: borrarlo).
+  Actualizar: `bash /opt/urbancity/server/deploy/update.sh`.
+- Fallos vistos en el iPhone y corregidos:
+  - **Chat enorme en el móvil** → en táctil es un aviso pequeño con los últimos 3 mensajes (desaparecen a los 8 s); el botón del
+    globo lo abre **arriba** (el teclado no lo tapa) y se cierra solo al enviar. En ordenador no cambia.
+  - **Ventanas que no se podían bajar** → `html/body` tienen `touch-action:none`; los contenedores con scroll ahora llevan
+    `touch-action: pan-y`. Además las ventanas usan el alto **visible** (no `100vh`, que en iOS incluye las barras de Safari)
+    y hay un modo compacto para alturas < 340 px.
+  - **Mar a rayas** → la "arena" era la esquina de una pieza de orilla. Ahora: arena lisa (pack exterior 6, pieza 38),
+    arena/agua sin costuras (`seamless()` en `build_world_assets.py`), fila de arena húmeda y orilla con espuma generada
+    (`water_shore`, sólida), agua profunda en las filas de abajo.
+  - **Casas pegadas a la izquierda** → la cámara centra la habitación (`applyCameraBounds`).
+  - Botones de mochila/editor pegados al de correr → arriba junto al minimapa; controles táctiles se reducen en pantallas bajas.
+- **Detección móvil/ordenador** (`client/src/device.ts`): `body.touch` / `body.desktop` / `ios` / `standalone` (se usa
+  `pointer: coarse`, no "tiene pantalla táctil"). Móvil: controles táctiles, chat compacto, el aviso de acción muestra la mano en
+  vez de la tecla E, y **ayuda "How to play"** la primera vez (también en Menú > Ajustes > How to play, en ordenador sale la de teclado).
+  En iPhone/Safari sugiere "Añadir a pantalla de inicio" para tener pantalla completa (Safari no deja ocultar sus barras).
+- Probado en Chromium simulando iPhone 13 con ventana de 844x283, 740x340 y 926x390: sin solapes entre joystick, botones, minimapa,
+  HUD y chat; menú cabe y hace scroll; casa centrada; playa limpia; ordenador sin cambios (30 pruebas pasan).
+- No probado: en el iPhone real tras estos cambios (en especial que el teclado abra al pulsar el globo del chat).
+- Si un admin ya guardó un mapa editado (`server/data/maps/city.json`), la playa nueva no se aplica a ese mapa.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).

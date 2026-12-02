@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { isTouchDevice } from "../device";
 
 export type Action = "up" | "down" | "left" | "right" | "run" | "interact" | "attack" | "sit";
 
@@ -62,7 +63,7 @@ export class Controls {
   }
 
   private buildTouchUI() {
-    const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    const isTouch = isTouchDevice();
     const root = document.getElementById("touch")!;
     if (!isTouch) { root.style.display = "none"; return; }
     root.innerHTML = `
@@ -104,12 +105,13 @@ export class Controls {
       b.addEventListener("touchstart", (e) => {
         e.preventDefault();
         b.classList.add("down");
-        if (a === "chat") document.querySelector<HTMLInputElement>(".chat input")?.focus();
-        else if (a === "run") { this.touchRun = !this.touchRun; b.classList.toggle("on", this.touchRun); }
+        if (a === "chat") return;                       // handled on touchend (iOS only opens the keyboard from there)
+        if (a === "run") { this.touchRun = !this.touchRun; b.classList.toggle("on", this.touchRun); }
         else this.pressed.add(a);
       }, { passive: false });
       const up = () => b.classList.remove("down");
-      b.addEventListener("touchend", up); b.addEventListener("touchcancel", up);
+      b.addEventListener("touchend", (e) => { up(); if (a === "chat") { e.preventDefault(); document.dispatchEvent(new CustomEvent("urban:chat")); } });
+      b.addEventListener("touchcancel", up);
     });
   }
 }
