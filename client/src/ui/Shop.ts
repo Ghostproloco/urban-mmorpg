@@ -1,5 +1,6 @@
 // Shop window (same skin as the game menu). Purchases are requests: the server decides.
-import { ITEMS, OUTFIT_PRICE, SHOP_STOCK, type Appearance, type MapData } from "@urban/shared";
+import { ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
+import { startPreview } from "./CharPreview";
 
 type ShopDef = NonNullable<MapData["shops"]>[number];
 
@@ -13,6 +14,9 @@ export class ShopWindow {
   onJob: (shop: string) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   money = () => 0;
+  onWeapon: (op: "buy" | "equip", id: string) => void = () => {};
+  private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
+  setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.isOpen() && this.shop?.kind === "weapons") this.render(); }
   hasJob = () => false;
   /** character data for the outfit preview */
   chars: { head: string[]; body: string[]; meta: any } = { head: [], body: [], meta: null };
@@ -40,7 +44,7 @@ export class ShopWindow {
     this.shop = shop;
     this.look = { ...currentLook };
     this.root.classList.add("open");
-    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop" }[shop.kind];
+    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", weapons: "shop" }[shop.kind];
     this.root.querySelector(".menu-title")!.innerHTML = `<img class="ic" src="assets/ui/icon_${icon}.png" alt="" /><span></span>`;
     this.root.querySelector(".menu-title span")!.textContent = shop.title;
     this.render();
@@ -59,6 +63,7 @@ export class ShopWindow {
     const s = this.shop!;
     this.stopPreview();
     if (s.kind === "clothes") return this.renderClothes();
+    if (s.kind === "weapons") return this.renderWeapons();
     const rows = SHOP_STOCK[s.kind].map((id) => {
       const it = ITEMS[id];
       return `<div class="shop-row">
@@ -79,8 +84,8 @@ export class ShopWindow {
     this.updateMoney();
   }
 
-  private timer = 0;
-  private stopPreview() { clearInterval(this.timer); this.timer = 0; }
+  private stopFn: (() => void) | null = null;
+  private stopPreview() { this.stopFn?.(); this.stopFn = null; }
 
   private renderClothes() {
     const s = this.shop!;
@@ -104,24 +109,25 @@ export class ShopWindow {
     this.body.querySelector("[data-outfit]")!.addEventListener("click", () => this.onOutfit(s.id, this.look));
     lab();
     this.updateMoney();
-    // animated preview using the same sprite sheets as the game
-    const cv = this.body.querySelector("canvas")!, ctx = cv.getContext("2d")!;
-    const meta = this.chars.meta;
-    const img: Record<string, HTMLImageElement> = {};
-    const get = (k: string) => { if (!img[k]) { img[k] = new Image(); img[k].src = `assets/characters/${k}.png`; } return img[k]; };
-    let f = 0;
-    this.timer = window.setInterval(() => {
-      f++;
-      ctx.imageSmoothingEnabled = false;
-      const dirs = [0, 3, 1, 2], d = dirs[Math.floor(f / 16) % 4], row = 1 + (f % 4);
-      const S = 2.4, fw = meta.body.frameWidth, fh = meta.body.frameHeight, hw = meta.head.frameWidth, hh = meta.head.frameHeight;
-      const [nx, ny] = meta.body.neck[this.look.body][`${meta.body.rows[row]}_${meta.body.dirs[d]}`];
-      const feetX = cv.width / 2, feetY = cv.height - 10;
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(feetX, feetY - 2, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
-      const b = get(`body_${this.look.body}`), h = get(`head_${this.look.head}`);
-      if (b.complete) ctx.drawImage(b, d * fw, row * fh, fw, fh, feetX - meta.body.feet[0] * S, feetY - meta.body.feet[1] * S, fw * S, fh * S);
-      if (h.complete) ctx.drawImage(h, d * hw, 0, hw, hh, feetX + nx * S - meta.head.chin[0] * S, feetY + (ny + 7) * S - meta.head.chin[1] * S, hw * S, hh * S);
-    }, 120);
+    const cv = this.body.querySelector("canvas")!;
+    this.stopFn = startPreview(cv, this.chars.meta, () => this.look);
+  }
+
+  private renderWeapons() {
+    const a = this.arsenal;
+    const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists").map((w) => {
+      const owned = a?.owned.includes(w.id), equipped = a?.equipped === w.id;
+      const stats = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · long range` : "melee"} · ${(1000 / w.cooldown).toFixed(1)}/s`;
+      const btn = equipped ? `<button class="ui-btn small" disabled>Equipped</button>`
+        : owned ? `<button class="ui-btn small yellow" data-equip="${w.id}">Equip</button>`
+        : `<button class="ui-btn small" data-wbuy="${w.id}" data-price="${w.price}">$${w.price}</button>`;
+      return `<div class="shop-row weapon-row">
+        <div class="slot item weapon-slot"><img src="assets/weapons/${w.id}_icon.png" alt="" /></div>
+        <div class="shop-info"><b>${w.name}</b><span class="muted">${stats}</span></div>${btn}</div>`;
+    }).join("");
+    this.body.innerHTML = rows;
+    this.body.querySelectorAll<HTMLButtonElement>("[data-wbuy]").forEach((b) => b.addEventListener("click", () => this.onWeapon("buy", b.dataset.wbuy!)));
+    this.body.querySelectorAll<HTMLButtonElement>("[data-equip]").forEach((b) => b.addEventListener("click", () => this.onWeapon("equip", b.dataset.equip!)));
+    this.updateMoney();
   }
 }

@@ -269,15 +269,16 @@ export class Game {
     if (this.econThrottle(p)) return;
     const shop = this.nearShop(p, shopId);
     const l = (look ?? {}) as Partial<Appearance>;
-    if (!shop || shop.kind !== "clothes" || typeof l.head !== "string" || typeof l.body !== "string"
+    const free = shopId === "self";                       // editing your own look from the profile is free
+    if ((!free && (!shop || shop.kind !== "clothes")) || typeof l.head !== "string" || typeof l.body !== "string"
       || !this.looks.head.includes(l.head) || !this.looks.body.includes(l.body)) return;
     if (l.head === p.look.head && l.body === p.look.body) return;
-    if (p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
-    p.money -= OUTFIT_PRICE;
+    if (!free && p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
+    if (!free) p.money -= OUTFIT_PRICE;
     p.look = { head: l.head, body: l.body };
     this.wallet(p);
     this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });
-    p.conn.send({ t: "notice", text: `New look! (-$${OUTFIT_PRICE})` });
+    p.conn.send({ t: "notice", text: free ? "Look updated!" : `New look! (-$${OUTFIT_PRICE})` });
   }
 
   private onUse(p: Player, itemId: unknown) {
@@ -372,6 +373,8 @@ export class Game {
     const w = typeof id === "string" ? WEAPONS[id] : undefined;
     if (!w) return;
     if (op === "buy") {
+      const shop = this.map.shops?.find((s) => s.kind === "weapons" && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
+      if (!shop || p.deadUntil) return p.conn.send({ t: "notice", text: "Weapons are sold at the Gun Shop." });
       if (p.weapons.includes(w.id) || p.money < w.price) return;
       p.money -= w.price; p.weapons.push(w.id);
       this.wallet(p); this.arsenal(p); this.save(p);

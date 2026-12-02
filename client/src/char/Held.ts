@@ -5,6 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 const FEET: P = [40, 68];
+const WEAPON_SCALE = 1.7;      // weapon sprites are drawn larger than their sheet size so they read on a phone
 
 export type HeldMode = "hold" | "windup" | "swing" | "thrust" | "aim" | "reload";
 
@@ -122,7 +123,7 @@ export class Held {
     // weapon sprite: for west the sprite is mirrored and the angle reflected
     const screen = mirror ? 180 - angle : angle;
     if (armed) {
-      this.weapon.setVisible(true).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
+      this.weapon.setVisible(true).setScale(WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
         .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
     } else this.weapon.setVisible(false);
     this.hand(this.handH, pose, dir, hand);
@@ -131,7 +132,7 @@ export class Held {
 
     // effects: slash trail while swinging, muzzle flash right after a shot
     const m = this.meta[i.weapon];
-    const reach = m ? m.w - m.grip[0] : 12;
+    const reach = (m ? m.w - m.grip[0] : 12) * WEAPON_SCALE;
     const cx = hand[0] - FEET[0], cy = hand[1] - FEET[1];
     const rad = Phaser.Math.DegToRad(screen);
     const tip: P = [cx + Math.cos(rad) * reach, cy + Math.sin(rad) * reach];

@@ -391,16 +391,20 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 #l-ver { text-align: center; font-size: 11px; color: var(--muted); opacity: .7; margin-top: -4px; }
 .menu-body .ver { text-align: center; font-size: 11px; margin: 10px 0 0; }
 
-/* ---------- arsenal ---------- */
-.arsenal-button { position: absolute; z-index: 20; pointer-events: auto; top: max(12px, env(safe-area-inset-top)); left: 300px; width: 44px; height: 44px; padding: 3px;
-  border: 2px solid #bc924c; border-radius: 7px; background: #171d2b; box-shadow: 0 3px 0 #070a10; cursor: pointer; }
-.arsenal-button img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.arsenal-list { display: grid; gap: 6px; }
-.arsenal-row { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 4px 8px; border: 1px solid #46546b; border-radius: 7px; background: #1d2735; }
-.arsenal-row img { width: 46px; height: 36px; object-fit: contain; image-rendering: pixelated; }
-.arsenal-row div { flex: 1; min-width: 0; } .arsenal-row strong, .arsenal-row small { display: block; }
-.arsenal-row small { color: #adbacb; font-size: 10px; } .arsenal-row button { min-width: 83px; }
-.arsenal-ammo { margin: 0 0 4px; color: #ffdb83; font-size: 13px; } .arsenal-money { margin: 0 0 10px; color: #b8f5b8; font-size: 12px; }
-.panel-action.reload { margin-top: 12px; }
-#btns .b-punch.armed::after { content: ""; position: absolute; inset: 20px; background: var(--held-icon) center / contain no-repeat; image-rendering: pixelated; pointer-events: none; }
-@media (max-width: 730px) { .arsenal-button { left: 188px; top: max(9px, env(safe-area-inset-top)); width: 36px; height: 36px; } }
+/* ---------- weapons shop / profile ---------- */
+.weapon-slot img { width: 90%; height: 90%; object-fit: contain; image-rendering: pixelated; }
+.weapon-row .slot { width: 62px; height: 46px; flex: none; }
+.bag-weapons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.bag-weapons b { flex: 0 0 100%; font-size: 12px; color: #ffdb83; }
+.bag-weapons .slot { width: 56px; height: 42px; } .bag-weapons .slot.on { outline: 2px solid #ffdb83; }
+.player-card { max-height: min(470px, 96vh); }
+.profile-hero { align-items: flex-start; }
+.profile-figure { flex: none; width: 150px; height: 190px; border: 2px solid #dfb05b; border-radius: 10px; background: radial-gradient(circle at 50% 70%, #4a566c, #263044); image-rendering: pixelated; }
+.profile-main { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.profile-main h3 { margin: 0; }
+.look-edit { align-content: center; }
+.look-row { display: flex; align-items: center; gap: 8px; }
+.look-row span { flex: 1; text-align: center; font-size: 14px; }
+.look-row button { width: 44px; height: 44px; border: 2px solid #bc924c; border-radius: 8px; background: #20293a; color: #fff3d3; font-size: 22px; cursor: pointer; }
+.panel-action.primary { background: #bc924c; color: #1b1406; font-weight: 700; }
+@media (max-width: 730px) { .profile-figure { width: 112px; height: 150px; } }

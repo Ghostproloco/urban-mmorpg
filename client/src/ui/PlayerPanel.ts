@@ -1,18 +1,22 @@
-import { WEAPONS, type PlayerProfile, type ServerMsg } from "@urban/shared";
+import type { Appearance, PlayerProfile } from "@urban/shared";
+import { startPreview } from "./CharPreview";
 
 /** Player card. All text from players is inserted as textContent. */
 export class PlayerPanel {
   private backdrop = document.createElement("div");
   private content = document.createElement("div");
   private title = document.createElement("h2");
-  private mode: "profile" | "arsenal" = "profile";
   private profile: PlayerProfile | null = null;
-  private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
-  money = () => 0;
-  onWeapon: (op: "buy" | "equip" | "reload", id?: string) => void = () => {};
+  private editing = false;
+  private draft: Appearance = { head: "default", body: "default" };
+  private stop: (() => void) | null = null;
+  myId = "";
+  /** character data for the preview and the editor */
+  chars: { head: string[]; body: string[]; meta: any } = { head: [], body: [], meta: null };
   onOpenChange: (open: boolean) => void = () => {};
   onFriend: (name: string) => void = () => {};
   onMessage: (name: string) => void = () => {};
+  onLook: (look: Appearance) => void = () => {};
 
   constructor() {
     this.backdrop.className = "player-panel";
@@ -28,13 +32,14 @@ export class PlayerPanel {
   }
 
   isOpen() { return this.backdrop.classList.contains("open"); }
-  close() { this.backdrop.classList.remove("open"); this.onOpenChange(false); }
-  showProfile(p: PlayerProfile) { this.profile = p; this.mode = "profile"; this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true); }
-
-  showArsenal() { this.mode = "arsenal"; this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true); }
-  setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.mode === "arsenal" && this.isOpen()) this.render(); }
-  /** the wallet changed: refresh affordability in the arsenal */
-  refresh() { if (this.mode === "arsenal" && this.isOpen()) this.render(); }
+  close() { this.stop?.(); this.stop = null; this.editing = false; this.backdrop.classList.remove("open"); this.onOpenChange(false); }
+  showProfile(p: PlayerProfile) {
+    const wasOpen = this.isOpen();
+    this.profile = p; if (!(wasOpen && this.editing && p.id === this.myId)) this.editing = false;
+    this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true);
+  }
+  /** the server accepted a new look for us: show it */
+  updateLook(look: Appearance) { if (this.profile && this.profile.id === this.myId) { this.profile.look = { ...look }; if (this.isOpen() && !this.editing) this.render(); } }
 
   private button(text: string, action: () => void, className = "") {
     const b = document.createElement("button"); b.className = "panel-action " + className; b.textContent = text;
@@ -46,56 +51,58 @@ export class PlayerPanel {
     const l = document.createElement("span"); l.textContent = label;
     box.append(n, l); return box;
   }
+  private preview(look: () => Appearance) {
+    const cv = document.createElement("canvas"); cv.width = 150; cv.height = 190; cv.className = "profile-figure";
+    cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Player body and face");
+    this.stop = startPreview(cv, this.chars.meta, look, 2.6);
+    return cv;
+  }
+
   private render() {
+    this.stop?.(); this.stop = null;
     this.content.replaceChildren();
-    if (this.mode === "arsenal") return this.renderArsenal();
-    this.title.textContent = "PLAYER PROFILE";
     const p = this.profile; if (!p) return;
+    if (this.editing) return this.renderEdit();
+    this.title.textContent = "PLAYER PROFILE";
     const hero = document.createElement("div"); hero.className = "profile-hero";
-    const avatar = document.createElement("div"); avatar.className = "profile-avatar";
-    avatar.setAttribute("role", "img"); avatar.setAttribute("aria-label", "Player avatar");
-    avatar.style.backgroundImage = `url("assets/characters/head_${encodeURIComponent(p.look.head)}.png")`;
-    const info = document.createElement("div");
+    const info = document.createElement("div"); info.className = "profile-main";
     const name = document.createElement("h3"); name.textContent = p.name;
     const subtitle = document.createElement("p"); subtitle.textContent = `${p.tag ? `[${p.tag}] · ` : ""}${p.guest ? "Guest · stats reset on disconnect" : "Urban City citizen"} · ${p.online ? "Online" : "Offline"}`;
-    info.append(name, subtitle); hero.append(avatar, info);
     const stats = document.createElement("div"); stats.className = "profile-stats";
     stats.append(this.stat("KILLS", p.kills.toLocaleString()), this.stat("DEATHS", p.deaths.toLocaleString()),
       this.stat("PLAY TIME", `${Math.floor(p.playSeconds / 3600)}h ${Math.floor(p.playSeconds % 3600 / 60)}m`),
       this.stat("K / D", (p.kills / Math.max(1, p.deaths)).toFixed(2)));
     const joined = document.createElement("p"); joined.className = "profile-joined";
     joined.textContent = `Joined ${new Date(p.joined).toLocaleDateString()} · ${p.guest ? "temporary guest" : "registered account"}`;
-    this.content.append(hero, stats, joined);
     const actions = document.createElement("div"); actions.className = "profile-actions";
-    actions.append(this.button("Add friend", () => this.onFriend(p.name)), this.button("Message", () => this.onMessage(p.name)));
-    this.content.append(actions);
+    if (p.id === this.myId) actions.append(this.button("EDIT LOOK", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "primary"));
+    else actions.append(this.button("Add friend", () => this.onFriend(p.name)), this.button("Message", () => this.onMessage(p.name)));
+    info.append(name, subtitle, stats, joined, actions);
+    hero.append(this.preview(() => p.look), info);
+    this.content.append(hero);
   }
 
-
-  private renderArsenal() {
-    this.title.textContent = "ARSENAL";
-    const a = this.arsenal;
-    if (!a) { this.content.textContent = "Connecting to the city…"; return; }
-    const cur = WEAPONS[a.equipped];
-    const head = document.createElement("p"); head.className = "arsenal-ammo";
-    head.textContent = cur.kind === "gun" ? `${cur.name} · ${a.ammo}/${cur.magazine} rounds${a.reloadUntil > Date.now() ? " · reloading" : ""}` : `${cur.name} ready`;
-    const money = document.createElement("p"); money.className = "arsenal-money"; money.textContent = `Cash $${this.money().toLocaleString("en-US")}`;
-    const list = document.createElement("div"); list.className = "arsenal-list";
-    for (const w of Object.values(WEAPONS)) {
-      const row = document.createElement("div"); row.className = "arsenal-row";
-      const icon = document.createElement("img"); icon.src = `assets/weapons/${w.id === "fists" ? "knife" : w.id}_icon.png`; icon.alt = "";
-      if (w.id === "fists") icon.style.visibility = "hidden";
-      const meta = document.createElement("div");
-      const name = document.createElement("strong"); name.textContent = w.name;
-      const detail = document.createElement("small");
-      detail.textContent = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · ${w.range} range` : `melee · ${w.range} range`} · ${(1000 / w.cooldown).toFixed(1)}/s`;
-      meta.append(name, detail);
-      const owned = a.owned.includes(w.id), equipped = a.equipped === w.id;
-      const control = this.button(equipped ? "EQUIPPED" : owned ? "EQUIP" : `$${w.price}`, () => this.onWeapon(owned ? "equip" : "buy", w.id), equipped ? "selected" : "");
-      control.disabled = equipped || (!owned && this.money() < w.price);
-      row.append(icon, meta, control); list.append(row);
-    }
-    this.content.append(head, money, list);
-    if (cur.kind === "gun") this.content.append(this.button("RELOAD · R", () => this.onWeapon("reload"), "reload"));
+  private renderEdit() {
+    this.title.textContent = "EDIT LOOK";
+    const wrap = document.createElement("div"); wrap.className = "profile-hero";
+    const pick = document.createElement("div"); pick.className = "profile-main look-edit";
+    const labels: Record<string, HTMLElement> = {};
+    const row = (k: "head" | "body", text: string) => {
+      const r = document.createElement("div"); r.className = "look-row";
+      const prev = document.createElement("button"); prev.textContent = "‹"; prev.setAttribute("aria-label", `Previous ${text}`);
+      const next = document.createElement("button"); next.textContent = "›"; next.setAttribute("aria-label", `Next ${text}`);
+      const lab = document.createElement("span"); labels[k] = lab;
+      const upd = () => { lab.textContent = `${text} ${this.chars[k].indexOf(this.draft[k]) + 1}/${this.chars[k].length}`; };
+      const step = (d: number) => { const l = this.chars[k]; this.draft = { ...this.draft, [k]: l[(l.indexOf(this.draft[k]) + d + l.length) % l.length] }; upd(); };
+      prev.addEventListener("click", () => step(-1)); next.addEventListener("click", () => step(1)); upd();
+      r.append(prev, lab, next); return r;
+    };
+    const note = document.createElement("p"); note.className = "profile-joined"; note.textContent = "Changing your look is free.";
+    const actions = document.createElement("div"); actions.className = "profile-actions";
+    actions.append(this.button("SAVE", () => { this.onLook(this.draft); this.editing = false; if (this.profile) this.profile.look = { ...this.draft }; this.render(); }, "primary"),
+      this.button("Cancel", () => { this.editing = false; this.render(); }));
+    pick.append(row("head", "Face"), row("body", "Body"), note, actions);
+    wrap.append(this.preview(() => this.draft), pick);
+    this.content.append(wrap);
   }
 }

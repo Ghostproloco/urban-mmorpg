@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -33,6 +33,9 @@ export class Menu {
   money = () => 0;
   inv = (): Record<string, number> => ({});
   onUse: (item: string) => void = () => {};
+  onEquip: (id: string) => void = () => {};
+  /** owned weapons and the one in hand */
+  weapons: () => { owned: string[]; equipped: string } = () => ({ owned: [], equipped: "fists" });
   leaderboardUrl = "";
   social: SocialState | null = null;
   onFriend: (op: "add" | "accept" | "decline" | "remove" | "block" | "unblock", name: string) => void = () => {};
@@ -233,6 +236,7 @@ export class Menu {
       this.body.innerHTML = `
         <div class="bag-money">${ic("cash")} $ <b></b></div>
         <div class="slots"></div>
+        <div class="bag-weapons"></div>
         <p class="muted bag-hint"></p>`;
       this.body.querySelector(".bag-money b")!.textContent = this.money().toLocaleString("en-US");
       const items = Object.entries(this.inv()).filter(([id, n]) => n > 0 && ITEMS[id]);
@@ -247,6 +251,14 @@ export class Menu {
           el.addEventListener("click", () => this.onUse(id));
         }
         grid.append(el);
+      }
+      const wbox = this.body.querySelector(".bag-weapons")!, wp = this.weapons();
+      const wl = document.createElement("b"); wl.textContent = "Weapons"; wbox.append(wl);
+      for (const id of wp.owned) {
+        if (id === "fists") continue;
+        const wb = document.createElement("button"); wb.className = "slot item weapon-slot" + (id === wp.equipped ? " on" : "");
+        wb.innerHTML = `<img src="assets/weapons/${id}_icon.png" alt="" />`; wb.title = (id === wp.equipped ? "In hand: " : "Tap to equip: ") + (WEAPONS[id]?.name ?? id);
+        wb.addEventListener("click", () => this.onEquip(id === wp.equipped ? "fists" : id)); wbox.append(wb);
       }
       this.body.querySelector(".bag-hint")!.textContent = items.length
         ? "Tap an item to use it."

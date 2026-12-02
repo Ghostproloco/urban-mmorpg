@@ -258,3 +258,9 @@
 - Probado: tsc, vitest (32), build, navegador (Playwright): panel de arsenal, bate/espada/pistola/rifle/escopeta en 4 direcciones.
 - NO probado: iPhone real, PostgreSQL con las columnas nuevas, ataque con servidor (solo animación local), tests de servidor de armas.
 - Pendiente: afinar anclas de manos (`ANCHORS` en Held.ts) viendo el juego; imagen 6 (efectos); las vistas frente/espalda de las pistolas se giran desde el lado.
+
+## Tienda de armas + perfil con editor (cambios pedidos)
+- Quitado el botón de arsenal del HUD. Las armas se compran solo en la **Gun Shop** (edificio nuevo en el mapa, sustituye al "Workshop"; `kind: "weapons"` en shops). El servidor rechaza comprar lejos de ella. Equipar: en la tienda o en la Mochila (fila "Weapons").
+- Armas dibujadas a escala 1,7 (`WEAPON_SCALE` en Held.ts).
+- Perfil (toque en el jugador o botón PROFILE): muestra cuerpo + cara animados; en el propio, botón EDIT LOOK (cara/cuerpo, gratis: `outfit` con shop "self"). La tienda de ropa sigue costando $100.
+- Probado: tsc, 32 tests, build, navegador (comprar/equipar en Gun Shop, perfil, editar y guardar, tamaño de espada/rifle). NO probado: iPhone real, PostgreSQL, tests de servidor para compra de armas.

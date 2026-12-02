@@ -32,6 +32,7 @@ export class WorldScene extends Phaser.Scene {
   private hud!: Hud;
   private menu!: Menu;
   private panel!: PlayerPanel;
+  private myArsenal = { owned: [] as string[], equipped: "fists" };
   private ammo = 0;
   private reloadUntil = 0;
   private lastAttack = 0;
@@ -92,12 +93,8 @@ export class WorldScene extends Phaser.Scene {
     this.menu = new Menu();
     this.panel = new PlayerPanel();
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
-    this.panel.money = () => this.money;
-    this.panel.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
-    const arsenalButton = document.createElement("button"); arsenalButton.className = "arsenal-button";
-    arsenalButton.setAttribute("aria-label", "Weapons"); arsenalButton.innerHTML = '<img src="assets/weapons/bat_icon.png" alt="" />';
-    arsenalButton.addEventListener("click", () => this.panel.showArsenal());
-    document.getElementById("hud")!.append(arsenalButton);
+    this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
+    this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
@@ -114,6 +111,8 @@ export class WorldScene extends Phaser.Scene {
     });
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;
+    this.menu.weapons = () => this.myArsenal;
+    this.menu.onEquip = (id) => this.net.send({ t: "weapon", op: "equip", id });
     this.menu.onUse = (item) => this.net.send({ t: "use", item });
     this.menu.leaderboardUrl = `${session.httpUrl}/api/leaderboard`;
     this.shopWin = new ShopWindow();
@@ -122,6 +121,7 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
     this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
+    this.shopWin.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
     this.shopWin.onJob = (shop) => this.net.send({ t: "job", shop });
     this.editor = new Editor(this, () => this.map, this.meta, () => this.renderer_,
       (ops) => this.net.send({ t: "edit", ops }), (map) => this.net.send({ t: "mapload", map }));
@@ -235,7 +235,7 @@ export class WorldScene extends Phaser.Scene {
   private onServer(m: ServerMsg) {
     switch (m.t) {
       case "welcome": {
-        this.myId = m.you.id;
+        this.myId = m.you.id; this.panel.myId = m.you.id;
         this.admin = !!m.you.admin;
         document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now();
@@ -245,7 +245,8 @@ export class WorldScene extends Phaser.Scene {
       }
       case "profile": this.panel.showProfile(m.profile); break;
       case "arsenal": {
-        this.panel.setArsenal(m); this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
+        this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();
+        this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
         const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
         if (attack) {
@@ -318,7 +319,7 @@ export class WorldScene extends Phaser.Scene {
         this.money = m.money; this.inv = m.inv;
         this.hud.setMoney(m.money);
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
-        this.menu.refresh(); this.shopWin.refresh(); this.panel.refresh();
+        this.menu.refresh(); this.shopWin.refresh();
         break;
       }
       case "hp": this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); this.floatText(this.player.x, this.player.y - 70, "+HP", "#ff8fb1"); break;
@@ -333,7 +334,7 @@ export class WorldScene extends Phaser.Scene {
       case "look": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
         ch?.setLook(m.look);
-        if (m.id === this.myId) session.look = m.look;
+        if (m.id === this.myId) { session.look = m.look; this.panel.updateLook(m.look); }
         break;
       }
       case "hit": {

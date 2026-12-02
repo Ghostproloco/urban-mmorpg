@@ -247,7 +247,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     // shop counter = in front of the till / bar / reception of this room
     const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
       cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
-      shop: [title === "Bait Shop" ? "bait" : "clothes", title === "Bait Shop" ? 9.5 : 9.9, 7.4],
+      shop: [title === "Bait Shop" ? "bait" : title === "Gun Shop" ? "weapons" : "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
     };
     const c = counter[kind];
     if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
@@ -366,7 +366,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     const { x, y } = block(0, 1);
     fill(x, y, B, B, "sidewalk_dark");
     building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Warehouse" });
-    building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", garage: "garage_lamps", windows: ["window_small"], kind: "warehouse", title: "Workshop" });
+    building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "shop", title: "Gun Shop" });
     fill(x, y + 8, B, 7, "asphalt");
     for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 9, "parking");
     obj("barrier_yellow", x + 2, y + 6, 0, 10); obj("cone", x + 6, y + 7); obj("cone", x + 7, y + 7); obj("electric_box", x + 14, y + 7);
