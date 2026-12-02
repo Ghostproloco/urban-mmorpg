@@ -1,0 +1,42 @@
+// WebSocket message protocol. Every message is JSON with a `t` discriminator.
+import type { Anim, Appearance, Dir, PlayerState } from "./types";
+
+export type ClientMsg =
+  | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
+  | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
+  | { t: "chat"; text: string }
+  | { t: "attack" }
+  | { t: "door"; id: string }
+  | { t: "sit" }
+  | { t: "ping"; c: number };
+
+export interface SnapPlayer {
+  id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
+}
+
+export type ServerMsg =
+  | { t: "welcome"; you: PlayerState; serverTime: number }
+  | { t: "snap"; time: number; players: SnapPlayer[] }
+  | { t: "left"; id: string }
+  | { t: "chat"; from: string; name: string; text: string }
+  | { t: "correct"; x: number; y: number; seq: number }
+  | { t: "hit"; target: string; from: string; dmg: number; hp: number }
+  | { t: "died"; id: string }
+  | { t: "respawn"; id: string; x: number; y: number; hp: number }
+  | { t: "teleport"; x: number; y: number; dir: Dir }
+  | { t: "notice"; text: string }
+  | { t: "error"; code: string; text: string }
+  | { t: "pong"; c: number; s: number };
+
+export const TICK_RATE = 20;          // server simulation ticks per second
+export const SNAP_RATE = 10;          // snapshots per second
+export const VIEW_RADIUS = 1400;      // px, players further away are not sent (chunked interest)
+export const WALK_SPEED = 120;        // px/s
+export const RUN_SPEED = 200;         // px/s
+export const MAX_HP = 100;
+export const PUNCH_DAMAGE = 12;
+export const PUNCH_RANGE = 44;
+export const PUNCH_COOLDOWN = 450;    // ms
+export const RESPAWN_MS = 5000;
+export const CHAT_MAX = 140;
+export const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;

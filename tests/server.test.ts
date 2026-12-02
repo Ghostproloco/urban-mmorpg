@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import type { MapData, ServerMsg, WorldMeta } from "../shared/src";
+import { hashPassword, verifyPassword } from "../server/src/auth";
+import { Game, Player, filterChat } from "../server/src/game";
+import { FileStore } from "../server/src/store";
+
+const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
+const map = JSON.parse(readFileSync("shared/maps/city.json", "utf8")) as MapData;
+
+function fakeConn() {
+  const got: ServerMsg[] = [];
+  return { got, send: (m: ServerMsg) => got.push(m), close: () => {} };
+}
+
+describe("auth", () => {
+  it("hashes and verifies passwords", async () => {
+    const h = await hashPassword("correct horse");
+    expect(h.startsWith("scrypt$")).toBe(true);
+    expect(await verifyPassword("correct horse", h)).toBe(true);
+    expect(await verifyPassword("wrong", h)).toBe(false);
+  });
+});
+
+describe("game rules", () => {
+  const game = new Game(map, meta, new FileStore("/tmp/urban-test-store.json"));
+  // an open, non-safe spot: the industrial parking lot
+  const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+  const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+  const ca = fakeConn(), cb = fakeConn();
+  const a = new Player("a", "Alpha", { head: "default", body: "default" }, ca, x, y, null);
+  const b = new Player("b", "Bravo", { head: "default", body: "default" }, cb, x + 30, y, null);
+  game.join(a); game.join(b);
+
+  it("punch hits a target in front and outside safe zones", () => {
+    a.dir = "east";
+    game.handle(a, { t: "attack" });
+    expect(b.hp).toBeLessThan(100);
+    expect(cb.got.some((m) => m.t === "correct")).toBe(true);  // knockback is sent to the victim
+  });
+  it("respects the punch cooldown", () => {
+    const hp = b.hp;
+    game.handle(a, { t: "attack" });
+    expect(b.hp).toBe(hp);
+  });
+  it("blocks combat inside safe zones", () => {
+    const plaza = map.zones.find((z) => z.safe)!;
+    a.x = plaza.x + plaza.w / 2; a.y = plaza.y + plaza.h / 2 + 40; a.lastPunch = 0;
+    b.x = a.x + 20; b.y = a.y;
+    const hp = b.hp;
+    game.handle(a, { t: "attack" });
+    expect(b.hp).toBe(hp);
+  });
+  it("rejects teleport moves with a correction", () => {
+    ca.got.length = 0;
+    game.handle(a, { t: "move", seq: 1, x: a.x + 900, y: a.y, dir: "east", anim: "run" });
+    expect(ca.got.find((m) => m.t === "correct")).toBeTruthy();
+  });
+  it("non-admins cannot use admin commands", () => {
+    const before = { x: a.x, y: a.y };
+    a.lastChat = 0;
+    game.handle(a, { t: "chat", text: "/tp 100 100" });
+    expect({ x: a.x, y: a.y }).toEqual(before);
+  });
+  it("filters blocked words", () => {
+    expect(filterChat("you retard")).toBe("you ******");
+  });
+});

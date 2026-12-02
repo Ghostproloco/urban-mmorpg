@@ -1,0 +1,128 @@
+// HTTP API (register/login), static client hosting and the WebSocket game server.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, join, normalize, resolve } from "node:path";
+import { WebSocketServer, type WebSocket } from "ws";
+import { NAME_RE, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { hashPassword, newToken, verifyPassword } from "./auth";
+import { makeStore } from "./store";
+import { Game, Player } from "./game";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+const PORT = Number(process.env.PORT ?? 2567);
+const CLIENT_DIR = join(ROOT, "client/dist");
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "").split(",").filter(Boolean);
+
+const map = JSON.parse(readFileSync(join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
+const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;
+const store = makeStore();
+await store.init();
+const game = new Game(map, meta, store);
+game.start();
+
+const DEFAULT_LOOK: Appearance = { head: "default", body: "default" };
+const loginAttempts = new Map<string, { n: number; reset: number }>();
+
+function json(res: ServerResponse, code: number, body: unknown) {
+  res.writeHead(code, { "Content-Type": "application/json", ...cors(res.req) });
+  res.end(JSON.stringify(body));
+}
+function cors(req: IncomingMessage): Record<string, string> {
+  const o = req.headers.origin;
+  if (!o) return {};
+  if (ALLOWED_ORIGINS.length && !ALLOWED_ORIGINS.includes(o)) return {};
+  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", Vary: "Origin" };
+}
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let size = 0; const chunks: Buffer[] = [];
+  for await (const c of req) { size += (c as Buffer).length; if (size > 10_000) throw new Error("too large"); chunks.push(c as Buffer); }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return {}; }
+}
+function limited(ip: string) {
+  const now = Date.now();
+  const e = loginAttempts.get(ip);
+  if (!e || e.reset < now) { loginAttempts.set(ip, { n: 1, reset: now + 60_000 }); return false; }
+  return ++e.n > 10;
+}
+
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".mp3": "audio/mpeg", ".ogg": "audio/ogg" };
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  if (req.method === "OPTIONS") { res.writeHead(204, cors(req)); return res.end(); }
+  try {
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true, players: game.players.size });
+    if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
+      const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "?";
+      if (limited(ip)) return json(res, 429, { error: "Too many attempts, wait a minute." });
+      const b = await readBody(req);
+      const name = String(b.name ?? ""), password = String(b.password ?? "");
+      if (!NAME_RE.test(name)) return json(res, 400, { error: "Username: 3-16 letters, numbers or _" });
+      if (password.length < 8 || password.length > 200) return json(res, 400, { error: "Password must be 8+ characters" });
+      let user = await store.userByName(name);
+      if (url.pathname === "/api/register") {
+        if (user) return json(res, 409, { error: "That username is taken" });
+        user = await store.createUser(name, await hashPassword(password), DEFAULT_LOOK);
+      } else if (!user || !(await verifyPassword(password, user.pass))) {
+        return json(res, 401, { error: "Wrong username or password" });
+      }
+      const token = newToken();
+      await store.createSession(token, user.id);
+      return json(res, 200, { token, name: user.name });
+    }
+    // static client
+    if (req.method === "GET" && existsSync(CLIENT_DIR)) {
+      const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
+      let file = join(CLIENT_DIR, rel || "index.html");
+      if (!file.startsWith(CLIENT_DIR)) { res.writeHead(403); return res.end(); }
+      if (!existsSync(file) || statSync(file).isDirectory()) file = join(CLIENT_DIR, "index.html");
+      res.writeHead(200, { "Content-Type": MIME[extname(file)] ?? "application/octet-stream" });
+      return res.end(readFileSync(file));
+    }
+    json(res, 404, { error: "not found" });
+  } catch (e) {
+    console.error(e);
+    json(res, 500, { error: "server error" });
+  }
+});
+
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 4096 });
+let guestSeq = 0;
+
+wss.on("connection", (ws: WebSocket, req) => {
+  if (ALLOWED_ORIGINS.length && req.headers.origin && !ALLOWED_ORIGINS.includes(req.headers.origin)) { ws.close(4003, "origin"); return; }
+  let player: Player | null = null;
+  const conn = {
+    send: (m: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
+    close: (code?: number, reason?: string) => ws.close(code, reason),
+  };
+  const helloTimer = setTimeout(() => { if (!player) ws.close(4002, "no hello"); }, 10_000);
+  ws.on("message", async (raw) => {
+    let m: ClientMsg;
+    try { m = JSON.parse(raw.toString()); } catch { return; }
+    if (!player) {
+      if (m.t !== "hello") return;
+      if (m.token) {
+        const uid = await store.sessionUser(m.token);
+        const u = uid ? await store.userById(uid) : null;
+        if (!u) { conn.send({ t: "error", code: "auth", text: "Session expired, please log in again." }); return ws.close(4004, "auth"); }
+        const s = u.x != null && u.y != null ? { x: u.x, y: u.y } : game.spawnPoint();
+        player = new Player(`p_${u.id}`, u.name, u.look, conn, s.x, s.y, u.id);
+        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin";
+      } else {
+        const want = m.guest?.name ?? "";
+        const name = NAME_RE.test(want) ? want : `Guest${1000 + (guestSeq++ % 9000)}`;
+        const s = game.spawnPoint();
+        player = new Player(`g_${Date.now().toString(36)}${guestSeq++}`, name, DEFAULT_LOOK, conn, s.x, s.y, null);
+      }
+      clearTimeout(helloTimer);
+      game.join(player);
+      return;
+    }
+    game.handle(player, m);
+  });
+  ws.on("close", () => { clearTimeout(helloTimer); if (player) game.leave(player.id); });
+});
+
+server.listen(PORT, () => console.log(`server on :${PORT} (${process.env.DATABASE_URL ? "postgres" : "file store"})`));
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { game.saveAll(); setTimeout(() => process.exit(0), 300); });

@@ -1,0 +1,168 @@
+"""Slice, clean and align the head and body sheets.
+
+heads.png : 4 columns (S, N, W, E) x 8 rows (expressions)
+bodies.png: 4 columns (S, N, W, E) x 12 rows (animation frames)
+
+Each frame is cropped to its alpha bounding box, alpha is binarised (keeps the
+pixel-art look, removes the soft glow), downscaled with a box filter, and pasted
+into a fixed-size frame anchored so that animations do not slide:
+  * bodies: anchored at the feet (bottom centre of the torso)
+  * heads : anchored at the chin (bottom centre)
+For every body frame we also store the neck point where the head is attached.
+Usage: python3 tools/process_characters.py raw client/public/assets/characters
+"""
+import json, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+DIRS = ["south", "north", "west", "east"]
+HEAD_ROWS = ["neutral", "blink", "talk", "angry", "hurt", "injured", "unconscious", "dead"]
+BODY_ROWS = ["idle", "walk1", "walk2", "walk3", "walk4", "run1", "run2", "run3", "attack", "hold", "sit", "dead"]
+
+BODY_SCALE = 0.40   # source px -> game px
+HEAD_SCALE = 0.215
+BODY_FRAME = (64, 64)  # w, h ; feet at (32, 60)
+BODY_FEET = (32, 60)
+HEAD_FRAME = (48, 48)  # chin at (24, 44)
+HEAD_CHIN = (24, 44)
+
+def clean_cell(cell, thr=110):
+    a = cell[..., 3]
+    m = a > thr
+    lab, n = ndimage.label(m)
+    if n == 0:
+        return None
+    sizes = ndimage.sum(m, lab, range(1, n + 1))
+    keep = np.zeros_like(m)
+    big = sizes.max()
+    for i, s in enumerate(sizes):           # keep main blob and any sizeable part (e.g. emote marks)
+        if s > big * 0.02:
+            keep |= lab == i + 1
+    keep = ndimage.binary_fill_holes(keep)
+    out = cell.copy()
+    out[..., 3] = np.where(keep, 255, 0)
+    out[~keep] = 0
+    return out
+
+def downscale(rgba, s):
+    im = Image.fromarray(rgba)
+    w, h = max(1, round(im.width * s)), max(1, round(im.height * s))
+    # premultiply to avoid dark fringes, box filter, then binarise alpha
+    a = rgba[..., 3:4].astype(np.float32) / 255
+    pm = np.concatenate([rgba[..., :3] * a, a * 255], -1).astype(np.uint8)
+    small = np.array(Image.fromarray(pm).resize((w, h), Image.BOX)).astype(np.float32)
+    al = small[..., 3:4] / 255
+    rgb = np.where(al > 0, small[..., :3] / np.maximum(al, 1e-3), 0)
+    out = np.concatenate([np.clip(rgb, 0, 255), np.where(al > 0.5, 255, 0)], -1).astype(np.uint8)
+    return out
+
+def bbox(a):
+    ys, xs = np.nonzero(a[..., 3])
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+def process(src, dst):
+    os.makedirs(dst, exist_ok=True)
+    meta = {"body": {"frameWidth": BODY_FRAME[0], "frameHeight": BODY_FRAME[1], "feet": BODY_FEET,
+                     "rows": BODY_ROWS, "dirs": DIRS, "neck": {}},
+            "head": {"frameWidth": HEAD_FRAME[0], "frameHeight": HEAD_FRAME[1], "chin": HEAD_CHIN,
+                     "rows": HEAD_ROWS, "dirs": DIRS}}
+    # ---------- bodies ----------
+    b = np.array(Image.open(os.path.join(src, "bodies.png")).convert("RGBA"))
+    # The body sheet is not an even grid: locate every figure by its silhouette, then
+    # cluster figures into 12 rows and 4 columns by their centres.
+    m = b[..., 3] > 110
+    lab, n = ndimage.label(m)
+    sizes = ndimage.sum(m, lab, range(1, n + 1))
+    blobs = [i + 1 for i, s_ in enumerate(sizes) if s_ > sizes.max() * 0.15]
+    cents = {i: ndimage.center_of_mass(lab == i) for i in blobs}
+    def groups(vals, k):
+        order = sorted(vals)
+        gaps = sorted(range(len(order) - 1), key=lambda j: order[j + 1] - order[j])[-(k - 1):]
+        cuts = sorted(order[j] for j in gaps)
+        return lambda v: sum(v > c for c in cuts)
+    rowof = groups([c[0] for c in cents.values()], 12)
+    colof = groups([c[1] for c in cents.values()], 4)
+    grid = {}
+    for i, (cy, cx) in cents.items():
+        grid.setdefault((rowof(cy), colof(cx)), []).append(i)
+    assert len(grid) == 48, len(grid)
+    sheet = np.zeros((BODY_FRAME[1] * 12, BODY_FRAME[0] * 4, 4), np.uint8)
+    for r, row in enumerate(BODY_ROWS):
+        for c, d in enumerate(DIRS):
+            ids = grid[(r, c)]
+            mm = np.isin(lab, ids)
+            ys_, xs_ = np.nonzero(mm)
+            y0_, y1_, x0_, x1_ = ys_.min(), ys_.max() + 1, xs_.min(), xs_.max() + 1
+            cell = b[y0_:y1_, x0_:x1_].copy()
+            keep = ndimage.binary_fill_holes(mm[y0_:y1_, x0_:x1_])
+            cell[..., 3] = np.where(keep, 255, 0); cell[~keep] = 0
+            x0, y0, x1, y1 = bbox(cell)
+            spr = downscale(cell[y0:y1, x0:x1], BODY_SCALE)
+            h, w = spr.shape[:2]
+            al = spr[..., 3] > 0
+            # horizontal anchor: centre of the torso (upper 45% rows) so swinging legs/arms don't shift it
+            top = al[: max(1, int(h * 0.45))]
+            cols = np.nonzero(top.any(0))[0]
+            cx = (cols.min() + cols.max() + 1) / 2
+            if row == "dead" and d in ("west", "east"):
+                cx = w / 2
+            ox = int(round(BODY_FEET[0] - cx))
+            oy = BODY_FEET[1] - h
+            fx, fy = c * BODY_FRAME[0], r * BODY_FRAME[1]
+            dst_c = sheet[fy:fy + BODY_FRAME[1], fx:fx + BODY_FRAME[0]]
+            # paste with clipping
+            sx0, sy0 = max(0, -ox), max(0, -oy)
+            dx0, dy0 = max(0, ox), max(0, oy)
+            ww = min(w - sx0, BODY_FRAME[0] - dx0); hh = min(h - sy0, BODY_FRAME[1] - dy0)
+            region = spr[sy0:sy0 + hh, sx0:sx0 + ww]
+            m = region[..., 3] > 0
+            dst_c[dy0:dy0 + hh, dx0:dx0 + ww][m] = region[m]
+            # neck point (relative to feet anchor): top-centre of the silhouette
+            fa = dst_c[..., 3] > 0
+            ys, xs = np.nonzero(fa)
+            if row == "dead" and d in ("west", "east"):
+                # lying sideways: head goes at the skin-coloured end (left for west, right for east)
+                end = xs.min() if d == "west" else xs.max()
+                rows_at = ys[np.abs(xs - end) < 3]
+                neck = (int(end) - BODY_FEET[0], int(rows_at.mean()) - BODY_FEET[1], 90 if d == "west" else -90)
+            else:
+                ty = ys.min()
+                top_xs = xs[ys < ty + 4]
+                neck = (int(round(top_xs.mean())) - BODY_FEET[0], int(ty) - BODY_FEET[1], 0)
+            meta["body"]["neck"][f"{row}_{d}"] = neck
+    Image.fromarray(sheet).save(os.path.join(dst, "body_default.png"))
+    # ---------- heads ----------
+    hsrc = np.array(Image.open(os.path.join(src, "heads.png")).convert("RGBA"))
+    ch, cw = hsrc.shape[0] / 8, hsrc.shape[1] / 4
+    sheet = np.zeros((HEAD_FRAME[1] * 8, HEAD_FRAME[0] * 4, 4), np.uint8)
+    # use the neutral frame's chin/centre per direction as the reference so emote marks don't shift heads
+    ref = {}
+    for r, row in enumerate(HEAD_ROWS):
+        for c, d in enumerate(DIRS):
+            cell = hsrc[int(r * ch):int((r + 1) * ch), int(c * cw):int((c + 1) * cw)]
+            cell = clean_cell(cell)
+            spr = downscale(cell, HEAD_SCALE)  # keep whole cell so relative position is preserved
+            al = spr[..., 3] > 0
+            ys, xs = np.nonzero(al)
+            if r == 0:
+                # main blob only for reference
+                lab, n = ndimage.label(al)
+                sizes = ndimage.sum(al, lab, range(1, n + 1)); main = lab == (np.argmax(sizes) + 1)
+                mys, mxs = np.nonzero(main)
+                ref[d] = ((mxs.min() + mxs.max() + 1) / 2, mys.max() + 1)
+            cx, by = ref[d]
+            ox, oy = int(round(HEAD_CHIN[0] - cx)), int(round(HEAD_CHIN[1] - by))
+            fx, fy = c * HEAD_FRAME[0], r * HEAD_FRAME[1]
+            dst_c = sheet[fy:fy + HEAD_FRAME[1], fx:fx + HEAD_FRAME[0]]
+            for y, x in zip(ys, xs):
+                X, Y = x + ox, y + oy
+                if 0 <= X < HEAD_FRAME[0] and 0 <= Y < HEAD_FRAME[1]:
+                    dst_c[Y, X] = spr[y, x]
+    Image.fromarray(sheet).save(os.path.join(dst, "head_default.png"))
+    with open(os.path.join(dst, "characters.json"), "w") as f:
+        json.dump(meta, f, indent=1)
+    print("ok")
+
+if __name__ == "__main__":
+    process(sys.argv[1], sys.argv[2])

@@ -1,0 +1,107 @@
+import Phaser from "phaser";
+import "./style.css";
+import { NAME_RE } from "@urban/shared";
+import { BootScene } from "./scenes/BootScene";
+import { WorldScene } from "./scenes/WorldScene";
+import { serverBase } from "./net/Net";
+import { session } from "./session";
+
+const { http, ws } = serverBase();
+session.httpUrl = http;
+session.wsUrl = ws;
+
+const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const login = $("#login");
+const msg = $<HTMLDivElement>("#l-msg");
+
+function startGame() {
+  login.remove();
+  // Render at the device pixel ratio so text and sprites stay sharp on phones,
+  // then scale the canvas back down with CSS (Phaser's `zoom`).
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: "game",
+    backgroundColor: "#0b0d12",
+    pixelArt: true,
+    roundPixels: true,
+    scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr), zoom: 1 / dpr },
+    scene: [BootScene, WorldScene],
+    input: { activePointers: 3 },
+  });
+  const fit = () => { game.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr)); game.scale.setZoom(1 / dpr); };
+  window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", () => setTimeout(fit, 200));
+}
+
+async function auth(kind: "login" | "register") {
+  const name = $<HTMLInputElement>("#l-name").value.trim();
+  const password = $<HTMLInputElement>("#l-pass").value;
+  if (!NAME_RE.test(name)) { msg.textContent = "Username: 3-16 letters, numbers or _"; return; }
+  if (password.length < 8) { msg.textContent = "Password must be at least 8 characters"; return; }
+  msg.textContent = "…";
+  try {
+    const r = await fetch(`${http}/api/${kind}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, password, look: session.look }),
+    });
+    const data = await r.json();
+    if (!r.ok) { msg.textContent = data.error ?? "Error"; return; }
+    session.token = data.token; session.name = data.name;
+    try { localStorage.setItem("urban.token", data.token); localStorage.setItem("urban.name", data.name); } catch { /* ignore */ }
+    startGame();
+  } catch {
+    msg.textContent = "Server unreachable. Try guest mode to play offline.";
+  }
+}
+
+$("#l-login").addEventListener("click", () => auth("login"));
+$("#l-register").addEventListener("click", () => auth("register"));
+$("#a-guest").addEventListener("click", () => {
+  const typed = $<HTMLInputElement>("#l-name").value.trim();
+  session.name = NAME_RE.test(typed) ? typed : `Guest${Math.floor(1000 + Math.random() * 9000)}`;
+  session.token = "";
+  startGame();
+});
+
+// resume a saved session
+try {
+  const t = localStorage.getItem("urban.token"), n = localStorage.getItem("urban.name");
+  if (t && n) {
+    const resume = $<HTMLButtonElement>("#l-resume");
+    resume.textContent = `Continue as ${n}`;
+    resume.style.display = "block";
+    resume.addEventListener("click", () => { session.token = t; session.name = n; startGame(); });
+  }
+} catch { /* storage unavailable */ }
+
+// animated character preview on the login screen (head + body composed like in game)
+(async function preview() {
+  const cv = $<HTMLCanvasElement>("#l-preview");
+  const ctx = cv.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  try {
+    const [meta, body, head] = await Promise.all([
+      fetch("assets/characters/characters.json").then((r) => r.json()),
+      load("assets/characters/body_default.png"), load("assets/characters/head_default.png"),
+    ]);
+    const dirs = [0, 3, 1, 2];
+    let f = 0;
+    setInterval(() => {
+      f++;
+      const d = dirs[Math.floor(f / 16) % 4];
+      const row = 1 + (f % 4);           // walk1..walk4
+      const rowName = meta.body.rows[row];
+      const dirName = meta.body.dirs[d];
+      const [nx, ny] = meta.body.neck[`${rowName}_${dirName}`];
+      const S = 3, fw = meta.body.frameWidth, fh = meta.body.frameHeight;
+      const feetX = cv.width / 2, feetY = cv.height - 12;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(feetX, feetY - 2, 40, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(body, d * fw, row * fh, fw, fh, feetX - meta.body.feet[0] * S, feetY - meta.body.feet[1] * S, fw * S, fh * S);
+      const hw = meta.head.frameWidth, hh = meta.head.frameHeight;
+      const blink = f % 30 === 0 ? 1 : 0;
+      ctx.drawImage(head, d * hw, blink * hh, hw, hh, feetX + nx * S - meta.head.chin[0] * S, feetY + (ny + 7) * S - meta.head.chin[1] * S, hw * S, hh * S);
+    }, 120);
+  } catch { /* preview is optional */ }
+})();

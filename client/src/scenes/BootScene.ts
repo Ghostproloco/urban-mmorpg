@@ -1,0 +1,52 @@
+import Phaser from "phaser";
+import type { MapData, WorldMeta } from "@urban/shared";
+import type { CharMeta } from "../char/Character";
+
+const BASE = "assets/";
+
+/** Loads metadata, then every texture it references, then the map. */
+export class BootScene extends Phaser.Scene {
+  constructor() { super("boot"); }
+
+  preload() {
+    const bar = this.add.graphics();
+    const { width, height } = this.scale;
+    this.load.on("progress", (p: number) => {
+      bar.clear().fillStyle(0x222631).fillRect(width / 2 - 150, height / 2 - 6, 300, 12)
+        .fillStyle(0xffd166).fillRect(width / 2 - 150, height / 2 - 6, 300 * p, 12);
+    });
+    this.load.json("world", BASE + "world/world.json");
+    this.load.json("chars", BASE + "characters/characters.json");
+    this.load.json("map", "maps/city.json");
+  }
+
+  create() {
+    const world = this.cache.json.get("world") as WorldMeta;
+    const chars = this.cache.json.get("chars") as CharMeta;
+    for (const [k, f] of Object.entries(world.ground)) this.load.image(`ground_${k}`, BASE + "world/" + f);
+    for (const [k, o] of Object.entries(world.objects)) this.load.image(`obj_${k}`, BASE + "world/" + o.file);
+    for (const [k, o] of Object.entries(world.building)) this.load.image(`building_${k}`, BASE + "world/" + o.file);
+    this.load.spritesheet("body_default", BASE + "characters/body_default.png",
+      { frameWidth: chars.body.frameWidth, frameHeight: chars.body.frameHeight });
+    this.load.spritesheet("head_default", BASE + "characters/head_default.png",
+      { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
+    this.load.once("complete", () => {
+      this.makeGlowTexture();
+      this.scene.start("world", { map: this.cache.json.get("map") as MapData, world, chars });
+    });
+    this.load.start();
+  }
+
+  /** Soft radial light used for street lamps at night. */
+  private makeGlowTexture() {
+    const s = 128;
+    const t = this.textures.createCanvas("glow", s, s)!;
+    const ctx = t.getContext();
+    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, "rgba(255,214,140,0.9)");
+    g.addColorStop(0.35, "rgba(255,190,110,0.35)");
+    g.addColorStop(1, "rgba(255,170,90,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+    t.refresh();
+  }
+}

@@ -1,0 +1,805 @@
+{
+ "tile": 48,
+ "ground": {
+  "grass1": "ground/grass1.png",
+  "grass2": "ground/grass2.png",
+  "grass3": "ground/grass3.png",
+  "grass_flowers": "ground/grass_flowers.png",
+  "dirt": "ground/dirt.png",
+  "cobble1": "ground/cobble1.png",
+  "cobble2": "ground/cobble2.png",
+  "sidewalk1": "ground/sidewalk1.png",
+  "sidewalk2": "ground/sidewalk2.png",
+  "sidewalk_moss": "ground/sidewalk_moss.png",
+  "sidewalk_dark": "ground/sidewalk_dark.png",
+  "pavers": "ground/pavers.png",
+  "plaza_light": "ground/plaza_light.png",
+  "asphalt": "ground/asphalt.png",
+  "road_line_h": "ground/road_line_h.png",
+  "crosswalk_v": "ground/crosswalk_v.png",
+  "road_dash_v": "ground/road_dash_v.png",
+  "parking": "ground/parking.png",
+  "arrow_up": "ground/arrow_up.png",
+  "drain": "ground/drain.png",
+  "manhole": "ground/manhole.png",
+  "sand": "ground/sand.png",
+  "water1": "ground/water1.png",
+  "water2": "ground/water2.png",
+  "shore_n": "ground/shore_n.png",
+  "floor_tile_dark": "ground/floor_tile_dark.png",
+  "floor_tile_light": "ground/floor_tile_light.png",
+  "floor_marble": "ground/floor_marble.png",
+  "floor_wood": "ground/floor_wood.png",
+  "floor_parquet": "ground/floor_parquet.png",
+  "floor_checker": "ground/floor_checker.png",
+  "floor_wood_dark": "ground/floor_wood_dark.png"
+ },
+ "objects": {
+  "tree_green": {
+   "file": "objects/tree_green.png",
+   "w": 70,
+   "h": 99,
+   "kind": "tree",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "tree_pink": {
+   "file": "objects/tree_pink.png",
+   "w": 71,
+   "h": 96,
+   "kind": "tree",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "tree_orange": {
+   "file": "objects/tree_orange.png",
+   "w": 71,
+   "h": 95,
+   "kind": "tree",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "tree_red": {
+   "file": "objects/tree_red.png",
+   "w": 71,
+   "h": 91,
+   "kind": "tree",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "palm": {
+   "file": "objects/palm.png",
+   "w": 69,
+   "h": 96,
+   "kind": "tree",
+   "body": [
+    14,
+    8
+   ]
+  },
+  "pine": {
+   "file": "objects/pine.png",
+   "w": 54,
+   "h": 91,
+   "kind": "tree",
+   "body": [
+    14,
+    8
+   ]
+  },
+  "willow": {
+   "file": "objects/willow.png",
+   "w": 70,
+   "h": 86,
+   "kind": "tree",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "bush1": {
+   "file": "objects/bush1.png",
+   "w": 37,
+   "h": 31,
+   "kind": "plant",
+   "body": [
+    30,
+    14
+   ]
+  },
+  "bush2": {
+   "file": "objects/bush2.png",
+   "w": 37,
+   "h": 31,
+   "kind": "plant",
+   "body": [
+    30,
+    14
+   ]
+  },
+  "bush_red": {
+   "file": "objects/bush_red.png",
+   "w": 36,
+   "h": 31,
+   "kind": "plant",
+   "body": [
+    29,
+    14
+   ]
+  },
+  "bush_white": {
+   "file": "objects/bush_white.png",
+   "w": 34,
+   "h": 31,
+   "kind": "plant",
+   "body": [
+    27,
+    14
+   ]
+  },
+  "bush_purple": {
+   "file": "objects/bush_purple.png",
+   "w": 36,
+   "h": 31,
+   "kind": "plant",
+   "body": [
+    29,
+    14
+   ]
+  },
+  "rocks": {
+   "file": "objects/rocks.png",
+   "w": 41,
+   "h": 28,
+   "kind": "plant",
+   "body": [
+    33,
+    14
+   ]
+  },
+  "grass_tuft": {
+   "file": "objects/grass_tuft.png",
+   "w": 21,
+   "h": 19,
+   "kind": "decal"
+  },
+  "stump": {
+   "file": "objects/stump.png",
+   "w": 36,
+   "h": 29,
+   "kind": "plant",
+   "body": [
+    25,
+    12
+   ]
+  },
+  "log": {
+   "file": "objects/log.png",
+   "w": 35,
+   "h": 22,
+   "kind": "plant",
+   "body": [
+    32,
+    12
+   ]
+  },
+  "bench_wood": {
+   "file": "objects/bench_wood.png",
+   "w": 55,
+   "h": 33,
+   "kind": "prop",
+   "body": [
+    52,
+    14
+   ]
+  },
+  "bench_stone": {
+   "file": "objects/bench_stone.png",
+   "w": 54,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    51,
+    14
+   ]
+  },
+  "bench_metal": {
+   "file": "objects/bench_metal.png",
+   "w": 52,
+   "h": 33,
+   "kind": "prop",
+   "body": [
+    49,
+    14
+   ]
+  },
+  "trash": {
+   "file": "objects/trash.png",
+   "w": 23,
+   "h": 36,
+   "kind": "prop",
+   "body": [
+    18,
+    10
+   ]
+  },
+  "recycle": {
+   "file": "objects/recycle.png",
+   "w": 25,
+   "h": 35,
+   "kind": "prop",
+   "body": [
+    20,
+    10
+   ]
+  },
+  "lamp_curved": {
+   "file": "objects/lamp_curved.png",
+   "w": 54,
+   "h": 80,
+   "kind": "light",
+   "body": [
+    11,
+    6
+   ]
+  },
+  "lamp_classic": {
+   "file": "objects/lamp_classic.png",
+   "w": 25,
+   "h": 84,
+   "kind": "light",
+   "body": [
+    10,
+    6
+   ]
+  },
+  "lamp_double": {
+   "file": "objects/lamp_double.png",
+   "w": 47,
+   "h": 79,
+   "kind": "light",
+   "body": [
+    9,
+    6
+   ]
+  },
+  "lamp_globe": {
+   "file": "objects/lamp_globe.png",
+   "w": 23,
+   "h": 83,
+   "kind": "light",
+   "body": [
+    9,
+    6
+   ]
+  },
+  "bollard_light": {
+   "file": "objects/bollard_light.png",
+   "w": 15,
+   "h": 48,
+   "kind": "light",
+   "body": [
+    9,
+    6
+   ]
+  },
+  "fence_rail": {
+   "file": "objects/fence_rail.png",
+   "w": 56,
+   "h": 24,
+   "kind": "prop",
+   "body": [
+    56,
+    8
+   ]
+  },
+  "fence_grid": {
+   "file": "objects/fence_grid.png",
+   "w": 50,
+   "h": 24,
+   "kind": "prop",
+   "body": [
+    50,
+    8
+   ]
+  },
+  "chain_post": {
+   "file": "objects/chain_post.png",
+   "w": 24,
+   "h": 26,
+   "kind": "prop",
+   "body": [
+    24,
+    6
+   ]
+  },
+  "fence_low": {
+   "file": "objects/fence_low.png",
+   "w": 41,
+   "h": 22,
+   "kind": "prop",
+   "body": [
+    41,
+    8
+   ]
+  },
+  "cone": {
+   "file": "objects/cone.png",
+   "w": 22,
+   "h": 26,
+   "kind": "prop",
+   "body": [
+    13,
+    8
+   ]
+  },
+  "barrier": {
+   "file": "objects/barrier.png",
+   "w": 52,
+   "h": 31,
+   "kind": "prop",
+   "body": [
+    49,
+    8
+   ]
+  },
+  "barrier_red": {
+   "file": "objects/barrier_red.png",
+   "w": 40,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    38,
+    8
+   ]
+  },
+  "barrier_yellow": {
+   "file": "objects/barrier_yellow.png",
+   "w": 59,
+   "h": 26,
+   "kind": "prop",
+   "body": [
+    56,
+    8
+   ]
+  },
+  "parking_meter": {
+   "file": "objects/parking_meter.png",
+   "w": 28,
+   "h": 68,
+   "kind": "prop",
+   "body": [
+    17,
+    8
+   ]
+  },
+  "arcade_vending": {
+   "file": "objects/arcade_vending.png",
+   "w": 51,
+   "h": 72,
+   "kind": "prop",
+   "body": [
+    46,
+    14
+   ]
+  },
+  "bus_stop": {
+   "file": "objects/bus_stop.png",
+   "w": 106,
+   "h": 72,
+   "kind": "prop",
+   "body": [
+    101,
+    12
+   ]
+  },
+  "notice_board": {
+   "file": "objects/notice_board.png",
+   "w": 73,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    69,
+    10
+   ]
+  },
+  "snack_vending": {
+   "file": "objects/snack_vending.png",
+   "w": 48,
+   "h": 69,
+   "kind": "prop",
+   "body": [
+    43,
+    14
+   ]
+  },
+  "electric_box": {
+   "file": "objects/electric_box.png",
+   "w": 33,
+   "h": 56,
+   "kind": "prop",
+   "body": [
+    30,
+    12
+   ]
+  },
+  "planter_orange": {
+   "file": "objects/planter_orange.png",
+   "w": 46,
+   "h": 41,
+   "kind": "prop",
+   "body": [
+    44,
+    20
+   ]
+  },
+  "planter_long": {
+   "file": "objects/planter_long.png",
+   "w": 53,
+   "h": 40,
+   "kind": "prop",
+   "body": [
+    50,
+    20
+   ]
+  },
+  "planter_flowers": {
+   "file": "objects/planter_flowers.png",
+   "w": 60,
+   "h": 33,
+   "kind": "prop",
+   "body": [
+    57,
+    20
+   ]
+  },
+  "cafe_table": {
+   "file": "objects/cafe_table.png",
+   "w": 59,
+   "h": 71,
+   "kind": "prop",
+   "body": [
+    47,
+    18
+   ]
+  },
+  "pergola": {
+   "file": "objects/pergola.png",
+   "w": 100,
+   "h": 93,
+   "kind": "prop",
+   "body": [
+    95,
+    14
+   ]
+  },
+  "court": {
+   "file": "objects/court.png",
+   "w": 313,
+   "h": 245,
+   "kind": "ground_prop"
+  },
+  "skatepark": {
+   "file": "objects/skatepark.png",
+   "w": 306,
+   "h": 162,
+   "kind": "ground_prop"
+  },
+  "graffiti_crown": {
+   "file": "objects/graffiti_crown.png",
+   "w": 43,
+   "h": 28,
+   "kind": "decal"
+  },
+  "graffiti_tag": {
+   "file": "objects/graffiti_tag.png",
+   "w": 53,
+   "h": 26,
+   "kind": "decal"
+  },
+  "graffiti_skull": {
+   "file": "objects/graffiti_skull.png",
+   "w": 25,
+   "h": 25,
+   "kind": "decal"
+  },
+  "ac_unit": {
+   "file": "objects/ac_unit.png",
+   "w": 56,
+   "h": 56,
+   "kind": "roof"
+  },
+  "solar": {
+   "file": "objects/solar.png",
+   "w": 62,
+   "h": 55,
+   "kind": "roof"
+  },
+  "dish": {
+   "file": "objects/dish.png",
+   "w": 71,
+   "h": 54,
+   "kind": "roof"
+  },
+  "pot_palm": {
+   "file": "objects/pot_palm.png",
+   "w": 34,
+   "h": 47,
+   "kind": "prop",
+   "body": [
+    24,
+    10
+   ]
+  },
+  "pot_plant": {
+   "file": "objects/pot_plant.png",
+   "w": 34,
+   "h": 39,
+   "kind": "prop",
+   "body": [
+    27,
+    10
+   ]
+  },
+  "pot_flowers": {
+   "file": "objects/pot_flowers.png",
+   "w": 21,
+   "h": 37,
+   "kind": "prop",
+   "body": [
+    15,
+    10
+   ]
+  },
+  "pot_topiary": {
+   "file": "objects/pot_topiary.png",
+   "w": 18,
+   "h": 39,
+   "kind": "prop",
+   "body": [
+    11,
+    10
+   ]
+  },
+  "planter_pink": {
+   "file": "objects/planter_pink.png",
+   "w": 50,
+   "h": 36,
+   "kind": "prop",
+   "body": [
+    48,
+    18
+   ]
+  }
+ },
+ "building": {
+  "wall_cream": {
+   "file": "building/wall_cream.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_dark": {
+   "file": "building/wall_dark.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_brick_red": {
+   "file": "building/wall_brick_red.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_navy": {
+   "file": "building/wall_navy.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_brick_dark": {
+   "file": "building/wall_brick_dark.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_brick_light": {
+   "file": "building/wall_brick_light.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_wood": {
+   "file": "building/wall_wood.png",
+   "w": 48,
+   "h": 48
+  },
+  "cornice_cream": {
+   "file": "building/cornice_cream.png",
+   "w": 48,
+   "h": 11
+  },
+  "cornice_dark": {
+   "file": "building/cornice_dark.png",
+   "w": 48,
+   "h": 11
+  },
+  "cornice_red": {
+   "file": "building/cornice_red.png",
+   "w": 48,
+   "h": 12
+  },
+  "roof_red": {
+   "file": "building/roof_red.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_blue": {
+   "file": "building/roof_blue.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_slate": {
+   "file": "building/roof_slate.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_green": {
+   "file": "building/roof_green.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_metal": {
+   "file": "building/roof_metal.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_flat": {
+   "file": "building/roof_flat.png",
+   "w": 48,
+   "h": 48
+  },
+  "parapet": {
+   "file": "building/parapet.png",
+   "w": 48,
+   "h": 11
+  },
+  "window_small": {
+   "file": "building/window_small.png",
+   "w": 65,
+   "h": 66
+  },
+  "window_double": {
+   "file": "building/window_double.png",
+   "w": 87,
+   "h": 73
+  },
+  "window_plants": {
+   "file": "building/window_plants.png",
+   "w": 77,
+   "h": 74
+  },
+  "window_wide_flowers": {
+   "file": "building/window_wide_flowers.png",
+   "w": 120,
+   "h": 74
+  },
+  "window_shutter": {
+   "file": "building/window_shutter.png",
+   "w": 128,
+   "h": 80
+  },
+  "window_warm": {
+   "file": "building/window_warm.png",
+   "w": 137,
+   "h": 77
+  },
+  "window_blinds": {
+   "file": "building/window_blinds.png",
+   "w": 95,
+   "h": 80
+  },
+  "window_shop": {
+   "file": "building/window_shop.png",
+   "w": 136,
+   "h": 87
+  },
+  "window_shop_shutter": {
+   "file": "building/window_shop_shutter.png",
+   "w": 128,
+   "h": 84
+  },
+  "window_shop_wide": {
+   "file": "building/window_shop_wide.png",
+   "w": 152,
+   "h": 81
+  },
+  "window_frame": {
+   "file": "building/window_frame.png",
+   "w": 113,
+   "h": 83
+  },
+  "window_corner": {
+   "file": "building/window_corner.png",
+   "w": 97,
+   "h": 86
+  },
+  "door_double_dark": {
+   "file": "building/door_double_dark.png",
+   "w": 75,
+   "h": 90
+  },
+  "door_dark_lamp": {
+   "file": "building/door_dark_lamp.png",
+   "w": 63,
+   "h": 89
+  },
+  "door_wood": {
+   "file": "building/door_wood.png",
+   "w": 69,
+   "h": 89
+  },
+  "door_intercom": {
+   "file": "building/door_intercom.png",
+   "w": 72,
+   "h": 89
+  },
+  "door_wood_dark": {
+   "file": "building/door_wood_dark.png",
+   "w": 64,
+   "h": 89
+  },
+  "door_neon": {
+   "file": "building/door_neon.png",
+   "w": 71,
+   "h": 89
+  },
+  "door_wood_light": {
+   "file": "building/door_wood_light.png",
+   "w": 68,
+   "h": 89
+  },
+  "door_wood_lamp": {
+   "file": "building/door_wood_lamp.png",
+   "w": 63,
+   "h": 94
+  },
+  "door_glass_warm": {
+   "file": "building/door_glass_warm.png",
+   "w": 73,
+   "h": 95
+  },
+  "garage_light": {
+   "file": "building/garage_light.png",
+   "w": 131,
+   "h": 99
+  },
+  "garage_industrial": {
+   "file": "building/garage_industrial.png",
+   "w": 152,
+   "h": 101
+  },
+  "garage_lamps": {
+   "file": "building/garage_lamps.png",
+   "w": 106,
+   "h": 93
+  },
+  "awning_vines": {
+   "file": "building/awning_vines.png",
+   "w": 96,
+   "h": 64
+  },
+  "pillar_light": {
+   "file": "building/pillar_light.png",
+   "w": 38,
+   "h": 93
+  },
+  "pillar_dark": {
+   "file": "building/pillar_dark.png",
+   "w": 30,
+   "h": 93
+  }
+ }
+}

@@ -1,0 +1,279 @@
+import Phaser from "phaser";
+import {
+  CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED,
+  type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
+} from "@urban/shared";
+import { Character, type CharMeta } from "../char/Character";
+import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
+import { Controls } from "../input/Controls";
+import { Hud } from "../ui/Hud";
+import { Net } from "../net/Net";
+import { session } from "../session";
+
+interface Remote { ch: Character; tx: number; ty: number; }
+
+const DAY_LENGTH_MS = 24 * 60 * 1000;     // one in-game day = 24 real minutes
+
+export class WorldScene extends Phaser.Scene {
+  private map!: MapData;
+  private meta!: WorldMeta;
+  private chars!: CharMeta;
+  private world!: CollisionWorld;
+  private renderer_!: WorldRenderer;
+  private player!: Character;
+  private controls!: Controls;
+  private hud!: Hud;
+  private net!: Net;
+  private remotes = new Map<string, Remote>();
+  private myId = "";
+  private seq = 0;
+  private lastSent = { x: 0, y: 0, dir: "south" as Dir, anim: "idle" as Anim, t: 0 };
+  private currentZone: Zone | null = null;
+  private currentRoom: NonNullable<MapData["rooms"]>[number] | null = null;
+  private roomMask!: Phaser.GameObjects.Graphics;
+  private nightOverlay!: Phaser.GameObjects.Rectangle;
+  private serverTimeOffset = 0;
+  private dead = false;
+  private sitting = false;
+
+  constructor() { super("world"); }
+
+  init(data: { map: MapData; world: WorldMeta; chars: CharMeta }) {
+    this.map = data.map; this.meta = data.world; this.chars = data.chars;
+  }
+
+  create() {
+    this.world = new CollisionWorld(this.map, this.meta);
+    this.renderer_ = new WorldRenderer(this, this.map, this.meta);
+    this.renderer_.build();
+
+    const spawn = this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)];
+    this.player = new Character(this, spawn.x, spawn.y, session.name, session.look, this.chars, true);
+
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile);
+    cam.startFollow(this.player, true, 0.18, 0.18);
+    cam.setRoundPixels(true);
+    this.fitZoom();
+    this.scale.on("resize", () => this.fitZoom());
+    this.input.on("wheel", (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoomBy(dy > 0 ? -1 : 1));
+
+    this.nightOverlay = this.add.rectangle(0, 0, 10, 10, 0x0a1030, 0).setOrigin(0).setScrollFactor(0).setDepth(OVERLAY_DEPTH);
+    // hides everything outside the current interior room
+    this.roomMask = this.add.graphics().setDepth(1_000_025).setVisible(false);
+
+    this.controls = new Controls(this);
+    this.hud = new Hud();
+    this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
+    this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
+    this.hud.onZoom = (d) => this.zoomBy(d);
+    this.hud.onChat = (text) => {
+      if (this.net.online) this.net.send({ t: "chat", text });
+      else { this.player.say(text); this.hud.addChat(session.name, text); }
+    };
+    this.hud.setHp(100, 100);
+    const touch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    this.hud.addChat("", touch ? "Welcome! Joystick to move, 👊 to punch, E to enter doors." : "Welcome to the city! WASD/arrows to move, Shift to run, E to interact, Space to punch, Enter to chat.", true);
+
+    this.net = new Net(session.wsUrl, () => session.token
+      ? { t: "hello", token: session.token }
+      : { t: "hello", guest: { name: session.name, look: session.look } });
+    this.net.onStatus = (on) => this.hud.setOnline(on);
+    this.net.on((m) => this.onServer(m));
+    this.net.connect();
+    // expose for automated tests / debugging
+    (window as unknown as { __game: unknown }).__game = {
+      scene: this, player: () => ({ x: this.player.x, y: this.player.y, dir: this.player.dir, anim: this.player.anim }),
+      remotes: () => [...this.remotes.keys()], online: () => this.net.online,
+      teleport: (x: number, y: number) => {
+        if (this.net.online) this.net.send({ t: "chat", text: `/tp ${Math.round(x)} ${Math.round(y)}` });
+        else this.player.setPosition(x, y);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- camera
+  private zoomLevel = 2;
+  private fitZoom() {
+    const { width, height } = this.scale;
+    // show roughly 20x12 tiles; snap to 0.5 steps to keep pixels crisp
+    const z = Math.min(width / (20 * this.map.tile), height / (12 * this.map.tile));
+    this.zoomLevel = Phaser.Math.Clamp(Math.round(z * 2) / 2, 0.5, 3);
+    this.cameras.main.setZoom(this.zoomLevel);
+    this.nightOverlay?.setSize(width, height);
+  }
+  private zoomBy(d: number) {
+    this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel + d * 0.5, 0.5, 3);
+    this.cameras.main.zoomTo(this.zoomLevel, 150);
+  }
+
+  // ---------------------------------------------------------------- network
+  private onServer(m: ServerMsg) {
+    switch (m.t) {
+      case "welcome": {
+        this.myId = m.you.id;
+        this.serverTimeOffset = m.serverTime - Date.now();
+        this.applySelf(m.you);
+        this.hud.addChat("", `Connected as ${m.you.name}.`, true);
+        break;
+      }
+      case "snap": {
+        const seen = new Set<string>();
+        for (const p of m.players) {
+          if (p.id === this.myId) { this.syncSelf(p); continue; }
+          seen.add(p.id);
+          this.upsertRemote(p);
+        }
+        for (const [id, r] of this.remotes) if (!seen.has(id)) { r.ch.destroy(); this.remotes.delete(id); }
+        break;
+      }
+      case "left": { const r = this.remotes.get(m.id); r?.ch.destroy(); this.remotes.delete(m.id); break; }
+      case "chat": {
+        this.hud.addChat(m.name, m.text);
+        (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.say(m.text);
+        break;
+      }
+      case "correct": this.player.setPosition(m.x, m.y); break;
+      case "teleport": this.player.setPosition(m.x, m.y); this.player.setState_(m.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); break;
+      case "hit": {
+        const ch = m.target === this.myId ? this.player : this.remotes.get(m.target)?.ch;
+        if (ch) { ch.hp = m.hp; ch.flashHurt(); this.hitFx(ch.x, ch.y - 30, m.dmg); }
+        if (m.target === this.myId) { this.hud.setHp(m.hp, this.player.maxHp); this.cameras.main.shake(90, 0.004); }
+        const attacker = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
+        attacker?.playAttack();
+        break;
+      }
+      case "died": if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
+      case "respawn": if (m.id === this.myId) {
+        this.dead = false; this.player.hp = m.hp; this.player.setPosition(m.x, m.y); this.player.setState_("south", "idle");
+        this.hud.setHp(m.hp, this.player.maxHp);
+      } break;
+      case "notice": this.hud.addChat("", m.text, true); break;
+      case "error": this.hud.addChat("", m.text, true); break;
+    }
+  }
+
+  private applySelf(p: PlayerState) {
+    this.player.setPosition(p.x, p.y);
+    this.player.hp = p.hp; this.player.maxHp = p.maxHp;
+    this.player.label.setText(p.name);
+    this.hud.setHp(p.hp, p.maxHp);
+    this.hud.setMoney(p.money);
+  }
+
+  private syncSelf(p: SnapPlayer) {
+    this.player.hp = p.hp;
+    if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
+  }
+
+  private upsertRemote(p: SnapPlayer) {
+    let r = this.remotes.get(p.id);
+    if (!r) {
+      r = { ch: new Character(this, p.x, p.y, p.name, p.look, this.chars), tx: p.x, ty: p.y };
+      this.remotes.set(p.id, r);
+    }
+    r.tx = p.x; r.ty = p.y;
+    r.ch.hp = p.hp;
+    r.ch.setState_(p.dir, p.anim);
+  }
+
+  private hitFx(x: number, y: number, dmg: number) {
+    const t = this.add.text(x, y, `-${dmg}`, { fontFamily: "Inter, system-ui", fontStyle: "bold", fontSize: "14px", color: "#ff5a5a", stroke: "#000", strokeThickness: 3, resolution: 3 })
+      .setOrigin(0.5).setDepth(1_000_030);
+    this.tweens.add({ targets: t, y: y - 26, alpha: 0, duration: 650, onComplete: () => t.destroy() });
+    const s = this.add.circle(x, y + 8, 6, 0xffffff, 0.9).setDepth(1_000_029);
+    this.tweens.add({ targets: s, scale: 2.2, alpha: 0, duration: 180, onComplete: () => s.destroy() });
+  }
+
+  // ---------------------------------------------------------------- loop
+  update(_t: number, dtMs: number) {
+    const dt = Math.min(dtMs, 50) / 1000;
+    this.updateLocal(dt, dtMs);
+    for (const r of this.remotes.values()) {
+      const k = Math.min(1, dt * 12);
+      if (Math.hypot(r.tx - r.ch.x, r.ty - r.ch.y) > 240) r.ch.setPosition(r.tx, r.ty);
+      else r.ch.setPosition(r.ch.x + (r.tx - r.ch.x) * k, r.ch.y + (r.ty - r.ch.y) * k);
+      r.ch.refresh(dtMs);
+    }
+    this.updateDayNight();
+    this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
+  }
+
+  private updateLocal(dt: number, dtMs: number) {
+    const p = this.player;
+    const v = this.controls.vector();
+    let anim: Anim = "idle";
+    let dir = p.dir;
+    if (this.dead) anim = "dead";
+    else {
+      if (v.x || v.y) {
+        this.sitting = false;
+        const run = this.controls.running();
+        const speed = run ? RUN_SPEED : WALK_SPEED;
+        const next = this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
+        p.setPosition(next.x, next.y);
+        anim = run ? "run" : "walk";
+        // pick the facing from the dominant axis; keep current facing on exact diagonals
+        if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
+        else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
+        else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
+      } else if (this.sitting) anim = "sit";
+      if (this.controls.consume("attack")) {
+        p.playAttack();
+        if (this.net.online) this.net.send({ t: "attack" });
+      }
+      if (this.controls.consume("sit")) this.sitting = !this.sitting;
+    }
+    p.setState_(dir, anim);
+    p.refresh(dtMs);
+
+    // doors & zones
+    const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
+    this.hud.setPrompt(door ? `[E] ${door.label}` : null);
+    if (door && this.controls.consume("interact")) {
+      if (this.net.online) this.net.send({ t: "door", id: door.id });
+      else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
+    } else this.controls.consume("interact");
+    const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
+    if (room !== this.currentRoom) {
+      this.currentRoom = room;
+      const cam = this.cameras.main;
+      if (room) cam.setBounds(room.x - 48, room.y - 48, room.w + 96, room.h + 96);
+      else cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile);
+      this.roomMask.clear().setVisible(!!room);
+      if (room) {
+        const big = 6000;
+        this.roomMask.fillStyle(0x07080c, 1)
+          .fillRect(room.x - big, room.y - big, big * 2 + room.w, big)          // above
+          .fillRect(room.x - big, room.y + room.h, big * 2 + room.w, big)       // below
+          .fillRect(room.x - big, room.y, big, room.h)                          // left
+          .fillRect(room.x + room.w, room.y, big, room.h);                      // right
+      }
+      if (room) this.hud.toastZone(room.title, false);
+    }
+    const zone = room ? null : this.map.zones.find((z) => pointInRect(p.x, p.y, z)) ?? null;
+    if (zone !== this.currentZone) {
+      this.currentZone = zone;
+      if (zone) this.hud.toastZone(zone.name, !!zone.safe);
+    }
+
+    // send state at ~15 Hz when it changed
+    const now = Date.now();
+    const ls = this.lastSent;
+    const changed = Math.abs(ls.x - p.x) > 0.5 || Math.abs(ls.y - p.y) > 0.5 || ls.dir !== p.dir || ls.anim !== p.anim;
+    if (this.net.online && changed && now - ls.t > 66) {
+      this.net.send({ t: "move", seq: ++this.seq, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, dir: p.dir, anim: p.anim });
+      Object.assign(ls, { x: p.x, y: p.y, dir: p.dir, anim: p.anim, t: now });
+    }
+  }
+
+  private updateDayNight() {
+    const t = ((Date.now() + this.serverTimeOffset) % DAY_LENGTH_MS) / DAY_LENGTH_MS; // 0..1, 0 = midnight
+    // night factor: 1 at midnight, 0 during the day, smooth dusk/dawn
+    const n = Phaser.Math.Clamp((Math.cos(t * Math.PI * 2) + 0.25) / 1.05, 0, 1);
+    const interior = !!this.currentRoom;
+    const night = interior ? 0 : n;
+    this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
+    this.renderer_.setNight(night);
+  }
+}

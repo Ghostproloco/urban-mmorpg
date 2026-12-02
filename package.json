@@ -1,0 +1,22 @@
+{
+  "name": "urban-mmorpg",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["shared", "client", "server"],
+  "scripts": {
+    "assets": "python3 tools/extract_tilesets.py raw out/extracted && python3 tools/process_characters.py raw client/public/assets/characters && python3 tools/build_world_assets.py out/extracted client/public/assets/world",
+    "map": "npx tsx tools/gen-map.ts",
+    "dev:client": "npm -w client run dev",
+    "dev:server": "npm -w server run dev",
+    "build": "npm -w client run build",
+    "start": "npm -w server run start",
+    "test": "vitest run",
+    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "5.6.3",
+    "tsx": "4.19.2",
+    "vitest": "2.1.8"
+  }
+}

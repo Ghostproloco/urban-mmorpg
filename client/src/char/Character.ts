@@ -1,0 +1,142 @@
+import Phaser from "phaser";
+import type { Anim, Appearance, Dir } from "@urban/shared";
+import { DIRS } from "@urban/shared";
+
+/** Layout data produced by tools/process_characters.py */
+export interface CharMeta {
+  body: { frameWidth: number; frameHeight: number; feet: [number, number]; rows: string[]; dirs: Dir[]; neck: Record<string, [number, number, number]> };
+  head: { frameWidth: number; frameHeight: number; chin: [number, number]; rows: string[]; dirs: Dir[] };
+}
+
+type HeadRow = "neutral" | "blink" | "talk" | "angry" | "hurt" | "injured" | "unconscious" | "dead";
+
+const NECK_OVERLAP = 7;      // px the chin sinks into the neck so the head never floats
+const WALK_FPS = 9, RUN_FPS = 11;
+
+/**
+ * Layered character: shadow -> body -> head -> (hat/items later) -> name label.
+ * The container origin is the feet point; depth = y for correct y-sorting.
+ */
+export class Character extends Phaser.GameObjects.Container {
+  dir: Dir = "south";
+  anim: Anim = "idle";
+  hp = 100;
+  maxHp = 100;
+  private shadow: Phaser.GameObjects.Ellipse;
+  private body_: Phaser.GameObjects.Sprite;
+  private head: Phaser.GameObjects.Sprite;
+  readonly label: Phaser.GameObjects.Text;
+  private bubble?: Phaser.GameObjects.Text;
+  private bubbleUntil = 0;
+  private animTime = 0;
+  private nextBlink = 0;
+  private blinkUntil = 0;
+  private hurtUntil = 0;
+  private actionUntil = 0;    // attack animation lock
+  look: Appearance;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, name: string, look: Appearance, private meta: CharMeta, isLocal = false) {
+    super(scene, x, y);
+    this.look = look;
+    this.shadow = scene.add.ellipse(0, -1, 26, 9, 0x000000, 0.32);
+    this.body_ = scene.add.sprite(0, 0, `body_${look.body}`, 0)
+      .setOrigin(meta.body.feet[0] / meta.body.frameWidth, meta.body.feet[1] / meta.body.frameHeight);
+    this.head = scene.add.sprite(0, 0, `head_${look.head}`, 0)
+      .setOrigin(meta.head.chin[0] / meta.head.frameWidth, meta.head.chin[1] / meta.head.frameHeight);
+    this.add([this.shadow, this.body_, this.head]);
+    this.label = scene.add.text(x, y, name, {
+      fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: isLocal ? "#ffe680" : "#ffffff",
+      stroke: "#000000", strokeThickness: 3, resolution: 3,
+    }).setOrigin(0.5, 1).setDepth(1_000_010);
+    scene.add.existing(this);
+    this.nextBlink = scene.time.now + 1500 + Math.random() * 3000;
+    this.refresh(0);
+  }
+
+  setLook(look: Appearance) {
+    this.look = look;
+    this.body_.setTexture(`body_${look.body}`);
+    this.head.setTexture(`head_${look.head}`);
+  }
+
+  /** Called when this character takes damage. */
+  flashHurt() {
+    this.hurtUntil = this.scene.time.now + 350;
+    this.scene.tweens.add({ targets: [this.body_, this.head], alpha: 0.4, yoyo: true, duration: 70, repeat: 1 });
+  }
+
+  playAttack() {
+    this.actionUntil = this.scene.time.now + 260;
+  }
+
+  say(text: string) {
+    this.bubble?.destroy();
+    this.bubble = this.scene.add.text(this.x, this.y, text, {
+      fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: "#111", backgroundColor: "#ffffffee",
+      padding: { x: 6, y: 3 }, wordWrap: { width: 170 }, resolution: 3,
+    }).setOrigin(0.5, 1).setDepth(1_000_020);
+    this.bubbleUntil = this.scene.time.now + 2500 + text.length * 60;
+  }
+
+  setState_(dir: Dir, anim: Anim) {
+    if (anim !== this.anim) this.animTime = 0;
+    this.dir = dir;
+    this.anim = anim;
+  }
+
+  /** Per-frame update: choose body and head frames, attach the head, y-sort. */
+  refresh(dtMs: number) {
+    const now = this.scene.time.now;
+    this.animTime += dtMs;
+    const d = DIRS.indexOf(this.dir);
+    // ---- body row ----
+    let row: string;
+    const a = now < this.actionUntil ? "attack" : this.anim;
+    switch (a) {
+      case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
+      case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
+      case "attack": row = "attack"; break;
+      case "hold": row = "hold"; break;
+      case "sit": row = "sit"; break;
+      case "dead": row = "dead"; break;
+      default: row = "idle";
+    }
+    const bRow = this.meta.body.rows.indexOf(row);
+    this.body_.setFrame(bRow * 4 + d);
+    // ---- head expression ----
+    let expr: HeadRow = "neutral";
+    if (this.anim === "dead") expr = this.hp <= 0 ? "dead" : "unconscious";
+    else if (now < this.hurtUntil) expr = "hurt";
+    else if (a === "attack") expr = "angry";
+    else if (this.bubble && now < this.bubbleUntil && Math.floor(now / 160) % 2 === 0) expr = "talk";
+    else if (this.hp < this.maxHp * 0.35) expr = "injured";
+    if (now > this.nextBlink) { this.blinkUntil = now + 130; this.nextBlink = now + 2200 + Math.random() * 3800; }
+    if (now < this.blinkUntil && (expr === "neutral" || expr === "injured")) expr = "blink";
+    const hRow = this.meta.head.rows.indexOf(expr);
+    this.head.setFrame(hRow * 4 + d);
+    // ---- attach head to the neck point of this exact body frame ----
+    const [nx, ny, rotDeg] = this.meta.body.neck[`${row}_${this.dir}`] ?? [0, -44, 0];
+    if (rotDeg) {
+      // lying down: rotate head and move it outward from the neck along the body axis
+      this.head.setRotation(Phaser.Math.DegToRad(rotDeg));
+      this.head.setPosition(nx + (rotDeg > 0 ? NECK_OVERLAP : -NECK_OVERLAP), ny);
+    } else {
+      this.head.setRotation(0);
+      this.head.setPosition(nx, ny + NECK_OVERLAP);
+    }
+    // body bob is already in the frames; keep shadow fixed
+    this.setDepth(this.y);
+    const top = this.y + ny - 38;
+    this.label.setPosition(this.x, top);
+    if (this.bubble) {
+      if (now > this.bubbleUntil) { this.bubble.destroy(); this.bubble = undefined; }
+      else this.bubble.setPosition(this.x, top - 14);
+    }
+  }
+
+  destroy(fromScene?: boolean) {
+    this.label.destroy();
+    this.bubble?.destroy();
+    super.destroy(fromScene);
+  }
+}

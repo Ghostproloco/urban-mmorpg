@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>Urban City Online</title>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="hud"></div>
+  <div id="touch"></div>
+  <div id="login">
+    <div class="card">
+      <h1>URBAN<span>CITY</span></h1>
+      <p class="sub">A multiplayer city RPG</p>
+      <canvas id="l-preview" width="200" height="220"></canvas>
+      <input id="l-name" placeholder="Username" autocomplete="username" maxlength="16" />
+      <input id="l-pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" />
+      <div class="row">
+        <button id="l-login">Log in</button>
+        <button id="l-register" class="alt">Register</button>
+      </div>
+      <button id="a-guest" class="ghost">Play as guest</button>
+      <button id="l-resume" class="ghost" style="display:none"></button>
+      <div id="l-msg"></div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

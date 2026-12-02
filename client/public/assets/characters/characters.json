@@ -1,0 +1,296 @@
+{
+ "body": {
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "feet": [
+   32,
+   60
+  ],
+  "rows": [
+   "idle",
+   "walk1",
+   "walk2",
+   "walk3",
+   "walk4",
+   "run1",
+   "run2",
+   "run3",
+   "attack",
+   "hold",
+   "sit",
+   "dead"
+  ],
+  "dirs": [
+   "south",
+   "north",
+   "west",
+   "east"
+  ],
+  "neck": {
+   "idle_south": [
+    -1,
+    -45,
+    0
+   ],
+   "idle_north": [
+    0,
+    -45,
+    0
+   ],
+   "idle_west": [
+    0,
+    -45,
+    0
+   ],
+   "idle_east": [
+    -2,
+    -45,
+    0
+   ],
+   "walk1_south": [
+    -1,
+    -41,
+    0
+   ],
+   "walk1_north": [
+    0,
+    -41,
+    0
+   ],
+   "walk1_west": [
+    0,
+    -41,
+    0
+   ],
+   "walk1_east": [
+    -2,
+    -41,
+    0
+   ],
+   "walk2_south": [
+    0,
+    -40,
+    0
+   ],
+   "walk2_north": [
+    -1,
+    -40,
+    0
+   ],
+   "walk2_west": [
+    1,
+    -40,
+    0
+   ],
+   "walk2_east": [
+    -2,
+    -40,
+    0
+   ],
+   "walk3_south": [
+    0,
+    -40,
+    0
+   ],
+   "walk3_north": [
+    0,
+    -40,
+    0
+   ],
+   "walk3_west": [
+    -1,
+    -40,
+    0
+   ],
+   "walk3_east": [
+    0,
+    -40,
+    0
+   ],
+   "walk4_south": [
+    -1,
+    -41,
+    0
+   ],
+   "walk4_north": [
+    0,
+    -41,
+    0
+   ],
+   "walk4_west": [
+    0,
+    -41,
+    0
+   ],
+   "walk4_east": [
+    -1,
+    -41,
+    0
+   ],
+   "run1_south": [
+    0,
+    -38,
+    0
+   ],
+   "run1_north": [
+    -1,
+    -38,
+    0
+   ],
+   "run1_west": [
+    0,
+    -38,
+    0
+   ],
+   "run1_east": [
+    0,
+    -38,
+    0
+   ],
+   "run2_south": [
+    0,
+    -40,
+    0
+   ],
+   "run2_north": [
+    0,
+    -39,
+    0
+   ],
+   "run2_west": [
+    0,
+    -36,
+    0
+   ],
+   "run2_east": [
+    -1,
+    -38,
+    0
+   ],
+   "run3_south": [
+    0,
+    -39,
+    0
+   ],
+   "run3_north": [
+    0,
+    -40,
+    0
+   ],
+   "run3_west": [
+    0,
+    -40,
+    0
+   ],
+   "run3_east": [
+    -1,
+    -39,
+    0
+   ],
+   "attack_south": [
+    -4,
+    -41,
+    0
+   ],
+   "attack_north": [
+    2,
+    -42,
+    0
+   ],
+   "attack_west": [
+    4,
+    -41,
+    0
+   ],
+   "attack_east": [
+    -4,
+    -41,
+    0
+   ],
+   "hold_south": [
+    0,
+    -44,
+    0
+   ],
+   "hold_north": [
+    -1,
+    -44,
+    0
+   ],
+   "hold_west": [
+    4,
+    -44,
+    0
+   ],
+   "hold_east": [
+    -4,
+    -44,
+    0
+   ],
+   "sit_south": [
+    0,
+    -39,
+    0
+   ],
+   "sit_north": [
+    -1,
+    -35,
+    0
+   ],
+   "sit_west": [
+    1,
+    -35,
+    0
+   ],
+   "sit_east": [
+    -1,
+    -35,
+    0
+   ],
+   "dead_south": [
+    0,
+    -35,
+    0
+   ],
+   "dead_north": [
+    -1,
+    -35,
+    0
+   ],
+   "dead_west": [
+    -26,
+    -10,
+    90
+   ],
+   "dead_east": [
+    24,
+    -10,
+    -90
+   ]
+  }
+ },
+ "head": {
+  "frameWidth": 48,
+  "frameHeight": 48,
+  "chin": [
+   24,
+   44
+  ],
+  "rows": [
+   "neutral",
+   "blink",
+   "talk",
+   "angry",
+   "hurt",
+   "injured",
+   "unconscious",
+   "dead"
+  ],
+  "dirs": [
+   "south",
+   "north",
+   "west",
+   "east"
+  ]
+ }
+}
