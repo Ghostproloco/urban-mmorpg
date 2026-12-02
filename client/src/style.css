@@ -334,11 +334,12 @@ body.touch .chat:not(.open) .chat-tabs, body.touch .chat:not(.open) .chat-bar, b
 body.touch .chat:not(.open) .log { border-image: none; background: none; padding: 0; min-height: 0; max-height: none; overflow: hidden; margin: 0; }
 body.touch .chat:not(.open) .log > div { display: none !important; }
 body.touch .chat:not(.open) .log > div.fresh { display: block !important; width: fit-content; max-width: 100%; margin-bottom: 2px; padding: 1px 6px; border-radius: 6px; background: rgba(8, 9, 14, .55); text-shadow: 0 1px 2px #000; }
-body.touch .chat.open { position: absolute; top: max(6px, env(safe-area-inset-top)); left: 50%; bottom: auto; transform: translateX(-50%); width: min(620px, calc(100vw - 20px)); z-index: 36; }
+body.touch .chat.open { position: absolute; top: max(6px, env(safe-area-inset-top)); left: 10px; bottom: auto; width: min(520px, calc(100vw - 270px)); z-index: 36; }
+body.touch .chat.open .log { max-height: 42px; min-height: 30px; }
 body.touch .chat.open .log { max-height: 64px; min-height: 34px; }
 body.touch .chat.open .emote-picker { bottom: auto; top: 100%; }
 body.touch .chat-x { margin-left: auto; width: 30px; height: 26px; border: 0; border-radius: 8px; background: #7a2b30; color: #fff; font-size: 14px; }
-body.chat-open #touch, body.chat-open .menu-btn, body.chat-open .zoom, body.chat-open .mini-wrap, body.chat-open .editor-btn { display: none !important; }
+body.typing #touch { display: none !important; }
 
 /* first-time help card */
 .help { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(4, 5, 9, .72); }
@@ -358,3 +359,7 @@ body.touch .editor-btn { top: max(8px, env(safe-area-inset-top)); right: 200px; 
   #btns { transform: scale(.82); transform-origin: bottom right; }
   #joy { transform: scale(.86); transform-origin: bottom left; }
 }
+
+/* iOS Safari zooms the whole page when an input with font-size < 16px gets focus: never allow that */
+body.touch input, body.touch textarea, body.touch select { font-size: 16px !important; }
+body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }

@@ -65,8 +65,14 @@ export class Hud {
     this.chatEl = this.el.querySelector<HTMLDivElement>(".chat")!;
     this.el.querySelector(".chat-x")!.addEventListener("click", () => this.setChatOpen(false));
     document.addEventListener("urban:chat", () => this.setChatOpen(!this.chatEl.classList.contains("open")));
-    this.input.addEventListener("focus", () => this.onFocusChange(true));
-    this.input.addEventListener("blur", () => this.onFocusChange(false));
+    this.input.addEventListener("focus", () => { document.body.classList.add("typing"); this.onFocusChange(true); this.syncViewport(); });
+    this.input.addEventListener("blur", () => {
+      document.body.classList.remove("typing"); this.onFocusChange(false);
+      this.chatEl.style.transform = "";
+      window.scrollTo(0, 0);                      // iOS can leave the page scrolled after the keyboard closes
+    });
+    const vv = window.visualViewport;
+    if (vv) { vv.addEventListener("resize", () => this.syncViewport()); vv.addEventListener("scroll", () => this.syncViewport()); }
     this.input.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter") {
@@ -82,7 +88,11 @@ export class Hud {
       this.input.value = ""; this.input.blur();
       if (isTouchDevice()) this.setChatOpen(false);
     };
-    this.el.querySelector(".chat .send")!.addEventListener("click", send);
+    const sendBtn = this.el.querySelector<HTMLButtonElement>(".chat .send")!;
+    sendBtn.addEventListener("click", send);
+    // keep the keyboard and the layout still until the tap finishes (otherwise the button moves and the tap is lost)
+    sendBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    sendBtn.addEventListener("touchend", (e) => { e.preventDefault(); send(); }, { passive: false });   // cancels the follow-up click: no double send
     const picker = this.el.querySelector<HTMLDivElement>(".emote-picker")!;
     this.el.querySelector(".emote-btn")!.addEventListener("click", () => picker.classList.toggle("open"));
     picker.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
@@ -123,6 +133,13 @@ export class Hud {
     this.zone.classList.add("show");
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.zone.classList.remove("show"), 2600);
+  }
+
+  /** keep the open chat inside the part of the screen that is visible while the iOS keyboard is up */
+  private syncViewport() {
+    const vv = window.visualViewport;
+    if (!vv || !this.chatEl.classList.contains("open")) return;
+    this.chatEl.style.transform = vv.offsetTop || vv.offsetLeft ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px)` : "";
   }
 
   /** touch devices: the chat is a small feed of recent messages; "open" shows the full panel at the top */

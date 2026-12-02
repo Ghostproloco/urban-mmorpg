@@ -188,6 +188,15 @@
 - No probado: en el iPhone real tras estos cambios (en especial que el teclado abra al pulsar el globo del chat).
 - Si un admin ya guardó un mapa editado (`server/data/maps/city.json`), la playa nueva no se aplica a ese mapa.
 
+### Chat en iPhone: "al tocar la burbuja desaparece todo" (2-dic)
+- Causa: Safari de iPhone hace **zoom automático** en cualquier caja de texto con letra < 16 px (la del chat tenía 14 px), y además
+  yo ocultaba minimapa/botones al abrir el chat. Arreglo: `body.touch input { font-size: 16px }`; solo se ocultan los botones táctiles
+  mientras escribes (`body.typing`); el panel se queda arriba a la izquierda y sigue al `visualViewport` cuando sale el teclado;
+  tras cerrar el teclado se hace `scrollTo(0,0)`.
+- El botón de enviar actúa en `touchend` (y `mousedown` no quita el foco): si el panel se movía entre el toque y el clic, el toque fallaba.
+- Probado en Chromium iPhone 13 (844x283 y 844x390): chat abre/envía/cierra, letra 16 px, sin solapes con minimapa ni botones; ordenador igual.
+- No probado: teclado real de iOS (es lo único que sigue sin poder comprobarse desde aquí).
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
