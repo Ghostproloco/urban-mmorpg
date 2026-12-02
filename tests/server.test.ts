@@ -98,6 +98,20 @@ describe("game rules", () => {
 });
 
 describe("industrial base", () => {
+  it("restores a captured base after a server restart", async () => {
+    const file = `/tmp/urban-base-persist-${Date.now()}-${Math.random()}.json`;
+    const store = new FileStore(file); await store.init();
+    const user = await store.createUser("BaseKeeper", "hash", { head: "default", body: "default" });
+    const gang = await store.createGang("Keepers", "KEEP", user.id);
+    await store.saveBase({ gangId: gang.id, tag: gang.tag });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const restarted = new FileStore(file); await restarted.init();
+    const game = new Game(map, meta, restarted); await game.initializeBase();
+    const conn = fakeConn();
+    game.join(new Player("owner", user.name, user.look, conn, map.spawns[0].x, map.spawns[0].y, user.id));
+    expect(conn.got.find((m) => m.t === "base")).toMatchObject({ owner: gang.id, tag: "KEEP" });
+  });
+
   it("requires a single gang to hold the open point, and pauses when contested", () => {
     const game = new Game(map, meta, new FileStore("/tmp/urban-base-test.json"));
     const point = cityBase(map, game.world)!;
@@ -126,6 +140,10 @@ describe("appearance", () => {
     expect(meta.body.list.length).toBeGreaterThanOrEqual(1);
     expect(meta.body.list[0]).toBe("default");
     expect(meta.head.list.length).toBeGreaterThanOrEqual(4);
+    expect(meta.head.list).toContain("silver_undercut");
+    expect(meta.body.list).toContain("teal_bomber");
+    for (const id of meta.head.list) expect(readFileSync(`client/public/assets/characters/head_${id}.png`).length).toBeGreaterThan(100);
+    for (const id of meta.body.list) expect(readFileSync(`client/public/assets/characters/body_${id}.png`).length).toBeGreaterThan(100);
     for (const r of ["idle", "walk1", "run1", "attack", "sit", "dead", "hit", "windup"]) expect(meta.body.rows).toContain(r);
     for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(meta.body.rows.length * 4);
   });

@@ -12,6 +12,7 @@ export interface UserRow {
 export type Rank = "leader" | "officer" | "member";
 export interface FriendRow { a: string; b: string; ok: boolean }          // a = who asked
 export interface GangRow { id: string; name: string; tag: string; created: number; members: Record<string, Rank> }
+export interface BaseOwner { gangId: string; tag: string }
 
 export interface Progress { x: number; y: number; hp: number; money: number; inv: Record<string, number>; look: Appearance;
   kills: number; deaths: number; playSeconds: number; weapons: string[]; equipped: string }
@@ -39,13 +40,15 @@ export interface Store {
   setRank(gangId: string, uid: string, rank: Rank | null): Promise<void>;
   deleteGang(id: string): Promise<void>;
   topGangs(n: number): Promise<{ name: string; tag: string; members: number }[]>;
+  loadBase(): Promise<BaseOwner | null>;
+  saveBase(owner: BaseOwner | null): Promise<void>;
 }
 
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 export class FileStore implements Store {
   private data = { users: [] as UserRow[], sessions: {} as Record<string, { user: string; exp: number }>,
-    friends: [] as FriendRow[], blocks: [] as { by: string; who: string }[], gangs: [] as GangRow[] };
+    friends: [] as FriendRow[], blocks: [] as { by: string; who: string }[], gangs: [] as GangRow[], base: null as BaseOwner | null };
   private timer: NodeJS.Timeout | null = null;
   constructor(private file: string) {}
   async init() {
@@ -116,6 +119,8 @@ export class FileStore implements Store {
     return this.data.gangs.map((g) => ({ name: g.name, tag: g.tag, members: Object.keys(g.members).length }))
       .sort((a, b) => b.members - a.members).slice(0, n);
   }
+  async loadBase() { return this.data.base; }
+  async saveBase(owner: BaseOwner | null) { this.data.base = owner; this.flush(); }
 }
 
 export class PgStore implements Store {
@@ -152,6 +157,8 @@ export class PgStore implements Store {
       CREATE TABLE IF NOT EXISTS gang_members (
         gang_id TEXT NOT NULL REFERENCES gangs(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         rank TEXT NOT NULL, PRIMARY KEY (user_id));
+      CREATE TABLE IF NOT EXISTS city_base (
+        id INTEGER PRIMARY KEY CHECK (id = 1), gang_id TEXT, tag TEXT);
     `);
   }
   private row(r: Record<string, unknown> | undefined): UserRow | null {
@@ -234,6 +241,14 @@ export class PgStore implements Store {
   async topGangs(n: number) {
     const r = await this.pool.query("SELECT g.name, g.tag, count(m.user_id)::int AS members FROM gangs g LEFT JOIN gang_members m ON m.gang_id=g.id GROUP BY g.id ORDER BY members DESC LIMIT $1", [n]);
     return r.rows.map((x) => ({ name: x.name as string, tag: x.tag as string, members: Number(x.members) }));
+  }
+  async loadBase(): Promise<BaseOwner | null> {
+    const r = (await this.pool.query("SELECT gang_id, tag FROM city_base WHERE id=1")).rows[0];
+    return r?.gang_id && r?.tag ? { gangId: r.gang_id, tag: r.tag } : null;
+  }
+  async saveBase(owner: BaseOwner | null) {
+    await this.pool.query("INSERT INTO city_base (id,gang_id,tag) VALUES (1,$1,$2) ON CONFLICT (id) DO UPDATE SET gang_id=$1,tag=$2",
+      [owner?.gangId ?? null, owner?.tag ?? null]);
   }
 }
 

@@ -96,6 +96,14 @@ export class Game {
   }
   stop() { this.timers.forEach(clearInterval); }
 
+  async initializeBase() {
+    const owner = await this.store.loadBase();
+    if (owner && await this.store.gangById(owner.gangId)) {
+      this.baseOwner = owner.gangId;
+      this.baseTag = owner.tag;
+    } else if (owner) await this.store.saveBase(null);
+  }
+
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
 
   inSafeZone(x: number, y: number) { return this.map.zones.some((z) => z.safe && pointInRect(x, y, z)); }
@@ -485,6 +493,7 @@ export class Game {
       if (this.baseProgress >= this.baseRequired) {
         this.baseOwner = challenger;
         this.baseTag = present[0].tag ?? null;
+        void this.store.saveBase({ gangId: challenger, tag: this.baseTag ?? "Gang" }).catch((e) => console.error("save base", e));
         this.baseChallenger = null;
         this.baseProgress = 0;
         this.broadcast({ t: "notice", text: `[${this.baseTag ?? "Gang"}] captured the Industrial Base!` });

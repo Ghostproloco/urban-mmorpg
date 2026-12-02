@@ -13,6 +13,7 @@ Bodies: see tools/build_body_parts.py (raw/parts_body_*.png). Heads: every raw/h
 Usage: python3 tools/process_characters.py raw client/public/assets/characters
 """
 import json, os, sys
+from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -183,12 +184,18 @@ def process(src, dst):
     meta = {"body": build_body_parts.build(src, dst, verbose=False),
             "head": {"frameWidth": HEAD_FRAME[0], "frameHeight": HEAD_FRAME[1], "chin": HEAD_CHIN,
                      "rows": HEAD_ROWS, "dirs": DIRS, "list": []}}
+    from import_outfit import build as build_outfit
+    for f in sorted(glob.glob(os.path.join(src, "outfit_*.webp")) + glob.glob(os.path.join(src, "outfit_*.png"))):
+        name = Path(f).stem[7:]
+        build_outfit(Path(f), Path(dst) / "body_default.png", Path(dst) / f"body_{name}.png")
+        meta["body"]["list"].append(name)
+        meta["body"]["neck"][name] = meta["body"]["neck"]["default"].copy()
     for f in sorted(glob.glob(os.path.join(src, "bodies_*.png"))):          # legacy whole-body sheets (none by default)
         name = os.path.basename(f)[7:-4]
         meta["body"]["neck"][name] = process_body(f, name, dst)
         meta["body"]["list"].append(name)
-    for f in sorted(glob.glob(os.path.join(src, "heads_*.png"))):
-        name = os.path.basename(f)[6:-4]
+    for f in sorted(glob.glob(os.path.join(src, "heads_*.webp")) + glob.glob(os.path.join(src, "heads_*.png"))):
+        name = Path(f).stem[6:]
         process_head(f, name, dst)
         meta["head"]["list"].append(name)
     for k in ("body", "head"):   # default first
