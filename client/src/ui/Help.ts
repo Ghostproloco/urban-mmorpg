@@ -18,7 +18,7 @@ export function showHelp() {
   el.className = "help";
   const rows = touch ? [
     row("joy_base", "<b>Joystick</b> (left): move. Push it all the way to run."),
-    row("btn_punch", "<b>Fist</b>: punch (not in safe zones)."),
+    row("btn_punch", "<b>Attack</b>: use your equipped weapon (disabled in safe zones)."),
     row("btn_hand", "<b>Hand</b>: enter doors, open shops, pick up trash, deliver pizza."),
     row("btn_run", "<b>Shoe</b>: tap to switch running on or off."),
     row("btn_sit", "<b>Chair</b>: sit down."),
@@ -27,7 +27,7 @@ export function showHelp() {
     row("emote_0", "In the chat, the <b>heart</b> opens the emotes."),
   ] : [
     row("btn_run", "<b>WASD</b> / arrows: move · <b>Shift</b>: run"),
-    row("btn_punch", "<b>Space</b>: punch (not in safe zones)"),
+    row("btn_punch", "<b>Space</b>: attack · <b>R</b>: reload; combat is disabled in safe zones"),
     row("btn_hand", "<b>E</b>: doors, shops, trash, deliveries"),
     row("btn_sit", "<b>X</b>: sit"),
     row("btn_chat", "<b>Enter</b>: chat · <b>1-8</b>: emotes"),

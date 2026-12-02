@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
+import { WEAPONS } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -37,6 +38,7 @@ export class BootScene extends Phaser.Scene {
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     this.load.image("ui_bubble", "assets/ui/bubble.png");
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
+    for (const w of Object.keys(WEAPONS)) this.load.spritesheet(`weapon_pose_${w}`, `assets/weapons/pose_${w}.png`, { frameWidth: 64, frameHeight: 64 });
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
       this.makeGlowTexture();

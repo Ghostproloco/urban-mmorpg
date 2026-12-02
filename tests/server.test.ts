@@ -22,6 +22,44 @@ describe("auth", () => {
   });
 });
 
+describe("profiles and weapons", () => {
+  it("keeps registered combat stats and purchased equipment in the store", async () => {
+    const store = new FileStore(`/tmp/urban-combat-${Date.now()}-${Math.random()}.json`);
+    await store.init();
+    const user = await store.createUser("Fighter", "hash", { head: "default", body: "default" });
+    const game = new Game(map, meta, store), c = fakeConn();
+    const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const p = new Player("fighter", user.name, user.look, c, zone.x + 5 * map.tile, zone.y + 11 * map.tile, user.id);
+    p.money = 250; game.join(p);
+    game.handle(p, { t: "weapon", op: "buy", id: "pistol" });
+    expect(p.money).toBe(70);
+    game.handle(p, { t: "weapon", op: "equip", id: "pistol" });
+    expect(p.equipped).toBe("pistol"); expect(p.ammo).toBe(12);
+    game.handle(p, { t: "weapon", op: "buy", id: "smg" });
+    expect(p.weapons).not.toContain("smg");
+    game.handle(p, { t: "attack" });
+    expect(p.ammo).toBe(11);
+    p.kills = 2; p.deaths = 1; p.playSeconds = 3600;
+    game.leave(p.id);
+    const saved = await store.userById(user.id);
+    expect(saved).toMatchObject({ kills: 2, deaths: 1, equipped: "pistol", weapons: ["fists", "knife", "pistol"] });
+    expect(saved!.playSeconds).toBeGreaterThanOrEqual(3600);
+  });
+
+  it("returns a nearby player profile with server-owned counters", async () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-profile-${Date.now()}.json`));
+    const a = new Player("pa", "Aaaa", { head: "default", body: "default" }, fakeConn(), map.spawns[0].x, map.spawns[0].y, null);
+    const c = fakeConn();
+    const b = new Player("pb", "Bbbb", { head: "default", body: "default" }, c, a.x + 20, a.y, null);
+    game.join(a); game.join(b);
+    b.kills = 7; game.handle(b, { t: "profile", id: "pa" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const profile = c.got.find((m) => m.t === "profile");
+    expect(profile).toMatchObject({ t: "profile", profile: { name: "Aaaa", kills: 0, guest: true } });
+    game.leave(a.id); game.leave(b.id);
+  });
+});
+
 describe("game rules", () => {
   const game = new Game(map, meta, new FileStore("/tmp/urban-test-store.json"));
   // an open, non-safe spot: the industrial parking lot
