@@ -38,7 +38,7 @@ build_and_swap() {
 
 main() {
   mkdir -p "$STATE_DIR"
-  exec 9>"$STATE_DIR/lock"; flock -n 9 || return 0           # una sola ejecución a la vez
+  exec 9>"$STATE_DIR/lock"; flock -n 9 || return 0           # una sola ejecución a la vez (los procesos hijos cierran el fd 9: 9>&-)
   cd "$REPO_DIR" 2>/dev/null || return 0
   git fetch -q origin "$BRANCH" 2>/dev/null || return 0       # sin red: se reintenta al minuto
   local NEW OLD; NEW=$(git rev-parse "origin/$BRANCH" 2>/dev/null) || return 0; OLD=$(git rev-parse HEAD)
@@ -59,18 +59,23 @@ main() {
     # prueba de humo: la versión nueva debe arrancar, responder y servir la web en un puerto aparte, sin tocar la base de datos real
     mkdir -p "$STATE_DIR/smoke"
     ( PORT="$SMOKE_PORT" DATABASE_URL= DATA_FILE="$STATE_DIR/smoke/users.json" MAP_FILE="$STATE_DIR/smoke/map.json" \
-      exec node --import tsx server/src/index.ts >/dev/null 2>&1 ) & local SP=$!
+      exec node --import tsx server/src/index.ts >/dev/null 2>&1 9>&- ) & local SP=$!
     local ok=0
     if wait_healthy "http://127.0.0.1:$SMOKE_PORT/api/health" 15 \
        && curl -fsS -m 3 "http://127.0.0.1:$SMOKE_PORT/" 2>/dev/null | grep -q '<title>' \
        && curl -fsS -m 3 "http://127.0.0.1:$SMOKE_PORT/api/map" 2>/dev/null | grep -q '"palette"'; then ok=1; fi
     kill "$SP" 2>/dev/null; wait "$SP" 2>/dev/null
     if [ "$ok" != 1 ]; then fail "no arranca en la prueba de humo"; return 0; fi
-    $RESTART_CMD >/dev/null 2>&1
+    $RESTART_CMD >/dev/null 2>&1 9>&-
     if ! wait_healthy "$HEALTH_URL" 25; then
-      $RESTART_CMD >/dev/null 2>&1 || true; rollback; $RESTART_CMD >/dev/null 2>&1 || true
+      $RESTART_CMD >/dev/null 2>&1 9>&- || true; rollback; $RESTART_CMD >/dev/null 2>&1 9>&- || true
       echo "$NEW" > "$STATE_DIR/bad"
-      notify "🚨 Auto-despliegue: $SHORT se reinició pero no respondía. VUELTA ATRÁS a ${OLD:0:7}. Cambio: $SUBJ"; return 0
+      if wait_healthy "$HEALTH_URL" 25; then
+        notify "🚨 Auto-despliegue: $SHORT se reinició pero no respondía. VUELTA ATRÁS a ${OLD:0:7} (ya responde). Cambio: $SUBJ"
+      else
+        notify "🆘 Auto-despliegue: $SHORT falló y tras la vuelta atrás a ${OLD:0:7} el servidor TAMPOCO responde. Entra por Termius: journalctl -u urbancity -n 50"
+      fi
+      return 0
     fi
     notify "🚀 Urban City actualizado a $SHORT (servidor reiniciado): $SUBJ"
   else

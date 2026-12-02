@@ -93,3 +93,37 @@ sudo rm -r /opt/urbancity /etc/urbancity
 - Probado antes de publicar: servidor con PostgreSQL 16 real (prueba `tests/pg.test.ts` + partida con 3 cuentas),
   el comando exacto del servicio, y que no se puede leer código del servidor con rutas raras (`/../`, `%2e%2e`).
   No probado aún: el servidor real de Hetzner, nginx, certbot y el DNS (eso lo hacemos con estos pasos).
+
+## Actualizaciones automáticas (el servidor se actualiza solo desde `main`)
+Cada minuto, `server/deploy/autoupdate.sh` mira si hay algo nuevo en `main`:
+| Cambio en `main` | Qué hace el servidor |
+|---|---|
+| Solo documentación, pruebas o herramientas | `git pull` y listo. No reinicia |
+| Juego (`client/`, `shared/`, `server/src/`, dependencias) | Instala dependencias **sin ejecutar scripts**, compila el cliente en una carpeta aparte, arranca el servidor **nuevo en un puerto de prueba** (sin base de datos real) y comprueba que responde, sirve la web y el mapa. **Solo entonces** cambia la carpeta de la web y reinicia el servicio |
+| Algo falla en cualquier paso (instalar, compilar, prueba de humo) | No toca nada: sigue la versión anterior y el commit se marca como malo (no se reintenta cada minuto) |
+| Tras reiniciar no responde en 25 s | **Vuelve a la versión anterior**, reinicia otra vez y avisa si ni así responde |
+| Archivos `.service` / `.timer` | No los instala solos: avisa para instalarlos a mano |
+No pisa nada de `server/data/` (mapa editado por admins) ni `/etc/urbancity/server.env`. Cada reinicio dura 2-3 segundos: los jugadores conectados se reconectan solos.
+
+**Instalarlo (una sola vez, Termius):**
+```bash
+cd /opt/urbancity && git pull --ff-only
+sudo cp server/deploy/urbancity-autoupdate.service server/deploy/urbancity-autoupdate.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now urbancity-autoupdate.timer
+systemctl list-timers urbancity-autoupdate.timer --no-pager
+```
+**Probarlo ahora y ver qué hizo:**
+```bash
+sudo systemctl start urbancity-autoupdate.service
+journalctl -u urbancity-autoupdate -n 20 --no-pager
+```
+Si no hay nada nuevo no escribe nada. **Pausarlo:** `sudo systemctl stop urbancity-autoupdate.timer` · **Reanudar:** `sudo systemctl start urbancity-autoupdate.timer`
+
+**Avisos a Discord (opcional).** Sin esto solo quedan en `journalctl`. Crea un webhook en tu servidor de Discord y guárdalo en el servidor sin pegarlo en ningún chat:
+```bash
+read -rs -p "Pega el webhook y pulsa intro: " W; echo
+echo "WEBHOOK_URL=$W" | sudo tee /etc/urbancity/autoupdate.env >/dev/null && sudo chmod 600 /etc/urbancity/autoupdate.env; unset W
+```
+
+**Qué NO hace:** no prueba la base de datos real (la prueba de humo usa un archivo temporal; un cambio de esquema roto se detecta al reiniciar y se revierte el código, pero no los datos), ni cambia `/etc/urbancity/server.env`. Un fallo *visual* o de lógica que no impida arrancar sí llega a producción en ~1 minuto. Quien pueda hacer un commit a `main` controla el código que corre en el servidor: protege la cuenta de GitHub con verificación en dos pasos.
+**Probado** con un "GitHub" de juguete y un servidor real de prueba: sin cambios, solo documentación, cambio bueno, error de tipos del cliente (no instala), servidor roto (no instala), mismo commit roto (no reintenta), arreglo posterior (se instala) y reinicio que no arranca (vuelta atrás y vuelve a responder).

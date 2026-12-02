@@ -197,6 +197,14 @@
 - Probado en Chromium iPhone 13 (844x283 y 844x390): chat abre/envía/cierra, letra 16 px, sin solapes con minimapa ni botones; ordenador igual.
 - No probado: teclado real de iOS (es lo único que sigue sin poder comprobarse desde aquí).
 
+### Auto-despliegue de Urban City (2-dic)
+- `server/deploy/autoupdate.sh` + `urbancity-autoupdate.service/.timer` (cada minuto, copia del esquema de Legend Court con sus protecciones).
+  Cambios del juego: instala, compila a `client/dist-next`, prueba el servidor nuevo en otro puerto y SOLO si va bien cambia la web y reinicia;
+  si falla algo, no instala (commit marcado malo) o vuelve atrás. Solo docs: `git pull` sin reiniciar. Detalles en `server/DEPLOY.md`.
+- Probado con un GitHub de juguete (8 casos). Encontró y se corrigió un fallo real: el candado `flock` lo heredaban los procesos hijos
+  (el servidor de prueba lo dejaba cogido y el script no volvía a ejecutarse); ahora los hijos cierran el fd 9.
+- Pendiente de instalar en Hetzner (3 comandos en DEPLOY.md). Riesgo: un fallo visual o de lógica que no impide arrancar llega a producción en ~1 min.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
