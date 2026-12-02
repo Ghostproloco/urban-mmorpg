@@ -205,6 +205,15 @@
   (el servidor de prueba lo dejaba cogido y el script no volvía a ejecutarse); ahora los hijos cierran el fd 9.
 - Pendiente de instalar en Hetzner (3 comandos en DEPLOY.md). Riesgo: un fallo visual o de lógica que no impide arrancar llega a producción en ~1 min.
 
+### Otra sesión trabajó en este repositorio (2-dic, 15:03)
+- El PR nº 1 lo abrió y mezcló la cuenta `Ghostproloco` (commit de `developerric`, otra herramienta): **perfiles de jugador** (bajas, muertes,
+  tiempo jugado), **arsenal de 7 armas** con compra, munición y recarga validados por el servidor, y sprites de arma en 4 direcciones
+  (`client/public/assets/weapons/`, `tools/build_weapon_poses.py`, `shared/src/weapons.ts`, `client/src/ui/PlayerPanel.ts`).
+- Mi rama había quedado atrás (el envío fue rechazado); se hizo `fetch` + `merge` sin forzar nada. Tras la mezcla: tipos OK, 32 pruebas, compila.
+- Los iconos de arma son buenos; los sprites "en la mano" (`pose_*.png`, 4x3 celdas de 64 px) son toscos (bloques planos de mano).
+  Prompts 16 y 17 de `ASSET_PROMPTS.md` piden sprites dibujados en el mismo formato para reemplazarlos.
+- Ojo: `main` se despliega solo, así que lo que suba cualquier sesión llega al juego en ~1 minuto. Conviene decidir quién toca qué.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
