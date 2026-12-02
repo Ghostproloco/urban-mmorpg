@@ -126,6 +126,25 @@
 - No probado: con PostgreSQL real (la columna nueva se crea sola con `ALTER TABLE ... IF NOT EXISTS`), en móvil real.
 - Faltan iconos propios de comida (se usan el café y la pizza de las hojas de interior); prompt nº 15 en ASSET_PROMPTS.md.
 
+### Editor de mapas (solo administradores)
+- Botón del engranaje con marco (debajo de la mochila) o tecla **F2**; solo aparece si el servidor dice que eres admin.
+- Herramientas: pincel (B), rectángulo (R), cuentagotas (I), colocar objeto (O), borrar objeto (X), cuadrícula (G),
+  deshacer/rehacer (Ctrl+Z / Ctrl+Y), buscador, pestañas Suelo / Objetos / Planos (alfombras, cuadros, grafitis).
+  Exportar descarga el mapa en JSON; Importar lo sustituye para todos (pide confirmación; todos recargan).
+- Con el editor abierto, WASD / flechas / joystick mueven la cámara y el personaje se queda quieto.
+- El servidor comprueba el rol en **cada** operación (`shared/src/edit.ts` → `applyOps`): nombres de suelo/objeto
+  existentes, dentro del mapa, máximo 4000 operaciones por mensaje y 8000 objetos. No deja pintar encima de
+  edificios, puertas, destinos de puertas ni spawns. Los cambios se envían a todos y se ven al instante.
+- El mapa editado se guarda en `server/data/maps/city.json` (o `MAP_FILE`) y tiene prioridad sobre el del repositorio;
+  los clientes lo descargan de `/api/map`. Para volver al mapa generado, borrar ese archivo en el servidor.
+- Mensajes grandes (más de 8 KB) solo se aceptan de admins.
+- Cómo ser admin: con el archivo de pruebas, la primera cuenta registrada; con PostgreSQL:
+  `UPDATE users SET role='admin' WHERE lower(name)='tunombre';`. `DEV_COMMANDS=1` hace admin a todos (solo pruebas).
+- Probado: 4 pruebas nuevas (26 en total) y en navegador con 2 cuentas reales (admin y jugador): pintar agua, poner
+  y deshacer una estatua (el otro jugador lo ve), el jugador normal no ve el botón y su intento de editar se rechaza,
+  y tras reiniciar el servidor el cambio sigue ahí.
+- Pendiente: editar edificios, puertas, spawns, zonas seguras y NPCs desde el editor (ahora solo suelo y objetos).
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).

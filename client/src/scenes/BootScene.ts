@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
+import { session } from "../session";
 
 const BASE = "assets/";
 
@@ -17,7 +18,11 @@ export class BootScene extends Phaser.Scene {
     });
     this.load.json("world", BASE + "world/world.json");
     this.load.json("chars", BASE + "characters/characters.json");
-    this.load.json("map", "maps/city.json");
+    // the live map comes from the server (admins may have edited it); the bundled one is the offline fallback
+    this.load.json("map", `${session.httpUrl}/api/map`);
+    this.load.on("loaderror", (f: Phaser.Loader.File) => {
+      if (f.key === "map") { this.cache.json.remove("map"); this.load.json("mapFallback", "maps/city.json"); }
+    });
   }
 
   create() {
@@ -35,7 +40,7 @@ export class BootScene extends Phaser.Scene {
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
       this.makeGlowTexture();
-      this.scene.start("world", { map: this.cache.json.get("map") as MapData, world, chars });
+      this.scene.start("world", { map: (this.cache.json.get("map") ?? this.cache.json.get("mapFallback")) as MapData, world, chars });
     });
     this.load.start();
   }

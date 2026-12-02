@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { Building, MapData, WorldMeta } from "@urban/shared";
+import type { Building, Layer, MapData, Placed, WorldMeta } from "@urban/shared";
 
 export const OVERLAY_DEPTH = 1_000_000;
 export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; base: number }
@@ -11,6 +11,14 @@ export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rect
 export class WorldRenderer {
   readonly lights: Light[] = [];
   readonly paletteColors: number[] = [];
+  /** every ground texture usable in the editor, in tileset order */
+  readonly tileNames: string[] = [];
+  private tileIndex = new Map<string, number>();
+  private tileColors: number[] = [];
+  private layer!: Phaser.Tilemaps.TilemapLayer;
+  /** images aligned with map.objects / map.decals so the editor can remove them */
+  private imgs: Record<Layer, Phaser.GameObjects.Image[]> = { objects: [], decals: [] };
+  private glows = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>();
 
   constructor(private scene: Phaser.Scene, private map: MapData, private meta: WorldMeta) {}
 
@@ -32,31 +40,42 @@ export class WorldRenderer {
 
   private buildGround() {
     const T = this.map.tile;
-    const pal = this.map.palette;
-    // compose a one-row tileset texture from the individual ground textures
-    const tex = this.scene.textures.createCanvas("groundset", pal.length * T, T)!;
+    // tileset = every ground texture (so the editor can paint any of them) + palette leftovers
+    for (const n of ["void", ...Object.keys(this.meta.ground), ...this.map.palette]) {
+      if (!this.tileIndex.has(n)) { this.tileIndex.set(n, this.tileNames.length); this.tileNames.push(n); }
+    }
+    const names = this.tileNames;
+    const cols = 32, rows = Math.ceil(names.length / cols);
+    const tex = this.scene.textures.createCanvas("groundset", cols * T, rows * T)!;
     const ctx = tex.getContext();
-    pal.forEach((name, i) => {
+    names.forEach((name, j) => {
+      const tx = (j % cols) * T, ty = Math.floor(j / cols) * T;
       const key = this.keyFor(name);
       if (key && this.scene.textures.exists(key)) {
         const src = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
-        ctx.drawImage(src, 0, 0, src.width, src.height, i * T, 0, T, T);
+        ctx.drawImage(src, 0, 0, src.width, src.height, tx, ty, T, T);
       } else {
-        ctx.fillStyle = "#0b0d12"; ctx.fillRect(i * T, 0, T, T);
+        ctx.fillStyle = "#0b0d12"; ctx.fillRect(tx, ty, T, T);
       }
       // average colour for the minimap
-      const px = ctx.getImageData(i * T, 0, T, T).data;
+      const px = ctx.getImageData(tx, ty, T, T).data;
       let r = 0, g = 0, b = 0;
       for (let k = 0; k < px.length; k += 16) { r += px[k]; g += px[k + 1]; b += px[k + 2]; }
       const n = px.length / 16;
-      this.paletteColors[i] = ((r / n) << 16) | ((g / n) << 8) | (b / n);
+      this.tileColors[j] = ((r / n) << 16) | ((g / n) << 8) | (b / n);
     });
     tex.refresh();
+    this.refreshPaletteColors();
     const data: number[][] = [];
-    for (let y = 0; y < this.map.height; y++) data.push(this.map.ground.slice(y * this.map.width, (y + 1) * this.map.width));
+    for (let y = 0; y < this.map.height; y++) {
+      const row: number[] = [];
+      for (let x = 0; x < this.map.width; x++) row.push(this.tileOf(this.map.palette[this.map.ground[y * this.map.width + x]]));
+      data.push(row);
+    }
     const tm = this.scene.make.tilemap({ data, tileWidth: T, tileHeight: T });
     const ts = tm.addTilesetImage("groundset", "groundset", T, T, 0, 0)!;
     const layer = tm.createLayer(0, ts, 0, 0)!.setDepth(-100);
+    this.layer = layer;
     if (this.map.rot) {
       this.map.rot.forEach((r, i) => {
         if (!r) return;
@@ -66,24 +85,62 @@ export class WorldRenderer {
     }
   }
 
+  private tileOf(name: string | undefined) { return this.tileIndex.get(name ?? "void") ?? 0; }
+  private refreshPaletteColors() {
+    this.map.palette.forEach((n, i) => { this.paletteColors[i] = this.tileColors[this.tileOf(n)] ?? 0; });
+  }
+
+  /** editor: repaint one tile (the map data was already updated by applyOps) */
+  setTile(x: number, y: number, name: string) {
+    this.layer.putTileAt(this.tileOf(name), x, y);
+    this.refreshPaletteColors();
+  }
+
   private buildDecals() {
-    for (const d of this.map.decals) {
-      this.scene.add.image(d.x, d.y, `obj_${d.type}`).setOrigin(0.5, 1).setDepth(-50);
-    }
+    for (const d of this.map.decals) this.imgs.decals.push(this.makeImage("decals", d));
   }
 
   private buildObjects() {
-    for (const o of this.map.objects) {
-      const m = this.meta.objects[o.type];
-      const img = this.scene.add.image(o.x, o.y, `obj_${o.type}`).setOrigin(0.5, 1).setDepth(o.y);
-      if (o.flip) img.setFlipX(true);
-      if (m?.kind === "light") {
-        // lamp head sits near the top of the sprite
-        const glow = this.scene.add.image(o.x, o.y - m.h + 10, "glow").setDepth(OVERLAY_DEPTH + 1)
-          .setBlendMode(Phaser.BlendModes.ADD).setScale(o.type === "bollard_light" ? 0.6 : 1.2).setAlpha(0);
-        this.lights.push({ obj: glow, base: 0.85 });
-      }
+    for (const o of this.map.objects) this.imgs.objects.push(this.makeImage("objects", o));
+  }
+
+  private makeImage(layer: Layer, o: Placed) {
+    const img = this.scene.add.image(o.x, o.y, `obj_${o.type}`).setOrigin(0.5, 1).setDepth(layer === "decals" ? -50 : o.y);
+    if (o.flip) img.setFlipX(true);
+    const m = this.meta.objects[o.type];
+    if (layer === "objects" && m?.kind === "light") {
+      // lamp head sits near the top of the sprite
+      const glow = this.scene.add.image(o.x, o.y - m.h + 10, "glow").setDepth(OVERLAY_DEPTH + 1)
+        .setBlendMode(Phaser.BlendModes.ADD).setScale(o.type === "bollard_light" ? 0.6 : 1.2).setAlpha(0);
+      this.lights.push({ obj: glow, base: 0.85 });
+      this.glows.set(img, glow);
     }
+    return img;
+  }
+
+  /** editor: an object was appended to map[layer] at `index` */
+  addObject(layer: Layer, index: number) {
+    this.imgs[layer].splice(index, 0, this.makeImage(layer, this.map[layer][index]));
+  }
+
+  /** editor: the object at `index` was removed from map[layer] */
+  removeObject(layer: Layer, index: number) {
+    const [img] = this.imgs[layer].splice(index, 1);
+    if (!img) return;
+    const glow = this.glows.get(img);
+    if (glow) { this.glows.delete(img); this.lights.splice(this.lights.findIndex((l) => l.obj === glow), 1); glow.destroy(); }
+    img.destroy();
+  }
+
+  /** editor: topmost placed thing under a world point */
+  pick(x: number, y: number): { layer: Layer; index: number } | null {
+    for (const layer of ["objects", "decals"] as Layer[]) {
+      const list = this.imgs[layer];
+      let best = -1, bestDepth = -Infinity;
+      list.forEach((img, i) => { if (img.getBounds().contains(x, y) && img.depth >= bestDepth) { best = i; bestDepth = img.depth; } });
+      if (best >= 0) return { layer, index: best };
+    }
+    return null;
   }
 
   private buildBuilding(b: Building) {

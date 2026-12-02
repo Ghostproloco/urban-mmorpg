@@ -1,5 +1,6 @@
 // WebSocket message protocol. Every message is JSON with a `t` discriminator.
-import type { Anim, Appearance, Dir, PlayerState } from "./types";
+import type { Anim, Appearance, Dir, MapData, PlayerState } from "./types";
+import type { EditOp } from "./edit";
 
 export type ClientMsg =
   | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
@@ -15,6 +16,8 @@ export type ClientMsg =
   | { t: "use"; item: string }
   | { t: "job"; shop: string }
   | { t: "deliver" }
+  | { t: "edit"; ops: EditOp[] }
+  | { t: "mapload"; map: MapData }
   | { t: "ping"; c: number };
 
 export interface Pickup { id: number; x: number; y: number }
@@ -36,6 +39,8 @@ export type ServerMsg =
   | { t: "pickup_new"; item: Pickup }
   | { t: "job"; target: { x: number; y: number; label: string } | null; until?: number; reward?: number }
   | { t: "look"; id: string; look: Appearance }
+  | { t: "edit"; ops: EditOp[]; by: string }
+  | { t: "reload"; reason: string }
   | { t: "correct"; x: number; y: number; seq: number }
   | { t: "hit"; target: string; from: string; dmg: number; hp: number }
   | { t: "died"; id: string }

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup,
+  type Pickup, applyOps,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -10,6 +10,7 @@ import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { ShopWindow } from "../ui/Shop";
+import { Editor } from "../ui/Editor";
 import { Net } from "../net/Net";
 import { session } from "../session";
 
@@ -28,6 +29,9 @@ export class WorldScene extends Phaser.Scene {
   private hud!: Hud;
   private menu!: Menu;
   private shopWin!: ShopWindow;
+  private editor!: Editor;
+  private admin = false;
+  private miniDirty = 0;
   private money = 0;
   private inv: Record<string, number> = {};
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
@@ -88,6 +92,21 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
     this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
     this.shopWin.onJob = (shop) => this.net.send({ t: "job", shop });
+    this.editor = new Editor(this, () => this.map, this.meta, () => this.renderer_,
+      (ops) => this.net.send({ t: "edit", ops }), (map) => this.net.send({ t: "mapload", map }));
+    this.editor.enabled = () => this.admin && this.net.online;
+    this.editor.onToggle = (on) => {
+      const cam = this.cameras.main;
+      if (on) { cam.stopFollow(); cam.setBounds(0, 0, this.map.width * this.map.tile, this.map.height * this.map.tile); }
+      else { cam.startFollow(this.player, true, 0.18, 0.18); this.currentRoom = null; }
+      edBtn.classList.toggle("on", on);
+    };
+    const edBtn = document.createElement("button");
+    edBtn.className = "editor-btn";
+    edBtn.title = "Map editor (F2)";
+    edBtn.setAttribute("aria-label", "Map editor");
+    edBtn.addEventListener("click", () => { if (this.editor.enabled()) this.editor.toggle(); });
+    document.getElementById("hud")!.append(edBtn);
     this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen(); };
     this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.label.text);
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
@@ -154,6 +173,8 @@ export class WorldScene extends Phaser.Scene {
     switch (m.t) {
       case "welcome": {
         this.myId = m.you.id;
+        this.admin = !!m.you.admin;
+        document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now();
         this.applySelf(m.you);
         this.hud.addChat("", `Connected as ${m.you.name}.`, true);
@@ -178,6 +199,17 @@ export class WorldScene extends Phaser.Scene {
       case "emote": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.showEmote(m.e); break;
       case "correct": this.player.setPosition(m.x, m.y); break;
       case "teleport": this.player.setPosition(m.x, m.y); this.player.setState_(m.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); break;
+      case "edit": {
+        const applied = applyOps(this.map, this.meta, m.ops);
+        for (const a of applied) {
+          if (a.op.k === "tile") this.renderer_.setTile(a.op.x, a.op.y, a.op.name);
+          else if (a.op.k === "obj+") this.renderer_.addObject(a.op.layer, a.index!);
+          else this.renderer_.removeObject(a.op.layer, a.index!);
+        }
+        if (applied.length) { this.world = new CollisionWorld(this.map, this.meta); this.miniDirty = Date.now() + 400; }
+        break;
+      }
+      case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
       case "wallet": {
         this.money = m.money; this.inv = m.inv;
         this.hud.setMoney(m.money);
@@ -269,6 +301,14 @@ export class WorldScene extends Phaser.Scene {
 
   private updateLocal(dt: number, dtMs: number) {
     const p = this.player;
+    if (this.editor.active) {
+      // editing: the joystick / WASD move the camera instead of the player
+      this.editor.update(dt, this.controls.vector());
+      p.setState_(p.dir, "idle"); p.refresh(dtMs);
+      this.controls.consume("interact"); this.controls.consume("attack");
+      if (this.miniDirty && Date.now() > this.miniDirty) { this.miniDirty = 0; this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101); }
+      return;
+    }
     const v = this.controls.vector();
     let anim: Anim = "idle";
     let dir = p.dir;

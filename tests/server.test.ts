@@ -170,3 +170,62 @@ describe("economy (server-authoritative)", () => {
     expect(p.look).toEqual({ head: "braids", body: "red_jacket" }); expect(p.money).toBe(150);
   });
 });
+
+describe("map editor (admins only)", () => {
+  const fresh = () => JSON.parse(JSON.stringify(map)) as MapData;
+  const setup = (admin: boolean) => {
+    const game = new Game(fresh(), meta, new FileStore("/tmp/urban-test-store4.json"));
+    const c = fakeConn();
+    const p = new Player("ed", "Builder", { head: "default", body: "default" }, c, map.spawns[0].x, map.spawns[0].y, null);
+    p.admin = admin; game.join(p);
+    let saved = 0; game.onMapChanged = () => saved++;
+    return { game, c, p, saved: () => saved };
+  };
+  // a plain grass tile far from buildings: first tile of the north margin
+  const tx = 5, ty = 0;
+
+  it("rejects edits from normal players", () => {
+    const { game, c, p, saved } = setup(false);
+    const before = game.map.ground[ty * game.map.width + tx];
+    game.handle(p, { t: "edit", ops: [{ k: "tile", x: tx, y: ty, name: "water1" }] });
+    expect(game.map.ground[ty * game.map.width + tx]).toBe(before);
+    expect(c.got.some((m) => m.t === "error")).toBe(true);
+    expect(saved()).toBe(0);
+  });
+
+  it("applies admin tile and object edits, updates collision and broadcasts", () => {
+    const { game, c, p, saved } = setup(true);
+    game.handle(p, { t: "edit", ops: [{ k: "tile", x: tx, y: ty, name: "water1" }] });
+    expect(game.map.palette[game.map.ground[ty * game.map.width + tx]]).toBe("water1");
+    expect(game.world.isSolidTile(tx, ty)).toBe(true);           // water is solid
+    const n = game.map.objects.length;
+    game.handle(p, { t: "edit", ops: [{ k: "obj+", layer: "objects", type: "fountain", x: 600, y: 300 }] });
+    expect(game.map.objects.length).toBe(n + 1);
+    game.handle(p, { t: "edit", ops: [{ k: "obj-", layer: "objects", type: "fountain", x: 600, y: 300 }] });
+    expect(game.map.objects.length).toBe(n);
+    expect(c.got.filter((m) => m.t === "edit").length).toBe(3);
+    expect(saved()).toBe(3);
+  });
+
+  it("protects buildings, doors and spawns and ignores junk", () => {
+    const { game, p } = setup(true);
+    const b = game.map.buildings[0], s = game.map.spawns[0];
+    const T = game.map.tile;
+    const sx = Math.floor(s.x / T), sy = Math.floor(s.y / T);
+    const before = [...game.map.ground];
+    game.handle(p, { t: "edit", ops: [
+      { k: "tile", x: b.x + 1, y: b.y + 1, name: "water1" }, { k: "tile", x: sx, y: sy, name: "water1" },
+      { k: "tile", x: -1, y: 0, name: "grass1" }, { k: "tile", x: 3, y: 3, name: "lava" } as never,
+      { k: "obj+", layer: "objects", type: "nuke", x: 10, y: 10 } as never,
+    ] });
+    expect(game.map.ground).toEqual(before);
+  });
+
+  it("only accepts valid maps on import", () => {
+    const { game, c, p } = setup(true);
+    game.handle(p, { t: "mapload", map: { width: 3 } as never });
+    expect(c.got.some((m) => m.t === "reload")).toBe(false);
+    game.handle(p, { t: "mapload", map: fresh() });
+    expect(c.got.some((m) => m.t === "reload")).toBe(true);
+  });
+});

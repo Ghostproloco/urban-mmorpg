@@ -1,7 +1,7 @@
 // HTTP API (register/login), static client hosting and the WebSocket game server.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { NAME_RE, START_MONEY, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
@@ -13,12 +13,24 @@ const PORT = Number(process.env.PORT ?? 2567);
 const CLIENT_DIR = join(ROOT, "client/dist");
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "").split(",").filter(Boolean);
 
-const map = JSON.parse(readFileSync(join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
+// an edited map saved by admins (server/data) takes precedence over the generated one in the repo
+const MAP_FILE = process.env.MAP_FILE ?? join(ROOT, "server/data/maps/city.json");
+const map = JSON.parse(readFileSync(existsSync(MAP_FILE) ? MAP_FILE : join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
 const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;
 const store = makeStore();
 await store.init();
 const game = new Game(map, meta, store);
 game.start();
+let mapSaveTimer: NodeJS.Timeout | null = null;
+game.onMapChanged = (m) => {
+  if (mapSaveTimer) clearTimeout(mapSaveTimer);
+  mapSaveTimer = setTimeout(() => {
+    mkdirSync(dirname(MAP_FILE), { recursive: true });
+    writeFileSync(MAP_FILE + ".tmp", JSON.stringify(m));
+    renameSync(MAP_FILE + ".tmp", MAP_FILE);
+    console.log("map saved", MAP_FILE);
+  }, 1500);
+};
 
 const DEFAULT_LOOK: Appearance = { head: "default", body: "default" };
 const charMeta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/characters/characters.json"), "utf8")) as { body: { list: string[] }; head: { list: string[] } };
@@ -62,6 +74,7 @@ const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, cors(req)); return res.end(); }
   try {
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, players: game.players.size });
+    if (url.pathname === "/api/map") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(req) }); return res.end(JSON.stringify(game.map)); }
     if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10) }); }
     if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
       const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "?";
@@ -97,7 +110,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 4096 });
+// big payloads are only accepted from admins (map editing / import), see the message handler
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 4 * 1024 * 1024 });
 let guestSeq = 0;
 
 wss.on("connection", (ws: WebSocket, req) => {
@@ -109,6 +123,8 @@ wss.on("connection", (ws: WebSocket, req) => {
   };
   const helloTimer = setTimeout(() => { if (!player) ws.close(4002, "no hello"); }, 10_000);
   ws.on("message", async (raw) => {
+    const size = (raw as Buffer).length;
+    if (size > 8192 && !player?.admin) { ws.close(1009, "message too big"); return; }
     let m: ClientMsg;
     try { m = JSON.parse(raw.toString()); } catch { return; }
     if (!player) {

@@ -2,7 +2,7 @@
 import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
   pointInRect, validateMove,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -30,12 +30,14 @@ export class Player {
   constructor(public id: string, public name: string, public look: Appearance, public conn: Conn, x: number, y: number, public userId: string | null) {
     this.x = x; this.y = y;
   }
-  state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money }; }
+  state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look }; }
 }
 
 export class Game {
-  readonly world: CollisionWorld;
+  world: CollisionWorld;
+  /** called after the map changed (index.ts saves it to disk) */
+  onMapChanged: (map: MapData) => void = () => {};
   readonly players = new Map<string, Player>();
   private timers: NodeJS.Timeout[] = [];
   readonly pickups = new Map<number, Pickup>();
@@ -44,7 +46,7 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
 
-  constructor(readonly map: MapData, meta: WorldMeta, private store: Store) {
+  constructor(public map: MapData, private meta: WorldMeta, private store: Store) {
     this.world = new CollisionWorld(map, meta);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -83,6 +85,7 @@ export class Game {
   join(p: Player) {
     const old = [...this.players.values()].find((o) => p.userId && o.userId === p.userId);
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
+    if (process.env.DEV_COMMANDS === "1") p.admin = true;
     if (this.world.playerBlocked(p.x, p.y)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
@@ -118,6 +121,8 @@ export class Game {
       case "use": return this.onUse(p, m.item);
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
+      case "edit": return this.onEdit(p, m.ops);
+      case "mapload": return this.onMapLoad(p, m.map);
       case "ping": return p.conn.send({ t: "pong", c: m.c, s: Date.now() });
     }
   }
@@ -152,7 +157,7 @@ export class Game {
 
   /** Admin commands. Permission is checked on the server, never trusted from the client. */
   private command(p: Player, args: string[]) {
-    const allowed = p.admin || process.env.DEV_COMMANDS === "1";
+    const allowed = p.admin;
     if (!allowed) return p.conn.send({ t: "notice", text: "Unknown command." });
     const [cmd, a, b] = args;
     const tp = (x: number, y: number) => {
@@ -176,6 +181,28 @@ export class Game {
       case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 100000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
       default: p.conn.send({ t: "notice", text: "Commands: /tp x y, /goto zone, /where, /heal, /money n" });
     }
+  }
+
+  // ------------------------------------------------------------------ map editor (admins only)
+  private guard: Set<number> | null = null;
+  private onEdit(p: Player, ops: unknown) {
+    if (!p.admin) return p.conn.send({ t: "error", code: "forbidden", text: "Only admins can edit the map." });
+    this.guard ??= protectedTiles(this.map);
+    const applied = applyOps(this.map, this.meta, ops, this.guard);
+    if (!applied.length) return;
+    this.world = new CollisionWorld(this.map, this.meta);
+    this.broadcast({ t: "edit", ops: applied.map((a) => a.op), by: p.id });
+    this.onMapChanged(this.map);
+  }
+
+  private onMapLoad(p: Player, map: unknown) {
+    if (!p.admin) return p.conn.send({ t: "error", code: "forbidden", text: "Only admins can load maps." });
+    if (!isValidMap(map)) return p.conn.send({ t: "notice", text: "That file is not a valid map." });
+    this.map = map;
+    this.guard = null;
+    this.world = new CollisionWorld(this.map, this.meta);
+    this.onMapChanged(this.map);
+    this.broadcast({ t: "reload", reason: `${p.name} loaded a new map.` });
   }
 
   // ------------------------------------------------------------------ economy

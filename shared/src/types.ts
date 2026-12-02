@@ -82,4 +82,5 @@ export interface PlayerState {
   maxHp: number;
   look: Appearance;
   money: number;
+  admin?: boolean;
 }

@@ -80,8 +80,13 @@ objects, modular buildings (wall/roof patches, windows, door, roof props, sign),
 triggers), spawns, zones (safe zones) and interior rooms. Edit `shared/src/city.ts` and run
 `npm run map`; a test fails if the committed map is out of date.
 
+## Map editor (admins)
+Press **F2** (or the gear button) as an admin. Paint ground tiles, place and erase objects, undo/redo, export/import JSON.
+Every operation is validated by the server and broadcast to all players. Edited maps are saved to `server/data/maps/city.json`
+(`MAP_FILE`) and served at `/api/map`. Delete that file to go back to the generated map.
+
 ## Admin commands (chat)
-`/tp x y`, `/goto <zone>`, `/where`, `/heal` — checked on the server (`admin` role or `DEV_COMMANDS=1`).
+`/tp x y`, `/goto <zone>`, `/where`, `/heal`, `/money n` — checked on the server (`admin` role or `DEV_COMMANDS=1`).
 
 ## Status
 
