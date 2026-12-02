@@ -11,6 +11,7 @@ import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
+import { PlayerPanel } from "../ui/PlayerPanel";
 import { helpSeen, showHelp } from "../ui/Help";
 import { isTouchDevice } from "../device";
 import { Net } from "../net/Net";
@@ -30,6 +31,7 @@ export class WorldScene extends Phaser.Scene {
   private controls!: Controls;
   private hud!: Hud;
   private menu!: Menu;
+  private panel!: PlayerPanel;
   private shopWin!: ShopWindow;
   private editor!: Editor;
   private admin = false;
@@ -84,6 +86,27 @@ export class WorldScene extends Phaser.Scene {
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
     this.hud.onZoom = (d) => this.zoomBy(d);
     this.menu = new Menu();
+    this.panel = new PlayerPanel();
+    this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
+    this.panel.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
+    this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
+    this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
+    const arsenalButton = document.createElement("button"); arsenalButton.className = "arsenal-button";
+    arsenalButton.setAttribute("aria-label", "Weapons"); arsenalButton.innerHTML = '<img src="assets/weapons/pistol.png" alt="" />';
+    arsenalButton.addEventListener("click", () => this.panel.showArsenal());
+    document.getElementById("hud")!.append(arsenalButton);
+    const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
+    profileButton.setAttribute("aria-label", "My profile"); profileButton.textContent = "PROFILE";
+    profileButton.addEventListener("click", () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); });
+    document.getElementById("hud")!.append(profileButton);
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (this.editor.active || this.panel.isOpen() || this.menu.isOpen() || this.shopWin.isOpen()) return;
+      const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      const all = [{ id: this.myId, ch: this.player }, ...[...this.remotes].map(([id, r]) => ({ id, ch: r.ch }))];
+      const hit = all.filter(({ ch }) => Math.abs(ch.x - pt.x) < 27 && pt.y >= ch.y - 78 && pt.y <= ch.y + 12)
+        .sort((a, b) => Math.abs(a.ch.x - pt.x) - Math.abs(b.ch.x - pt.x))[0];
+      if (hit?.id && this.net.online) this.net.send({ t: "profile", id: hit.id });
+    });
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;
     this.menu.onUse = (item) => this.net.send({ t: "use", item });
@@ -110,7 +133,7 @@ export class WorldScene extends Phaser.Scene {
     edBtn.setAttribute("aria-label", "Map editor");
     edBtn.addEventListener("click", () => { if (this.editor.enabled()) this.editor.toggle(); });
     document.getElementById("hud")!.append(edBtn);
-    this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen(); };
+    this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.panel.isOpen(); };
     this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.playerName);
     this.menu.selfName = () => this.player.playerName;
     this.menu.onFriend = (op, name) => this.net.send({ t: "friend", op, name });
@@ -122,7 +145,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.shopWin?.isOpen(); };
+    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -136,6 +159,7 @@ export class WorldScene extends Phaser.Scene {
     };
     // keys 1-8 = emotes
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
+      if (ev.key.toLowerCase() === "r" && !this.panel.isOpen()) this.net.send({ t: "weapon", op: "reload" });
       if (!this.controls.enabled) return;
       const n = Number(ev.key);
       if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
@@ -212,6 +236,33 @@ export class WorldScene extends Phaser.Scene {
         this.serverTimeOffset = m.serverTime - Date.now();
         this.applySelf(m.you);
         this.hud.addChat("", `Connected as ${m.you.name}.`, true);
+        break;
+      }
+      case "profile": this.panel.showProfile(m.profile); break;
+      case "arsenal": {
+        this.panel.setArsenal(m); this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
+        const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
+        if (attack) {
+          attack.classList.toggle("armed", m.equipped !== "fists");
+          attack.style.setProperty("--held-icon", `url("assets/weapons/${m.equipped}.png")`);
+          attack.setAttribute("aria-label", `Attack with ${m.equipped}`);
+        }
+        break;
+      }
+      case "swing": {
+        const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
+        ch?.playAttack();
+        if (m.weapon !== "fists" && m.weapon !== "knife" && m.weapon !== "bat" && m.weapon !== "sword") {
+          const line = this.add.graphics().setDepth(1_000_025);
+          line.lineStyle(2, 0xffe6a1, 0.9).lineBetween(m.x, m.y - 21, m.endX, m.endY - 21);
+          this.tweens.add({ targets: line, alpha: 0, duration: 110, onComplete: () => line.destroy() });
+        } else if (m.weapon !== "fists") {
+          const slash = this.add.graphics().setDepth(1_000_025);
+          const offset = m.dir === "east" ? 0 : m.dir === "south" ? Math.PI / 2 : m.dir === "west" ? Math.PI : -Math.PI / 2;
+          slash.lineStyle(3, 0xffd58b, 0.9).beginPath().arc(m.x, m.y - 20, m.weapon === "sword" ? 30 : 22,
+            offset - 0.65, offset + 0.65).strokePath();
+          this.tweens.add({ targets: slash, alpha: 0, duration: 170, onComplete: () => slash.destroy() });
+        }
         break;
       }
       case "snap": {
@@ -324,6 +375,8 @@ export class WorldScene extends Phaser.Scene {
     }
     r.tx = p.x; r.ty = p.y;
     r.ch.hp = p.hp;
+    r.ch.setWeapon(p.weapon ?? "fists");
+    r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);

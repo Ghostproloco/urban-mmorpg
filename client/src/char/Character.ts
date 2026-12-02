@@ -25,6 +25,10 @@ export class Character extends Phaser.GameObjects.Container {
   private shadow: Phaser.GameObjects.Ellipse;
   private body_: Phaser.GameObjects.Sprite;
   private head: Phaser.GameObjects.Sprite;
+  private heldBack: Phaser.GameObjects.Sprite;
+  private heldFront: Phaser.GameObjects.Sprite;
+  weapon = "fists";
+  reloading = false;
   readonly label: Phaser.GameObjects.Text;
   private bubble?: Phaser.GameObjects.Container;
   private emote?: Phaser.GameObjects.Image;
@@ -48,7 +52,9 @@ export class Character extends Phaser.GameObjects.Container {
       .setOrigin(meta.body.feet[0] / meta.body.frameWidth, meta.body.feet[1] / meta.body.frameHeight);
     this.head = scene.add.sprite(0, 0, `head_${look.head}`, 0)
       .setOrigin(meta.head.chin[0] / meta.head.frameWidth, meta.head.chin[1] / meta.head.frameHeight);
-    this.add([this.shadow, this.body_, this.head]);
+    this.heldBack = scene.add.sprite(0, -27, "weapon_pose_fists", 0).setVisible(false);
+    this.heldFront = scene.add.sprite(0, -27, "weapon_pose_fists", 0).setVisible(false);
+    this.add([this.shadow, this.body_, this.heldBack, this.head, this.heldFront]);
     this.label = scene.add.text(x, y, name, {
       fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: isLocal ? "#ffe680" : "#ffffff",
       stroke: "#000000", strokeThickness: 3, resolution: 3,
@@ -77,6 +83,12 @@ export class Character extends Phaser.GameObjects.Container {
 
   playAttack() {
     this.actionUntil = this.scene.time.now + 260;
+  }
+  setWeapon(id: string) {
+    if (this.weapon === id) return;
+    this.weapon = id;
+    this.heldBack.setTexture(`weapon_pose_${id}`);
+    this.heldFront.setTexture(`weapon_pose_${id}`);
   }
 
   /** Speech bubble (nine-slice of assets/ui/bubble.png, tail bottom-left) with the text inside. */
@@ -116,7 +128,7 @@ export class Character extends Phaser.GameObjects.Container {
     const d = DIRS.indexOf(this.dir);
     // ---- body row ----
     let row: string;
-    const a = now < this.actionUntil ? "attack" : this.anim;
+    const a = now < this.actionUntil ? "attack" : this.weapon !== "fists" && this.anim === "idle" ? "hold" : this.anim;
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
@@ -149,6 +161,9 @@ export class Character extends Phaser.GameObjects.Container {
       this.head.setRotation(0);
       this.head.setPosition(nx, ny + NECK_OVERLAP);
     }
+    const frame = (this.reloading ? 2 : a === "attack" ? 1 : 0) * 4 + d;
+    this.heldBack.setFrame(frame).setVisible(this.weapon !== "fists" && this.dir === "north" && this.anim !== "dead");
+    this.heldFront.setFrame(frame).setVisible(this.weapon !== "fists" && this.dir !== "north" && this.anim !== "dead");
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
     const top = this.y + ny - 38;
