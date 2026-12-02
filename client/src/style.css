@@ -354,6 +354,42 @@ body.typing #touch { display: none !important; }
 
 /* touch: keep the corner buttons out of the way of the action buttons */
 body.touch .menu-btn { top: max(8px, env(safe-area-inset-top)); right: 150px; width: 44px; height: 44px; }
+
+/* Player cards and equipment: crisp, original Urban City panels. */
+.my-profile-button, .arsenal-button { position: absolute; z-index: 20; pointer-events: auto; border: 2px solid #bc924c; color: #ffe8ac; background: #171d2b; box-shadow: 0 3px 0 #070a10; font-weight: 900; cursor: pointer; }
+.my-profile-button { top: max(12px, env(safe-area-inset-top)); left: 228px; padding: 8px 11px; font-size: 11px; border-radius: 6px; }
+.arsenal-button { top: max(10px, env(safe-area-inset-top)); right: 214px; width: 44px; height: 44px; border-radius: 7px; padding: 3px; }
+.arsenal-button img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.player-panel { display: none; position: fixed; inset: 0; z-index: 95; background: #05070cc9; align-items: center; justify-content: center; padding: 12px; pointer-events: auto; }
+.player-panel.open { display: flex; }
+.player-card { width: min(475px, 100%); max-height: min(440px, 96vh); overflow: hidden; display: flex; flex-direction: column; border: 3px solid #d2a65c; border-radius: 12px; background: #111827; box-shadow: 0 12px 0 #080a0f, 0 25px 65px #000b; color: #fff3d3; }
+.player-card-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 10px 15px; background: linear-gradient(90deg, #303949, #202835); border-bottom: 2px solid #b78a49; }
+.player-card h2 { margin: 0; font-size: 17px; letter-spacing: .12em; }
+.player-close { background: #ad4b42; color: white; border: 2px solid #e99073; border-radius: 5px; font-weight: bold; cursor: pointer; }
+.player-card-content { overflow-y: auto; padding: 15px; touch-action: pan-y; }
+.profile-hero { display: flex; align-items: center; gap: 16px; }
+.profile-avatar { width: 68px; height: 68px; flex: none; border: 2px solid #dfb05b; border-radius: 8px; background-color: #3b4658; background-repeat: no-repeat; background-size: 400% 800%; background-position: 0 0; image-rendering: pixelated; }
+.profile-hero h3 { margin: 0 0 4px; font-size: 23px; overflow-wrap: anywhere; }
+.profile-hero p, .profile-joined { margin: 0; font-size: 12px; color: #b7c1d0; }
+.profile-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 18px 0 13px; }
+.profile-stat { padding: 11px 3px; text-align: center; background: #202c3b; border: 1px solid #52647a; border-radius: 6px; }
+.profile-stat strong { display: block; font-size: 17px; color: #ffda81; }
+.profile-stat span { display: block; font-size: 9px; letter-spacing: .09em; }
+.profile-actions { display: flex; gap: 8px; margin-top: 17px; }
+.panel-action { border: 1px solid #f0c477; border-radius: 5px; background: #614d2c; color: #fff7db; padding: 8px 10px; font-weight: bold; cursor: pointer; }
+.panel-action:disabled { opacity: .6; cursor: default; }
+.panel-action.selected { background: #3c6347; border-color: #9bd5a5; }
+.arsenal-list { display: grid; gap: 7px; }
+.arsenal-row { display: flex; align-items: center; gap: 9px; min-height: 55px; border: 1px solid #46546b; border-radius: 7px; background: #1d2735; padding: 4px 8px; }
+.arsenal-row img { width: 43px; height: 43px; object-fit: contain; image-rendering: pixelated; }
+.arsenal-row div { flex: 1; min-width: 0; }
+.arsenal-row strong, .arsenal-row small { display: block; }
+.arsenal-row small { color: #adbacb; font-size: 10px; }
+.arsenal-row button { min-width: 83px; }
+.arsenal-ammo { margin: 0 0 12px; color: #ffdb83; font-size: 13px; }
+.panel-action.reload { margin-top: 12px; }
+#btns .b-punch.armed::after { content: ""; position: absolute; inset: 20px; background: var(--held-icon) center / contain no-repeat; image-rendering: pixelated; pointer-events: none; }
+@media (max-width: 730px) { .my-profile-button { left: 145px; top: max(9px, env(safe-area-inset-top)); padding: 6px; font-size: 9px; } .arsenal-button { right: 203px; top: max(9px, env(safe-area-inset-top)); width: 36px; height: 36px; } .player-card { max-height: 94vh; } .player-card-content { padding: 9px; } .profile-stat { padding: 7px 2px; } }
 body.touch .editor-btn { top: max(8px, env(safe-area-inset-top)); right: 200px; width: 40px; height: 40px; }
 @media (max-height: 360px) {
   #btns { transform: scale(.82); transform-origin: bottom right; }
