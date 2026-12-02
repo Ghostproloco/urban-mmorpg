@@ -67,6 +67,16 @@ export class WorldScene extends Phaser.Scene {
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
     this.hud.onZoom = (d) => this.zoomBy(d);
+    this.hud.onEmote = (e) => {
+      if (this.net.online) this.net.send({ t: "emote", e });
+      else this.player.showEmote(e);
+    };
+    // keys 1-8 = emotes
+    this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
+      if (!this.controls.enabled) return;
+      const n = Number(ev.key);
+      if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
+    });
     this.hud.onChat = (text) => {
       if (this.net.online) this.net.send({ t: "chat", text });
       else { this.player.say(text); this.hud.addChat(session.name, text); }
@@ -133,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
         (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.say(m.text);
         break;
       }
+      case "emote": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.showEmote(m.e); break;
       case "correct": this.player.setPosition(m.x, m.y); break;
       case "teleport": this.player.setPosition(m.x, m.y); this.player.setState_(m.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); break;
       case "hit": {

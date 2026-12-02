@@ -122,3 +122,25 @@ img.status { width: 22px; height: auto; padding: 0; background: none; image-rend
 .zoom button { width: 34px; height: 34px; border: 0; padding: 0; font-size: 0; background: center / contain no-repeat; image-rendering: pixelated; }
 .zoom button[data-z="1"] { background-image: url(/assets/ui/btn_plus.png); }
 .zoom button[data-z="-1"] { background-image: url(/assets/ui/btn_minus.png); }
+
+/* ---------- skinned chat (raw/ui_chat.png) ---------- */
+.chat { width: min(380px, 60vw); }
+.chat-tabs { display: flex; gap: 2px; margin-bottom: -2px; position: relative; z-index: 1; }
+.chat-tabs button { width: 52px; height: 28px; padding: 0; border: 0; background: center / contain no-repeat; image-rendering: pixelated; }
+.chat-tabs [data-tab="global"] { background-image: url(/assets/ui/tab_global.png); } .chat-tabs [data-tab="global"].on { background-image: url(/assets/ui/tab_global_on.png); }
+.chat-tabs [data-tab="friends"] { background-image: url(/assets/ui/tab_friends.png); }
+.chat-tabs [data-tab="gang"] { background-image: url(/assets/ui/tab_gang.png); }
+.chat-tabs [data-tab="pm"] { background-image: url(/assets/ui/tab_pm.png); }
+.chat .log { min-height: 56px; padding: 8px 12px; margin-bottom: 2px; border-image: url(/assets/ui/chat_panel.png) 22 fill / 11px stretch; image-rendering: pixelated; }
+.chat-bar { display: flex; align-items: center; gap: 4px; }
+.chat-bar input { flex: 1; min-width: 0; background: none; border: 0; border-radius: 0; padding: 7px 12px;
+  border-image: url(/assets/ui/chat_input.png) 14 18 fill / 7px 9px stretch; image-rendering: pixelated; }
+.chat-bar .send { flex: 0 0 44px; height: 32px; padding: 0; border: 0; background: url(/assets/ui/chat_send.png) center / contain no-repeat; image-rendering: pixelated; }
+.chat-bar .emote-btn { flex: 0 0 34px; height: 34px; padding: 0; border: 0; background: none; }
+.chat-bar .emote-btn img { width: 100%; image-rendering: pixelated; }
+.emote-picker { display: none; position: absolute; z-index: 5; bottom: 44px; left: 0; padding: 8px; gap: 4px; grid-template-columns: repeat(4, 44px);
+  border-image: url(/assets/ui/chat_panel.png) 22 fill / 11px stretch; image-rendering: pixelated; }
+.emote-picker.open { display: grid; }
+.emote-picker button { width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+.emote-picker img { width: 100%; image-rendering: pixelated; }
+@media (orientation: landscape) and (max-height: 500px) { .chat { width: 38vw; } .chat .log { min-height: 40px; max-height: 60px; } .chat-tabs button { width: 40px; height: 22px; } }

@@ -26,7 +26,9 @@ export class Character extends Phaser.GameObjects.Container {
   private body_: Phaser.GameObjects.Sprite;
   private head: Phaser.GameObjects.Sprite;
   readonly label: Phaser.GameObjects.Text;
-  private bubble?: Phaser.GameObjects.Text;
+  private bubble?: Phaser.GameObjects.Container;
+  private emote?: Phaser.GameObjects.Image;
+  private emoteUntil = 0;
   private bubbleUntil = 0;
   private animTime = 0;
   private nextBlink = 0;
@@ -69,13 +71,28 @@ export class Character extends Phaser.GameObjects.Container {
     this.actionUntil = this.scene.time.now + 260;
   }
 
+  /** Speech bubble (nine-slice of assets/ui/bubble.png, tail bottom-left) with the text inside. */
   say(text: string) {
     this.bubble?.destroy();
-    this.bubble = this.scene.add.text(this.x, this.y, text, {
-      fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: "#111", backgroundColor: "#ffffffee",
-      padding: { x: 6, y: 3 }, wordWrap: { width: 170 }, resolution: 3,
-    }).setOrigin(0.5, 1).setDepth(1_000_020);
-    this.bubbleUntil = this.scene.time.now + 2500 + text.length * 60;
+    const s = this.scene;
+    const t = s.add.text(0, 0, text, {
+      fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: "#15151c", wordWrap: { width: 150 }, resolution: 3,
+    }).setOrigin(0, 1);
+    // texture margins (px): left 32 (holds the tail), right 14, top 14, bottom 22 (tail); drawn at half scale
+    const w = Math.max(46, t.width * 2 + 34), h = t.height * 2 + 50;
+    const bg = s.add.nineslice(0, 0, "ui_bubble", undefined, w, h, 32, 14, 14, 22).setOrigin(0, 1).setScale(0.5);
+    t.setPosition(9, -13);
+    this.bubble = s.add.container(this.x, this.y, [bg, t]).setDepth(1_000_020);
+    this.bubbleUntil = s.time.now + 2500 + text.length * 60;
+  }
+
+  /** Emote icon above the head (0..7, see EMOTES). */
+  showEmote(i: number) {
+    this.emote?.destroy();
+    const img = this.scene.add.image(this.x, this.y, `ui_emote_${i}`).setOrigin(0.5, 1).setScale(0.3).setDepth(1_000_021);
+    this.scene.tweens.add({ targets: img, scale: { from: 0.12, to: 0.3 }, duration: 160, ease: "Back.Out" });
+    this.emote = img;
+    this.emoteUntil = this.scene.time.now + 2600;
   }
 
   setState_(dir: Dir, anim: Anim) {
@@ -130,13 +147,18 @@ export class Character extends Phaser.GameObjects.Container {
     this.label.setPosition(this.x, top);
     if (this.bubble) {
       if (now > this.bubbleUntil) { this.bubble.destroy(); this.bubble = undefined; }
-      else this.bubble.setPosition(this.x, top - 14);
+      else this.bubble.setPosition(this.x - 8, top - 12);
+    }
+    if (this.emote) {
+      if (now > this.emoteUntil) { this.emote.destroy(); this.emote = undefined; }
+      else this.emote.setPosition(this.x + (this.bubble ? -22 : 0), top - 12 + Math.sin(now / 180) * 1.5);
     }
   }
 
   destroy(fromScene?: boolean) {
     this.label.destroy();
     this.bubble?.destroy();
+    this.emote?.destroy();
     super.destroy(fromScene);
   }
 }

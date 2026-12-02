@@ -87,7 +87,13 @@
   botones puño, mano (interactuar), zapatilla (correr, se queda verde activado), silla (sentarse), chat (abre el teclado)
   y zoom +/−. Los botones mochila, mapa y ajustes ya están recortados (`btn_bag/map/gear`) para cuando existan esos menús.
 - Probado (iPhone 13 horizontal simulado): el joystick mueve al personaje, correr se activa, chat enfoca la caja de texto.
-- Faltan las imágenes 3-6 (chat, ventanas, iconos, logo).
+- Imagen 3 (`raw/ui_chat.png`): ventana del chat con marco, pestañas (global activa; amigos/banda/privado dicen
+  "coming soon" hasta que existan), caja de texto con botón de enviar, bocadillo de diálogo (nine-slice de Phaser)
+  y **8 emotes** (corazón, risa, enfado, ?, !, música, Zzz, dinero). Emotes con teclas 1-8 o con el botón del corazón
+  (selector). El servidor los valida (0-7, entero, 1 cada 0,7 s) y los envía a los jugadores cercanos.
+- Probado: 2 jugadores (ordenador + iPhone simulado), mensaje con bocadillo, emote por tecla y por selector, ambos los ven;
+  prueba automática de emotes en el servidor (17 pruebas). No probado en móvil real.
+- Faltan las imágenes 4-6 (ventanas, iconos, logo).
 
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)

@@ -1,6 +1,6 @@
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import {
-  CHAT_MAX, CollisionWorld, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
+  CHAT_MAX, CollisionWorld, EMOTES, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
   pointInRect, validateMove,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -17,6 +17,7 @@ export class Player {
   lastMoveAt = Date.now();
   lastPunch = 0;
   lastChat = 0;
+  lastEmote = 0;
   deadUntil = 0;
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
@@ -76,6 +77,7 @@ export class Game {
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
+      case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
       case "ping": return p.conn.send({ t: "pong", c: m.c, s: Date.now() });
     }
@@ -134,6 +136,13 @@ export class Game {
       case "heal": p.hp = MAX_HP; p.conn.send({ t: "hit", target: p.id, from: p.id, dmg: 0, hp: p.hp }); break;
       default: p.conn.send({ t: "notice", text: "Commands: /tp x y, /goto zone, /where, /heal" });
     }
+  }
+
+  private onEmote(p: Player, e: unknown) {
+    const now = Date.now();
+    if (!Number.isInteger(e) || (e as number) < 0 || (e as number) >= EMOTES.length || now - p.lastEmote < 700) return;
+    p.lastEmote = now;
+    this.broadcastNear(p.x, p.y, { t: "emote", from: p.id, e: e as number });
   }
 
   private onAttack(p: Player) {

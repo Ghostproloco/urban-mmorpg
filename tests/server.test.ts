@@ -76,3 +76,20 @@ describe("appearance", () => {
     for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(48);
   });
 });
+
+describe("emotes", () => {
+  it("broadcasts valid emotes and ignores invalid or spammed ones", () => {
+    const game = new Game(map, meta, new FileStore("/tmp/urban-test-store2.json"));
+    const ca = fakeConn(), cb = fakeConn();
+    const s = map.spawns[0];
+    const a = new Player("a", "Alpha", { head: "default", body: "default" }, ca, s.x, s.y, null);
+    const b = new Player("b", "Bravo", { head: "default", body: "default" }, cb, s.x + 20, s.y, null);
+    game.join(a); game.join(b);
+    game.handle(a, { t: "emote", e: 1 });
+    expect(cb.got.filter((m) => m.t === "emote")).toEqual([{ t: "emote", from: "a", e: 1 }]);
+    game.handle(a, { t: "emote", e: 2 });                       // too soon
+    a.lastEmote = 0; game.handle(a, { t: "emote", e: 99 });     // out of range
+    a.lastEmote = 0; game.handle(a, { t: "emote", e: 1.5 });    // not an integer
+    expect(cb.got.filter((m) => m.t === "emote").length).toBe(1);
+  });
+});

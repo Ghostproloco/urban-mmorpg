@@ -18,6 +18,7 @@ export class Hud {
   onChat: (text: string) => void = () => {};
   onFocusChange: (typing: boolean) => void = () => {};
   onZoom: (delta: number) => void = () => {};
+  onEmote: (e: number) => void = () => {};
 
   constructor() {
     this.el.innerHTML = `
@@ -32,8 +33,16 @@ export class Hud {
       <div class="mini-wrap"><canvas class="mini" width="150" height="110"></canvas><img class="mini-compass" src="assets/ui/compass.png" alt="" /></div>
       <div class="zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="chat">
+        <div class="chat-tabs">
+          <button data-tab="global" class="on" aria-label="Global"></button><button data-tab="friends" aria-label="Friends"></button><button data-tab="gang" aria-label="Gang"></button><button data-tab="pm" aria-label="Private"></button>
+        </div>
         <div class="log"></div>
-        <input maxlength="${CHAT_MAX}" placeholder="Press Enter to chat" />
+        <div class="chat-bar">
+          <button class="emote-btn" aria-label="Emotes"><img src="assets/ui/emote_0.png" alt="" /></button>
+          <input maxlength="${CHAT_MAX}" placeholder="Press Enter to chat" />
+          <button class="send" aria-label="Send"></button>
+        </div>
+        <div class="emote-picker">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<button data-e="${i}" title="${i + 1}"><img src="assets/ui/emote_${i}.png" alt="" /></button>`).join("")}</div>
       </div>`;
     this.hp = this.el.querySelector(".hp-fill")!;
     this.hpText = this.el.querySelector(".hp-text")!;
@@ -55,6 +64,17 @@ export class Hud {
         this.input.blur();
       } else if (e.key === "Escape") this.input.blur();
     });
+    const send = () => { const t = this.input.value.trim(); if (t) this.onChat(t); this.input.value = ""; this.input.blur(); };
+    this.el.querySelector(".chat .send")!.addEventListener("click", send);
+    const picker = this.el.querySelector<HTMLDivElement>(".emote-picker")!;
+    this.el.querySelector(".emote-btn")!.addEventListener("click", () => picker.classList.toggle("open"));
+    picker.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
+      this.onEmote(Number(b.dataset.e)); picker.classList.remove("open");
+    }));
+    const names: Record<string, string> = { friends: "Friends", gang: "Gang", pm: "Private messages" };
+    this.el.querySelectorAll<HTMLButtonElement>(".chat-tabs button").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.tab !== "global") this.addChat("", `${names[b.dataset.tab!]} chat is coming soon. You are in the global chat.`, true);
+    }));
     window.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && document.activeElement !== this.input) { e.preventDefault(); this.input.focus(); }
     });

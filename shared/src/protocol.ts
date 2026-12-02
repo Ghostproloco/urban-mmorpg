@@ -8,6 +8,7 @@ export type ClientMsg =
   | { t: "attack" }
   | { t: "door"; id: string }
   | { t: "sit" }
+  | { t: "emote"; e: number }
   | { t: "ping"; c: number };
 
 export interface SnapPlayer {
@@ -19,6 +20,7 @@ export type ServerMsg =
   | { t: "snap"; time: number; players: SnapPlayer[] }
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }
+  | { t: "emote"; from: string; e: number }
   | { t: "correct"; x: number; y: number; seq: number }
   | { t: "hit"; target: string; from: string; dmg: number; hp: number }
   | { t: "died"; id: string }
@@ -39,4 +41,5 @@ export const PUNCH_RANGE = 44;
 export const PUNCH_COOLDOWN = 450;    // ms
 export const RESPAWN_MS = 5000;
 export const CHAT_MAX = 140;
+export const EMOTES = ["heart", "laugh", "angry", "question", "exclaim", "music", "sleep", "money"] as const;
 export const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
