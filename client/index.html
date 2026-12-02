@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Urban City Online</title>
 </head>
 <body>
@@ -20,11 +22,14 @@
   </div>
   <div id="login">
     <div class="card">
-      <h1>URBAN<span>CITY</span></h1>
+      <div class="l-left">
+      <h1><img class="logo" src="assets/ui/logo.png" alt="Urban City" /></h1>
       <p class="sub">A multiplayer city RPG</p>
       <canvas id="l-preview" width="200" height="220"></canvas>
       <div class="picker"><button data-pick="head" data-step="-1">‹</button><span>Head <b id="l-look-head"></b></span><button data-pick="head" data-step="1">›</button></div>
       <div class="picker"><button data-pick="body" data-step="-1">‹</button><span>Outfit <b id="l-look-body"></b></span><button data-pick="body" data-step="1">›</button></div>
+      </div>
+      <div class="l-right">
       <input id="l-name" placeholder="Username" autocomplete="username" maxlength="16" />
       <input id="l-pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" />
       <div class="row">
@@ -34,6 +39,7 @@
       <button id="a-guest" class="ghost">Play as guest</button>
       <button id="l-resume" class="ghost" style="display:none"></button>
       <div id="l-msg"></div>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

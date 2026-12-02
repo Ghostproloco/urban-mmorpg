@@ -197,3 +197,30 @@ kbd { background: #2b3245; border-radius: 4px; padding: 1px 5px; font-size: 12px
 .soon { display: grid; place-items: center; text-align: center; height: 100%; } .soon .ic { width: 72px; height: 72px; margin: 0; }
 .set span { display: flex; align-items: center; }
 .ui-btn .ic { width: 18px; height: 18px; }
+
+/* ---------- title screen (raw/ui_title.png) ---------- */
+#login { background: linear-gradient(180deg, #07080c 0%, rgba(7, 8, 12, .55) 45%, rgba(7, 8, 12, .15) 100%),
+  url(/assets/ui/title_bg.jpg) center bottom / cover no-repeat, #0b0a1a; image-rendering: pixelated; }
+#login .card { background: rgba(12, 13, 22, .78); border-color: rgba(255, 209, 102, .25); }
+#login h1 { line-height: 0; margin: -6px 0 -2px; }
+#login .logo { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  #login .logo { max-width: 170px; }
+  #login h1 { flex: 1 1 100%; }
+}
+
+/* login split into two columns (stacked on portrait/desktop, side by side on landscape phones) */
+#login .l-left, #login .l-right { display: flex; flex-direction: column; gap: 10px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #login .card { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 14px; width: min(720px, 100%); padding: 14px 16px; overflow: visible; max-height: none; }
+  #login .card > * { flex: none !important; }
+  #login .l-left, #login .l-right { gap: 7px; }
+  #login .l-left #l-preview { align-self: center; width: 96px !important; height: 105px !important; flex: none !important; }
+  #login .l-left .picker { flex: none !important; }
+  #login .l-right input { flex: none !important; }
+  #login .logo { max-width: 190px; }
+  #login .l-right button { padding: 10px; }
+}
+#login .card { max-height: calc(100vh - 24px); overflow-y: auto; }
+#login .logo { max-width: 230px; }
+@media (max-height: 760px) and (orientation: landscape) and (min-height: 501px) { #l-preview { width: 110px; height: 120px; } #login .logo { max-width: 190px; } }

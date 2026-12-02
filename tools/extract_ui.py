@@ -114,3 +114,18 @@ for sheet, (prefix, names) in ICONS.items():
         al = np.array(im); al[..., 3] = np.where(al[..., 3] > 128, 255, 0)
         Image.fromarray(al).save(f"client/public/assets/ui/{prefix}_{name}.png")
     print(sheet, len(names), "icons")
+
+
+# ---- title screen: logo, skyline background and app icons ----
+t = np.array(Image.open("raw/ui_title.png").convert("RGBA"))
+def cut(x, y, w, h):
+    c = t[y:y + h, x:x + w].copy()
+    c[..., 3] = np.where(ndimage.binary_fill_holes(c[..., 3] > 200), 255, 0)
+    return Image.fromarray(c)
+logo = cut(60, 15, 957, 571)
+logo.resize((640, round(571 * 640 / 957)), Image.LANCZOS).save("client/public/assets/ui/logo.png")
+cut(28, 618, 1482, 365).convert("RGB").save("client/public/assets/ui/title_bg.jpg", quality=88)
+icon = cut(1135, 201, 347, 350)
+for size, name in [(512, "icon-512.png"), (192, "icon-192.png"), (180, "apple-touch-icon.png"), (32, "favicon.png")]:
+    icon.resize((size, size), Image.LANCZOS).save(f"client/public/{name}")
+print("title screen assets")

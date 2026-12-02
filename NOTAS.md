@@ -103,7 +103,12 @@
   y se guardan como `icon_<nombre>.png` / `iconf_<nombre>.png`. Usados en el minimapa (tiendas, hospital, banco, gimnasio,
   discoteca, sede de banda, pista, skatepark, barrios, plaza) y en el menú (títulos, controles, ajustes, jugadores, cerrar sesión).
   Los iconos con marco y los de ropa/gorra/llave/misiones quedan listos para inventario, tiendas y misiones.
-- Probado en Chromium sin errores. Falta la imagen 6 (logo y pantalla de inicio).
+- Probado en Chromium sin errores.
+- Imagen 6 (`raw/ui_title.png`): logo "URBAN CITY" en la pantalla de entrada, ciudad de noche de fondo, icono de la "U"
+  como favicon, icono de iPhone (`apple-touch-icon.png`) e iconos del manifest (192/512) para "Añadir a pantalla de inicio".
+  La entrada se divide en dos columnas en móviles en horizontal (logo + personaje | formulario).
+- Probado: 1100x700, 1366x768 y iPhone 13 horizontal; el botón de invitado queda visible en las tres y el juego arranca.
+- **Interfaz completa (las 6 imágenes del prompt integradas).**
 
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
