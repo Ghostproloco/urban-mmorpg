@@ -24,7 +24,7 @@ ssh -T git@github-urban 2>&1 | head -1      # debe decir "successfully authentic
 ## 2. Código y compilación
 ```bash
 sudo mkdir -p /opt/urbancity && sudo chown admin:admin /opt/urbancity
-git clone git@github-urban:Ghostproloco/urban-mmorpg.git /opt/urbancity
+git clone -b main git@github-urban:Ghostproloco/urban-mmorpg.git /opt/urbancity
 cd /opt/urbancity && npm ci --no-audit --no-fund && npm run build
 mkdir -p server/data/maps
 ```
