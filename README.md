@@ -85,22 +85,14 @@ Press **F2** (or the gear button) as an admin. Paint ground tiles, place and era
 Every operation is validated by the server and broadcast to all players. Edited maps are saved to `server/data/maps/city.json`
 (`MAP_FILE`) and served at `/api/map`. Delete that file to go back to the generated map.
 
-## Player profiles and street arsenal
+## Player profiles
 
 Tap your own character, another visible character, or **PROFILE** to see a player's kills, deaths,
 time played, gang tag and join date. Registered accounts keep their statistics in PostgreSQL or
 the development JSON store; guest statistics last until disconnect. The server supplies all
 statistics and only answers requests for players in your vicinity.
 
-Open the pistol button to browse seven original weapon icons (fists, knife, sword, bat, pistol,
-revolver, SMG), buy and equip them. Fists and knife are free; other weapons use earned in-game cash.
-Attacks use the equipped weapon's damage, cooldown and range, with server-validated direction,
-walls and safe zones. Guns have magazines and a timed reload (R on desktop or RELOAD in the
-arsenal). Gunshots draw a brief tracer and melee swings draw an arc. Four-direction weapon-and-hand
-atlases with hold, attack and reload/guard frames are generated with
-`python3 tools/build_weapon_poses.py` from the original icons under `client/public/assets/weapons/`.
-These features are an initial combat loop; server-side projectiles,
-customizable aim on touch, weapon shops in the city, audio and deeper PvP modes remain future work.
+
 
 ## Admin commands (chat)
 `/tp x y`, `/goto <zone>`, `/where`, `/heal`, `/money n` — checked on the server (`admin` role or `DEV_COMMANDS=1`).

@@ -88,13 +88,8 @@ export class WorldScene extends Phaser.Scene {
     this.menu = new Menu();
     this.panel = new PlayerPanel();
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
-    this.panel.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
-    const arsenalButton = document.createElement("button"); arsenalButton.className = "arsenal-button";
-    arsenalButton.setAttribute("aria-label", "Weapons"); arsenalButton.innerHTML = '<img src="assets/weapons/pistol.png" alt="" />';
-    arsenalButton.addEventListener("click", () => this.panel.showArsenal());
-    document.getElementById("hud")!.append(arsenalButton);
     const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
     profileButton.setAttribute("aria-label", "My profile"); profileButton.textContent = "PROFILE";
     profileButton.addEventListener("click", () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); });
@@ -159,7 +154,6 @@ export class WorldScene extends Phaser.Scene {
     };
     // keys 1-8 = emotes
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
-      if (ev.key.toLowerCase() === "r" && !this.panel.isOpen()) this.net.send({ t: "weapon", op: "reload" });
       if (!this.controls.enabled) return;
       const n = Number(ev.key);
       if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
@@ -239,32 +233,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
-      case "arsenal": {
-        this.panel.setArsenal(m); this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
-        const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
-        if (attack) {
-          attack.classList.toggle("armed", m.equipped !== "fists");
-          attack.style.setProperty("--held-icon", `url("assets/weapons/${m.equipped}.png")`);
-          attack.setAttribute("aria-label", `Attack with ${m.equipped}`);
-        }
-        break;
-      }
-      case "swing": {
-        const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
-        ch?.playAttack();
-        if (m.weapon !== "fists" && m.weapon !== "knife" && m.weapon !== "bat" && m.weapon !== "sword") {
-          const line = this.add.graphics().setDepth(1_000_025);
-          line.lineStyle(2, 0xffe6a1, 0.9).lineBetween(m.x, m.y - 21, m.endX, m.endY - 21);
-          this.tweens.add({ targets: line, alpha: 0, duration: 110, onComplete: () => line.destroy() });
-        } else if (m.weapon !== "fists") {
-          const slash = this.add.graphics().setDepth(1_000_025);
-          const offset = m.dir === "east" ? 0 : m.dir === "south" ? Math.PI / 2 : m.dir === "west" ? Math.PI : -Math.PI / 2;
-          slash.lineStyle(3, 0xffd58b, 0.9).beginPath().arc(m.x, m.y - 20, m.weapon === "sword" ? 30 : 22,
-            offset - 0.65, offset + 0.65).strokePath();
-          this.tweens.add({ targets: slash, alpha: 0, duration: 170, onComplete: () => slash.destroy() });
-        }
-        break;
-      }
+      case "swing": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.playAttack(); break;
       case "snap": {
         const seen = new Set<string>();
         for (const p of m.players) {
@@ -375,8 +344,6 @@ export class WorldScene extends Phaser.Scene {
     }
     r.tx = p.x; r.ty = p.y;
     r.ch.hp = p.hp;
-    r.ch.setWeapon(p.weapon ?? "fists");
-    r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);

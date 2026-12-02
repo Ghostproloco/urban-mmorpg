@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { NAME_RE, START_MONEY, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -138,10 +138,6 @@ wss.on("connection", (ws: WebSocket, req) => {
         player = new Player(`p_${u.id}`, u.name, u.look, conn, s.x, s.y, u.id);
         player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin"; player.inv = { ...(u.inv ?? {}) };
         player.kills = u.kills ?? 0; player.deaths = u.deaths ?? 0; player.playSeconds = u.playSeconds ?? 0;
-        player.weapons = Array.isArray(u.weapons) ? u.weapons.filter((id) => typeof id === "string" && id in WEAPONS) : [...START_WEAPONS];
-        if (!player.weapons.includes("fists")) player.weapons.push("fists");
-        player.equipped = player.weapons.includes(u.equipped ?? "") ? u.equipped! : "fists";
-        player.ammo = WEAPONS[player.equipped].magazine;
         player.look = cleanLook(u.look);
       } else {
         const want = m.guest?.name ?? "";

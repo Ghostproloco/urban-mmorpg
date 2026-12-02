@@ -174,50 +174,31 @@ pizza delivery bag, trash bag, fish, fishing rod, toolbox, phone, wallet.
 
 ---
 
-# Armas (sprites de mano en 4 direcciones)
-El juego ya trae 7 armas (puños, cuchillo, espada, bate, pistola, revólver, subfusil) con iconos buenos, pero sus sprites "en la mano" están
-generados por un script y son pequeños y toscos (`tools/build_weapon_poses.py`). Estos prompts piden **sprites dibujados a mano desde cada lado**,
-en el mismo formato que usa el juego: **4 columnas** (sur, norte, oeste, este) × **3 filas** (en guardia, ataque, recarga/defensa), con la mano
-y el puño de la chaqueta. Se pide **un arma por imagen** (más calidad y cuadrícula exacta).
+# Personaje por piezas + armas con animación (sistema nuevo)
+El arsenal anterior (7 armas con sprites generados por script) se **eliminó**. El sistema nuevo separa el personaje en piezas que mueven
+unos *scripts de animación* (cada fotograma dice dónde va cada pieza): **cuerpo sin manos**, **cabeza** (ya existe), **manos sueltas** y **arma**.
+Así una misma animación de golpe, estocada, disparo o recarga sirve para todas las armas: cada arma solo indica dónde se agarra.
+Se piden **6 imágenes, una por mensaje**. Adjunta en ChatGPT la primera hoja de cuerpo que me diste (la de la camiseta blanca) como referencia de proporciones.
 
-## 16. Arma en mano, una por imagen → `raw/weapon_<nombre>.png`
-Pega el prompt cambiando `[WEAPON]` por una de la lista de abajo.
+## 18. Las 6 imágenes del sistema → `raw/parts_body_move.png`, `parts_body_combat.png`, `parts_hands.png`, `weapons_melee.png`, `weapons_guns.png`, `fx_combat.png`
 ```
-Pixel art sprite sheet of ONE original handheld weapon held by a gloved fist, for a modern urban top-down 3/4 view 2D multiplayer RPG with chibi characters (big heads, short bodies). Style: crisp dark outline, soft shading, rich detail, same pixel size and detail level as a detailed modern pixel art city tileset. Transparent background. Show ONLY the gloved hand with a short dark jacket cuff and the weapon: NO body, NO head, NO text, NO labels, no ground shadow, nothing touching between cells.
+I need 6 sprite sheets for the animation system of my ORIGINAL pixel art game: a modern urban top-down 3/4 view 2D multiplayer RPG with chibi characters (big heads, short bodies). Characters are built from SEPARATE PARTS that animation scripts move around: a headless body, loose hands and a held weapon. Generate the sheets one by one, one image per reply, in the order below. Use the attached reference sheet only for the proportions and style of the body.
 
-Layout: exactly 4 columns and 3 rows = 12 square cells of identical size, with the hand-and-weapon centered in each cell.
-Columns = direction the character is facing: 1 = facing the camera (south), 2 = facing away from the camera (north, seen from behind), 3 = facing left (west, pure side view, weapon pointing left), 4 = facing right (east, pure side view, weapon pointing right).
-Rows = pose: 1 = HOLD (relaxed at the side, weapon ready), 2 = ATTACK (a hard swing for melee weapons; a shot with a small muzzle flash and recoil for guns), 3 = RELOAD or GUARD (guns: swapping the magazine; melee: a raised defensive guard).
+STYLE FOR ALL 6 IMAGES: crisp dark outline, soft shading, rich detail, vibrant street-style colors, same pixel size and detail level in every image, transparent background, every cell of a sheet exactly the same size with its subject centered, nothing touching between cells, NO text, NO labels, NO ground shadows.
 
-Keep the glove color, cuff and scale IDENTICAL in all 12 cells so that only the pose changes. The hand must stay small inside the cell (about 25% of its width) so the figure can be shrunk to a 64x64 game sprite without losing detail. Leave at least 15% empty margin in every cell.
+IMAGE 1 - BODY, MOVEMENT: exactly 4 columns and 8 rows. Columns = facing the camera (south), facing away (north), facing left (west), facing right (east). Rows: 1 standing idle, 2-5 walk cycle (4 frames), 6-8 run cycle (3 frames). A headless chibi body with a small neck stub on top and NO head. NO HANDS: every sleeve ends at the wrist with a plain cuff and nothing below it, because the hands are separate sprites. Feet at the bottom center of every cell, identical proportions in every frame.
 
-Weapon: [WEAPON]
-```
-**Armas que ya existen (para rehacerlas mejor):**
-```
-wooden baseball bat with taped grip
-```
-```
-street combat knife with a black handle
-```
-```
-street sword, a short machete-style blade
-```
-```
-compact cartoon pistol
-```
-```
-cartoon revolver
-```
-```
-cartoon submachine gun with a big magazine
-```
-**Armas nuevas** (ficticias y de dibujos animados, sin marcas ni inscripciones reales): `steel pipe wrench` · `cartoon frying pan` · `skateboard deck held by one end` · `hockey stick` · `metal baton with a rubber grip` · `cartoon pump shotgun` · `bright sci-fi toy laser blaster` · `water balloon launcher`.
+IMAGE 2 - BODY, COMBAT: same rules and layout (4 columns, 8 rows, no head, no hands). Rows: 1 sitting on the ground, 2 lying knocked out, 3 getting hit (recoil), 4 wind-up (right arm raised back, ready to swing), 5 swing (right arm sweeping forward and down), 6 thrust (right arm extended straight forward), 7 aim (both arms extended forward, shooting stance), 8 reload (both arms bent in front of the belly).
 
-## 17. Iconos grandes y efectos → `raw/weapons_icons_fx.png`
+IMAGE 3 - HANDS: only RIGHT hands (I mirror them for the left). 4 columns = front, back, left side, right side. 6 rows: 1 relaxed open hand, 2 closed fist for punching, 3 hand gripping a handle held vertically, 4 hand gripping a handle held horizontally, 5 hand holding a gun grip with the index finger on the trigger, 6 supporting hand cupped palm-up. Bare hands, medium-light skin tone, the wrist cut off cleanly at the bottom, no sleeve, no rings. Each hand is about 25% of the cell width.
+
+IMAGE 4 - MELEE WEAPONS: 4 columns and 6 rows, one weapon per row, the SAME weapon in all 4 cells of its row. Columns = how it looks while held: 1 seen from the front, pointing down and slightly right toward the viewer; 2 seen from behind, pointing up and slightly right; 3 pure left side view, pointing left; 4 pure right side view, pointing right. NO hands. Draw each weapon so its GRIP (where a hand holds it) is at the exact CENTER of its cell and the weapon extends outward from that point. Long weapons reach about 80% of the cell, small ones about 45%. Weapons, top to bottom: wooden baseball bat with taped grip, steel pipe wrench, straight steel sword with a leather-wrapped grip, cartoon frying pan, skateboard deck held by one end, combat knife.
+
+IMAGE 5 - FIREARMS: same layout and rules as image 4, cartoon-style, with NO brand names or real markings. Weapons, top to bottom: pistol, revolver, submachine gun with a big magazine, pump shotgun, rifle, bright sci-fi toy laser blaster. The grip (handle) is at the exact center of each cell and the barrel points outward.
+
+IMAGE 6 - COMBAT EFFECTS: a neat grid. White slash arc in 3 sizes, thrust streak in 4 directions, punch impact star, hit spark, muzzle flash in 4 directions (down, up, left, right), bullet tracer in 4 directions, bright laser bolt in 4 directions, spent shell casing, small smoke puff in 3 frames, dust puff in 3 frames.
 ```
-Pixel art sheet for a modern urban 2D RPG, crisp dark outline, soft shading, vibrant colors, transparent background, every element separated in a neat grid, NO text, NO letters.
-Part 1, large inventory icons (about 96x96 each, 3/4 angle) for these weapons: steel pipe wrench, cartoon frying pan, skateboard deck, hockey stick, metal baton, cartoon pump shotgun, sci-fi toy laser blaster, water balloon launcher.
-Part 2, effects: a white slash arc in 3 sizes, a punch impact star, a hit spark, a muzzle flash in 4 directions (down, up, left, right), a bullet in 4 directions, a bright laser bolt in 4 directions, a spent shell casing, a small smoke puff in 3 frames, a water splash in 3 frames.
-```
-**Cuando las tengas:** súbemelas aquí (con la cuadrícula imperfecta no pasa nada, la corrijo yo). Las coloco en el personaje en lugar de los sprites actuales y añado las armas nuevas al arsenal.
+**Cuando las tengas**, súbemelas todas aquí en el mismo orden (la cuadrícula imperfecta la corrijo yo). Con ellas construyo:
+- el cuerpo, la cabeza, las manos y el arma como capas separadas, con la profundidad correcta en cada dirección;
+- los **scripts de animación** (golpe, estocada, disparo, recarga) con la posición y el giro de cada pieza en cada fotograma, y los efectos y sonidos que disparan;
+- el arsenal otra vez (comprar, equipar, daño, alcance, munición), ahora con las armas nuevas.

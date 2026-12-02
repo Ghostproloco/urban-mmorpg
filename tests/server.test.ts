@@ -22,8 +22,8 @@ describe("auth", () => {
   });
 });
 
-describe("profiles and weapons", () => {
-  it("keeps registered combat stats and purchased equipment in the store", async () => {
+describe("profiles", () => {
+  it("keeps registered combat stats in the store", async () => {
     const store = new FileStore(`/tmp/urban-combat-${Date.now()}-${Math.random()}.json`);
     await store.init();
     const user = await store.createUser("Fighter", "hash", { head: "default", body: "default" });
@@ -31,18 +31,10 @@ describe("profiles and weapons", () => {
     const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
     const p = new Player("fighter", user.name, user.look, c, zone.x + 5 * map.tile, zone.y + 11 * map.tile, user.id);
     p.money = 250; game.join(p);
-    game.handle(p, { t: "weapon", op: "buy", id: "pistol" });
-    expect(p.money).toBe(70);
-    game.handle(p, { t: "weapon", op: "equip", id: "pistol" });
-    expect(p.equipped).toBe("pistol"); expect(p.ammo).toBe(12);
-    game.handle(p, { t: "weapon", op: "buy", id: "smg" });
-    expect(p.weapons).not.toContain("smg");
-    game.handle(p, { t: "attack" });
-    expect(p.ammo).toBe(11);
     p.kills = 2; p.deaths = 1; p.playSeconds = 3600;
     game.leave(p.id);
     const saved = await store.userById(user.id);
-    expect(saved).toMatchObject({ kills: 2, deaths: 1, equipped: "pistol", weapons: ["fists", "knife", "pistol"] });
+    expect(saved).toMatchObject({ kills: 2, deaths: 1 });
     expect(saved!.playSeconds).toBeGreaterThanOrEqual(3600);
   });
 

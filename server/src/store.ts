@@ -7,14 +7,14 @@ export interface UserRow {
   id: string; name: string; pass: string; role: "player" | "admin";
   x: number | null; y: number | null; hp: number; money: number; look: Appearance; created: number;
   inv?: Record<string, number>;
-  kills?: number; deaths?: number; playSeconds?: number; weapons?: string[]; equipped?: string;
+  kills?: number; deaths?: number; playSeconds?: number;
 }
 export type Rank = "leader" | "officer" | "member";
 export interface FriendRow { a: string; b: string; ok: boolean }          // a = who asked
 export interface GangRow { id: string; name: string; tag: string; created: number; members: Record<string, Rank> }
 
 export interface Progress { x: number; y: number; hp: number; money: number; inv: Record<string, number>; look: Appearance;
-  kills: number; deaths: number; playSeconds: number; weapons: string[]; equipped: string }
+  kills: number; deaths: number; playSeconds: number }
 
 export interface Store {
   init(): Promise<void>;
@@ -135,8 +135,6 @@ export class PgStore implements Store {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS kills INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS deaths INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS play_seconds INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS weapons JSONB NOT NULL DEFAULT '["fists","knife"]';
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped TEXT NOT NULL DEFAULT 'fists';
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires TIMESTAMPTZ NOT NULL);
       CREATE TABLE IF NOT EXISTS friends (
@@ -159,8 +157,7 @@ export class PgStore implements Store {
     return { id: r.id as string, name: r.name as string, pass: r.pass as string, role: r.role as UserRow["role"],
       x: r.x as number | null, y: r.y as number | null, hp: r.hp as number, money: Number(r.money),
       look: r.look as Appearance, created: new Date(r.created as string).getTime(), inv: (r.inv ?? {}) as Record<string, number>,
-      kills: Number(r.kills ?? 0), deaths: Number(r.deaths ?? 0), playSeconds: Number(r.play_seconds ?? 0),
-      weapons: (r.weapons ?? ["fists", "knife"]) as string[], equipped: String(r.equipped ?? "fists") };
+      kills: Number(r.kills ?? 0), deaths: Number(r.deaths ?? 0), playSeconds: Number(r.play_seconds ?? 0) };
   }
   async userByName(name: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE lower(name)=lower($1)", [name])).rows[0]); }
   async userById(id: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE id=$1", [id])).rows[0]); }
@@ -170,8 +167,8 @@ export class PgStore implements Store {
     return this.row(r.rows[0])!;
   }
   async saveProgress(id: string, p: Progress) {
-    await this.pool.query("UPDATE users SET x=$2,y=$3,hp=$4,money=$5,inv=$6,look=$7,kills=$8,deaths=$9,play_seconds=$10,weapons=$11,equipped=$12 WHERE id=$1",
-      [id, p.x, p.y, p.hp, p.money, p.inv, p.look, p.kills, p.deaths, p.playSeconds, p.weapons, p.equipped]);
+    await this.pool.query("UPDATE users SET x=$2,y=$3,hp=$4,money=$5,inv=$6,look=$7,kills=$8,deaths=$9,play_seconds=$10 WHERE id=$1",
+      [id, p.x, p.y, p.hp, p.money, p.inv, p.look, p.kills, p.deaths, p.playSeconds]);
   }
   async topMoney(n: number) {
     const r = await this.pool.query("SELECT name, money FROM users ORDER BY money DESC LIMIT $1", [n]);

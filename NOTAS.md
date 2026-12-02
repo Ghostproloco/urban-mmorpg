@@ -214,6 +214,16 @@
   Prompts 16 y 17 de `ASSET_PROMPTS.md` piden sprites dibujados en el mismo formato para reemplazarlos.
 - Ojo: `main` se despliega solo, así que lo que suba cualquier sesión llega al juego en ~1 minuto. Conviene decidir quién toca qué.
 
+### Arsenal anterior eliminado (2-dic, a petición de la persona dueña)
+- No gustó el arsenal del PR nº 1 (sprites de mano generados por script). Se quitó **todo**: `shared/src/weapons.ts`, `client/public/assets/weapons/`,
+  `tools/build_weapon_poses.py`, el panel/botón de arsenal, el combate por armas (vuelve el puñetazo: `PUNCH_*`), mensajes `weapon`/`arsenal`,
+  recarga con R y las pruebas de armas. Se **mantienen los perfiles** (bajas, muertes, tiempo jugado, `PlayerPanel`).
+- Las columnas `weapons` y `equipped` ya creadas en PostgreSQL quedan sin usar (inofensivas); el código ya no las lee ni escribe.
+- El ataque de otros jugadores se sigue viendo: el servidor envía `swing {from}` aunque falle el golpe.
+- Probado: tipos, 32 pruebas, y en navegador (2 jugadores): puñetazos bajan vida, no hay botón de armas, el perfil abre, sin errores.
+- **Sistema nuevo (pendiente de las imágenes)**, estilo "ganis": cuerpo sin manos + cabeza + manos sueltas + arma como capas, y scripts de
+  animación JSON (por fotograma: fila del cuerpo, posición/giro/profundidad de cada mano y del arma, efectos y sonidos). Prompt 18 de `ASSET_PROMPTS.md`.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
