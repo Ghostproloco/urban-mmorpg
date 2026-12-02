@@ -171,3 +171,43 @@ Icons: coffee cup to go, energy drink can (generic, no brand), soda can, water b
 burger, hot dog, taco, donut, ice cream cone, sandwich, french fries, apple, first aid kit, bandage, pill bottle,
 pizza delivery bag, trash bag, fish, fishing rod, toolbox, phone, wallet.
 ```
+
+---
+
+# Armas (sprites de mano en 4 direcciones)
+Se piden **por hojas de 6 armas** (más calidad y cuadrícula más exacta). Cada fila es un arma y cada columna una dirección.
+Yo las pongo como capa sobre el personaje, en su mano, y hago la animación de golpe girándolas.
+
+## 16. Armas en mano → `raw/weapons_melee.png` y `raw/weapons_ranged.png`
+Pega este prompt **dos veces**: una cambiando `[WEAPON LIST]` por la lista A (cuerpo a cuerpo) y otra por la lista B (a distancia).
+```
+Pixel art sprite sheet of original handheld weapons for a modern urban top-down 3/4 view 2D multiplayer RPG with chibi characters (big heads, short bodies). Style: crisp dark outline, soft shading, rich detail, vibrant street-style colors, same pixel size and detail level as a detailed modern pixel art city tileset. Transparent background. NO characters, NO hands, NO arms, NO text, NO labels, nothing touching, no shadows on the ground.
+
+Layout: exactly 4 columns and 6 rows. Every cell is the same square size. One weapon per row (6 different weapons), and the SAME weapon in all 4 cells of its row.
+
+Columns = how the weapon is seen while a character holds it:
+1 = character facing the camera (south): weapon seen from the front, pointing down and slightly to the right, toward the viewer.
+2 = character facing away (north): weapon seen from behind, pointing up and slightly to the right.
+3 = character facing left (west): pure side view, weapon pointing to the left.
+4 = character facing right (east): pure side view, weapon pointing to the right.
+
+IMPORTANT: draw every weapon so that its GRIP (the exact spot where a hand would hold it) is at the CENTER of its cell, and the weapon extends outward from that point. Keep a consistent scale: long weapons (bat, pipe, rifle) reach about 80% of the cell size, small ones (pan, pistol, knife) about 45%. Leave at least 10% empty margin inside each cell.
+
+Weapons, from top row to bottom row: [WEAPON LIST]
+```
+**Lista A, cuerpo a cuerpo** (pégala en lugar de `[WEAPON LIST]`):
+```
+1 wooden baseball bat with taped grip, 2 steel pipe wrench, 3 cartoon frying pan, 4 skateboard deck held by one end, 5 hockey stick, 6 metal baton with a rubber grip
+```
+**Lista B, a distancia** (todas ficticias y de dibujos animados, sin marcas ni inscripciones reales):
+```
+1 chunky cartoon pistol, 2 cartoon submachine gun with a big magazine, 3 cartoon pump shotgun, 4 cartoon assault rifle, 5 bright sci-fi toy laser blaster, 6 water balloon launcher
+```
+
+## 17. Iconos de inventario y efectos → `raw/weapons_icons_fx.png`
+```
+Pixel art sheet for a modern urban 2D RPG, crisp dark outline, soft shading, vibrant colors, transparent background, every element separated in a neat grid, NO text, NO letters.
+Part 1, inventory icons (about 64x64 each): the 12 weapons from the two previous sheets, each drawn at a 3/4 angle, plus a fist-shaped boxing glove and a brass knuckle-style ring.
+Part 2, effects: a white slash arc in 3 sizes, a punch impact star, a hit spark, a muzzle flash in 4 directions (down, up, left, right), a bullet in 4 directions, a bright laser bolt in 4 directions, a spent shell casing, a small smoke puff in 3 frames, a water splash in 3 frames.
+```
+**Cuando las tengas:** súbemelas aquí en el mismo orden (con la cuadrícula imperfecta no pasa nada, la corrijo yo). Después hago el sistema de armas completo: equiparlas, que se vean en la mano del personaje, daño y alcance distintos por arma, recargas, balas, retroceso y sonidos.
