@@ -11,7 +11,7 @@ export class Hud {
   private prompt!: HTMLDivElement;
   private log!: HTMLDivElement;
   private input!: HTMLInputElement;
-  private status!: HTMLDivElement;
+  private status!: HTMLImageElement;
   private mini!: HTMLCanvasElement;
   private miniBase?: ImageData;
   private toastTimer = 0;
@@ -22,13 +22,14 @@ export class Hud {
   constructor() {
     this.el.innerHTML = `
       <div class="hud-top">
+        <img class="hp-heart" src="assets/ui/heart.png" alt="" />
         <div class="hp"><div class="hp-fill"></div><span class="hp-text">100</span></div>
-        <div class="money">$ <span>0</span></div>
-        <div class="status off">offline</div>
+        <div class="money"><img src="assets/ui/cash.png" alt="" /><span>0</span></div>
+        <img class="status" src="assets/ui/signal_off.png" alt="offline" title="offline" />
       </div>
       <div class="zone"></div>
       <div class="prompt"></div>
-      <canvas class="mini" width="150" height="110"></canvas>
+      <div class="mini-wrap"><canvas class="mini" width="150" height="110"></canvas><img class="mini-compass" src="assets/ui/compass.png" alt="" /></div>
       <div class="zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="chat">
         <div class="log"></div>
@@ -41,7 +42,7 @@ export class Hud {
     this.prompt = this.el.querySelector(".prompt")!;
     this.log = this.el.querySelector(".log")!;
     this.input = this.el.querySelector(".chat input")!;
-    this.status = this.el.querySelector(".status")!;
+    this.status = this.el.querySelector<HTMLImageElement>(".status")!;
     this.mini = this.el.querySelector(".mini")!;
     this.input.addEventListener("focus", () => this.onFocusChange(true));
     this.input.addEventListener("blur", () => this.onFocusChange(false));
@@ -63,15 +64,20 @@ export class Hud {
 
   setHp(hp: number, max: number) {
     this.hp.style.width = `${Math.max(0, (hp / max) * 100)}%`;
-    this.hp.style.background = hp / max < 0.35 ? "#e5484d" : "#3fbf6f";
+    const f = hp / max;
+    this.hp.dataset.level = f < 0.35 ? "low" : f < 0.65 ? "mid" : "ok";
     this.hpText.textContent = String(Math.max(0, Math.round(hp)));
   }
   setMoney(m: number) { this.money.textContent = m.toLocaleString("en-US"); }
-  setOnline(on: boolean) { this.status.textContent = on ? "online" : "offline"; this.status.className = "status " + (on ? "on" : "off"); }
+  setOnline(on: boolean) {
+    this.status.src = `assets/ui/signal_${on ? "on" : "off"}.png`;
+    this.status.title = this.status.alt = on ? "online" : "offline";
+  }
   setPrompt(text: string | null) { this.prompt.textContent = text ?? ""; this.prompt.style.display = text ? "block" : "none"; }
 
   toastZone(name: string, safe: boolean) {
-    this.zone.innerHTML = `${name}${safe ? ' <small>SAFE ZONE</small>' : ""}`;
+    this.zone.innerHTML = `<span></span>${safe ? '<small><img src="assets/ui/shield.png" alt="" />SAFE ZONE</small>' : ""}`;
+    this.zone.querySelector("span")!.textContent = name;
     this.zone.classList.add("show");
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.zone.classList.remove("show"), 2600);

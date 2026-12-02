@@ -229,7 +229,7 @@ export class WorldScene extends Phaser.Scene {
 
     // doors & zones
     const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
-    this.hud.setPrompt(door ? `[E] ${door.label}` : null);
+    this.hud.setPrompt(door ? door.label : null);
     if (door && this.controls.consume("interact")) {
       if (this.net.online) this.net.send({ t: "door", id: door.id });
       else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }

@@ -77,6 +77,14 @@
 - Probado: 16 pruebas (todas las puertas alcanzables); capturas de los 13 interiores y 5 zonas exteriores sin errores.
 - No probado en móvil real. Los packs de exterior tienen piezas de estilo fantasía (lava, ruinas, torii) que no se usan.
 
+### HUD con gráficos propios (imagen 1 de la interfaz)
+- `raw/ui_hud.png` → `tools/extract_ui.py` lo corta en `client/public/assets/ui/*.png`.
+- Barra de vida con marco y corazón (verde / amarilla / roja según la vida), dinero con billete, icono de señal
+  online/offline, minimapa con marco y brújula, cartel de zona con escudo de zona segura, aviso [E] con tecla.
+  Se usa CSS `border-image` para que los marcos se estiren sin deformar las esquinas.
+- Probado en Chromium (ordenador y iPhone 13 horizontal), sin errores ni imágenes rotas. No probado en móvil real.
+- Faltan las imágenes 2-6 del prompt de interfaz (controles táctiles, chat, ventanas, iconos, logo).
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).
