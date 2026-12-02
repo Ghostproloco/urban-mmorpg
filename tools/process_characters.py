@@ -9,7 +9,7 @@ into a fixed-size frame anchored so that animations do not slide:
   * bodies: anchored at the feet (bottom centre of the torso)
   * heads : anchored at the chin (bottom centre)
 For every body frame we also store the neck point where the head is attached.
-Processes every raw/bodies_<name>.png and raw/heads_<name>.png.
+Bodies: see tools/build_body_parts.py (raw/parts_body_*.png). Heads: every raw/heads_<name>.png.
 Usage: python3 tools/process_characters.py raw client/public/assets/characters
 """
 import json, os, sys
@@ -178,11 +178,12 @@ def process_head(path, name, dst):
 def process(src, dst):
     import glob
     os.makedirs(dst, exist_ok=True)
-    meta = {"body": {"frameWidth": BODY_FRAME[0], "frameHeight": BODY_FRAME[1], "feet": BODY_FEET,
-                     "rows": BODY_ROWS, "dirs": DIRS, "list": [], "neck": {}},
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import build_body_parts          # bodies are assembled from raw/parts_body_*.png (hand-less, long-stripe outfit)
+    meta = {"body": build_body_parts.build(src, dst, verbose=False),
             "head": {"frameWidth": HEAD_FRAME[0], "frameHeight": HEAD_FRAME[1], "chin": HEAD_CHIN,
                      "rows": HEAD_ROWS, "dirs": DIRS, "list": []}}
-    for f in sorted(glob.glob(os.path.join(src, "bodies_*.png"))):
+    for f in sorted(glob.glob(os.path.join(src, "bodies_*.png"))):          # legacy whole-body sheets (none by default)
         name = os.path.basename(f)[7:-4]
         meta["body"]["neck"][name] = process_body(f, name, dst)
         meta["body"]["list"].append(name)

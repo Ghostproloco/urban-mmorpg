@@ -224,6 +224,19 @@
 - **Sistema nuevo (pendiente de las imágenes)**, estilo "ganis": cuerpo sin manos + cabeza + manos sueltas + arma como capas, y scripts de
   animación JSON (por fotograma: fila del cuerpo, posición/giro/profundidad de cada mano y del arma, efectos y sonidos). Prompt 18 de `ASSET_PROMPTS.md`.
 
+### Cuerpo nuevo por piezas integrado (2-dic)
+- Nuevo cuerpo **sin manos** (sudadera negra con franjas rojas largas) hecho con 4 hojas 4x4 de ChatGPT (`raw/parts_body_move_a/b`, `combat_a/b`),
+  ensamblado por `tools/build_body_parts.py`: iguala el tamaño de las hojas con el ancho del cuello, marcos de 80x72, **17 filas**
+  (idle, walk1-4, run1-3, attack, hold, sit, dead, hit, windup, thrust, aim, reload) y el punto del cuello de cada fotograma.
+- Se **borraron los 6 cuerpos antiguos** (y sus hojas en `raw/`); queda 1 cuerpo `default` con las 4 cabezas. Quien tuviera otro cuerpo guardado
+  pasa al nuevo sin error (`cleanLook`). La selección "Outfit" de la entrada y la tienda de ropa ahora solo tiene 1 opción.
+- `Character.ts`: al golpear ahora hay **preparar golpe (150 ms) → golpe (150 ms)**, y al recibir daño se ve la fila `hit`. Las filas `thrust`, `aim` y `reload`
+  están listas para el sistema de armas.
+- Probado: tipos, 32 pruebas (la de aspecto comprueba las filas y los puntos de cuello), y en navegador: andar, correr, secuencia windup→attack→idle,
+  y las 6 poses (parado, sentado, KO, golpeado, preparar, golpe) en las 4 direcciones, la entrada, la tienda de ropa y el móvil. Sin errores.
+- No probado: en el móvil real. A tamaño de juego el cuerpo mide ~50 px; las franjas de la manga en V al correr de frente se ven poco.
+- Pendiente: manos sueltas y armas (imágenes 3 a 6 de `ASSET_PROMPTS.md`, prompt 18) y el sistema de animación por piezas con ellas.
+
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
   y no siguen el formato de 12 filas. Hace falta recortarlas a mano o pedirlas de nuevo (prompt en ASSET_PROMPTS.md).

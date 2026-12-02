@@ -31,7 +31,8 @@ The first account registered with the file store becomes `admin`. With PostgreSQ
 raw/                     original sprite sheets (source of truth for graphics)
 tools/                   asset pipeline + map generation
   extract_tilesets.py    finds every sprite/tile on the tileset sheets (alpha + connected components)
-  process_characters.py  slices, cleans and aligns heads and bodies, computes neck anchors
+  process_characters.py  slices and aligns heads; calls build_body_parts.py for the body
+  build_body_parts.py    assembles the hand-less body from raw/parts_body_*.png (17 rows, neck anchors)
   build_world_assets.py  curated catalog -> game-ready ground tiles, objects, building kit + world.json
   contact_sheet.py       numbered overlay of every extracted piece (to curate new pieces)
   gen-map.ts             generates shared/maps/city.json from shared/src/city.ts
@@ -58,14 +59,18 @@ npm run assets         # re-extracts everything from raw/
 npm run map            # regenerates the city map
 ```
 
-### Add a new head or body
-1. Draw a sheet with the same layout: **4 columns (south, north, west, east)**;
-   heads have **8 rows** (neutral, blink, talk, angry, hurt, injured, unconscious, dead),
-   bodies have **12 rows** (idle, walk1-4, run1-3, attack, hold, sit, dead).
-2. Run `tools/process_characters.py` on it (change the output names `head_<name>.png` / `body_<name>.png`).
-3. Load it in `BootScene` as `head_<name>` / `body_<name>`; a player's `look` selects it.
-   Heads are attached at the per-frame neck point stored in `characters.json`, so new bodies
-   with different proportions still line up.
+### Heads and bodies
+**Heads:** draw a sheet with **4 columns (south, north, west, east)** and **8 rows** (neutral, blink, talk, angry,
+hurt, injured, unconscious, dead), save it as `raw/heads_<name>.png` and run `npm run assets`. A player's `look.head` selects it.
+
+**Body (hand-less, built from parts).** The body is assembled by `tools/build_body_parts.py` from four 4x4 sheets
+in `raw/` (columns = south, north, west, east): `parts_body_move_a.png` (idle, walk1-3), `parts_body_move_b.png`
+(walk4, run1-3), `parts_body_combat_a.png` (sit, knocked out, hit, wind-up) and `parts_body_combat_b.png` (swing,
+thrust, aim, reload). Sleeves end in a plain cuff: hands and weapons are separate pieces that animation scripts
+place on top. The script scales all sheets to one neck size, puts them in 80x72 frames (17 animation rows, see
+`ROWS`) and stores the neck attach point of every frame in `characters.json`, so heads always line up.
+Currently there is **one body** (`default`). More outfits need four more sheets each and a small change in
+`build_body_parts.py` to read them by name; the server only accepts bodies listed in `characters.json`.
 
 ### Add tiles, objects or building pieces
 1. Put the sheet in `raw/` and add its name to `SHEETS` in `extract_tilesets.py`.

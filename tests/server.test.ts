@@ -101,9 +101,11 @@ describe("appearance", () => {
   it("only accepts existing heads and bodies", async () => {
     process.env.PORT = "0";
     const meta = JSON.parse(readFileSync("client/public/assets/characters/characters.json", "utf8"));
-    expect(meta.body.list.length).toBeGreaterThanOrEqual(6);
+    expect(meta.body.list.length).toBeGreaterThanOrEqual(1);
+    expect(meta.body.list[0]).toBe("default");
     expect(meta.head.list.length).toBeGreaterThanOrEqual(4);
-    for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(48);
+    for (const r of ["idle", "walk1", "run1", "attack", "sit", "dead", "hit", "windup"]) expect(meta.body.rows).toContain(r);
+    for (const b of meta.body.list) expect(Object.keys(meta.body.neck[b]).length).toBe(meta.body.rows.length * 4);
   });
 });
 

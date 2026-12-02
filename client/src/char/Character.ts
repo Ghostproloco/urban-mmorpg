@@ -76,7 +76,7 @@ export class Character extends Phaser.GameObjects.Container {
   }
 
   playAttack() {
-    this.actionUntil = this.scene.time.now + 260;
+    this.actionUntil = this.scene.time.now + 300;     // 150 ms wind-up + 150 ms swing
   }
 
   /** Speech bubble (nine-slice of assets/ui/bubble.png, tail bottom-left) with the text inside. */
@@ -116,11 +116,15 @@ export class Character extends Phaser.GameObjects.Container {
     const d = DIRS.indexOf(this.dir);
     // ---- body row ----
     let row: string;
-    const a = now < this.actionUntil ? "attack" : this.anim;
+    const left = this.actionUntil - now;
+    const a: string = left > 0 ? (left > 150 ? "windup" : "attack")
+      : now < this.hurtUntil && (this.anim === "idle" || this.anim === "walk" || this.anim === "run") ? "hit" : this.anim;
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
       case "attack": row = "attack"; break;
+      case "windup": row = "windup"; break;
+      case "hit": row = "hit"; break;
       case "hold": row = "hold"; break;
       case "sit": row = "sit"; break;
       case "dead": row = "dead"; break;
@@ -132,7 +136,7 @@ export class Character extends Phaser.GameObjects.Container {
     let expr: HeadRow = "neutral";
     if (this.anim === "dead") expr = this.hp <= 0 ? "dead" : "unconscious";
     else if (now < this.hurtUntil) expr = "hurt";
-    else if (a === "attack") expr = "angry";
+    else if (a === "attack" || a === "windup") expr = "angry";
     else if (this.bubble && now < this.bubbleUntil && Math.floor(now / 160) % 2 === 0) expr = "talk";
     else if (this.hp < this.maxHp * 0.35) expr = "injured";
     if (now > this.nextBlink) { this.blinkUntil = now + 130; this.nextBlink = now + 2200 + Math.random() * 3800; }
