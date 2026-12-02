@@ -1,11 +1,15 @@
-import type { PlayerProfile } from "@urban/shared";
+import { WEAPONS, type PlayerProfile, type ServerMsg } from "@urban/shared";
 
 /** Player card. All text from players is inserted as textContent. */
 export class PlayerPanel {
   private backdrop = document.createElement("div");
   private content = document.createElement("div");
   private title = document.createElement("h2");
+  private mode: "profile" | "arsenal" = "profile";
   private profile: PlayerProfile | null = null;
+  private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
+  money = () => 0;
+  onWeapon: (op: "buy" | "equip" | "reload", id?: string) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   onFriend: (name: string) => void = () => {};
   onMessage: (name: string) => void = () => {};
@@ -25,7 +29,12 @@ export class PlayerPanel {
 
   isOpen() { return this.backdrop.classList.contains("open"); }
   close() { this.backdrop.classList.remove("open"); this.onOpenChange(false); }
-  showProfile(p: PlayerProfile) { this.profile = p; this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true); }
+  showProfile(p: PlayerProfile) { this.profile = p; this.mode = "profile"; this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true); }
+
+  showArsenal() { this.mode = "arsenal"; this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true); }
+  setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.mode === "arsenal" && this.isOpen()) this.render(); }
+  /** the wallet changed: refresh affordability in the arsenal */
+  refresh() { if (this.mode === "arsenal" && this.isOpen()) this.render(); }
 
   private button(text: string, action: () => void, className = "") {
     const b = document.createElement("button"); b.className = "panel-action " + className; b.textContent = text;
@@ -39,6 +48,7 @@ export class PlayerPanel {
   }
   private render() {
     this.content.replaceChildren();
+    if (this.mode === "arsenal") return this.renderArsenal();
     this.title.textContent = "PLAYER PROFILE";
     const p = this.profile; if (!p) return;
     const hero = document.createElement("div"); hero.className = "profile-hero";
@@ -61,4 +71,31 @@ export class PlayerPanel {
     this.content.append(actions);
   }
 
+
+  private renderArsenal() {
+    this.title.textContent = "ARSENAL";
+    const a = this.arsenal;
+    if (!a) { this.content.textContent = "Connecting to the city…"; return; }
+    const cur = WEAPONS[a.equipped];
+    const head = document.createElement("p"); head.className = "arsenal-ammo";
+    head.textContent = cur.kind === "gun" ? `${cur.name} · ${a.ammo}/${cur.magazine} rounds${a.reloadUntil > Date.now() ? " · reloading" : ""}` : `${cur.name} ready`;
+    const money = document.createElement("p"); money.className = "arsenal-money"; money.textContent = `Cash $${this.money().toLocaleString("en-US")}`;
+    const list = document.createElement("div"); list.className = "arsenal-list";
+    for (const w of Object.values(WEAPONS)) {
+      const row = document.createElement("div"); row.className = "arsenal-row";
+      const icon = document.createElement("img"); icon.src = `assets/weapons/${w.id === "fists" ? "knife" : w.id}_icon.png`; icon.alt = "";
+      if (w.id === "fists") icon.style.visibility = "hidden";
+      const meta = document.createElement("div");
+      const name = document.createElement("strong"); name.textContent = w.name;
+      const detail = document.createElement("small");
+      detail.textContent = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · ${w.range} range` : `melee · ${w.range} range`} · ${(1000 / w.cooldown).toFixed(1)}/s`;
+      meta.append(name, detail);
+      const owned = a.owned.includes(w.id), equipped = a.equipped === w.id;
+      const control = this.button(equipped ? "EQUIPPED" : owned ? "EQUIP" : `$${w.price}`, () => this.onWeapon(owned ? "equip" : "buy", w.id), equipped ? "selected" : "");
+      control.disabled = equipped || (!owned && this.money() < w.price);
+      row.append(icon, meta, control); list.append(row);
+    }
+    this.content.append(head, money, list);
+    if (cur.kind === "gun") this.content.append(this.button("RELOAD · R", () => this.onWeapon("reload"), "reload"));
+  }
 }

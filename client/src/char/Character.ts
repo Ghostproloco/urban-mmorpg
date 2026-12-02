@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Anim, Appearance, Dir } from "@urban/shared";
-import { DIRS } from "@urban/shared";
+import { DIRS, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { Held, type HeldMode } from "./Held";
 
 /** Layout data produced by tools/process_characters.py */
 export interface CharMeta {
@@ -35,6 +36,11 @@ export class Character extends Phaser.GameObjects.Container {
   private blinkUntil = 0;
   private hurtUntil = 0;
   private actionUntil = 0;    // attack animation lock
+  private attackStyle: WeaponStyle = "punch";
+  private held: Held;
+  private heldNorth = false;
+  weapon = "fists";
+  reloading = false;
   look: Appearance;
 
   playerName: string;
@@ -49,6 +55,8 @@ export class Character extends Phaser.GameObjects.Container {
     this.head = scene.add.sprite(0, 0, `head_${look.head}`, 0)
       .setOrigin(meta.head.chin[0] / meta.head.frameWidth, meta.head.chin[1] / meta.head.frameHeight);
     this.add([this.shadow, this.body_, this.head]);
+    this.held = new Held(scene);
+    this.add(this.held.objects);
     this.label = scene.add.text(x, y, name, {
       fontFamily: "Inter, system-ui, sans-serif", fontSize: "11px", color: isLocal ? "#ffe680" : "#ffffff",
       stroke: "#000000", strokeThickness: 3, resolution: 3,
@@ -75,9 +83,13 @@ export class Character extends Phaser.GameObjects.Container {
     this.scene.tweens.add({ targets: [this.body_, this.head], alpha: 0.4, yoyo: true, duration: 70, repeat: 1 });
   }
 
-  playAttack() {
-    this.actionUntil = this.scene.time.now + 300;     // 150 ms wind-up + 150 ms swing
+  /** Start an attack animation in the style of the weapon (punch/thrust/swing/shoot). */
+  playAttack(style: WeaponStyle = "punch") {
+    this.attackStyle = style;
+    this.actionUntil = this.scene.time.now + (style === "swing" ? 300 : style === "shoot" ? 280 : 260);
   }
+
+  setWeapon(id: string) { this.weapon = WEAPONS[id] ? id : "fists"; }
 
   /** Speech bubble (nine-slice of assets/ui/bubble.png, tail bottom-left) with the text inside. */
   say(text: string) {
@@ -117,13 +129,23 @@ export class Character extends Phaser.GameObjects.Container {
     // ---- body row ----
     let row: string;
     const left = this.actionUntil - now;
-    const a: string = left > 0 ? (left > 150 ? "windup" : "attack")
-      : now < this.hurtUntil && (this.anim === "idle" || this.anim === "walk" || this.anim === "run") ? "hit" : this.anim;
+    let a: string, mode: HeldMode = "hold", u = 0;
+    if (left > 0) {
+      if (this.attackStyle === "swing") {
+        if (left > 150) { a = "windup"; mode = "windup"; } else { a = "attack"; mode = "swing"; u = 1 - left / 150; }
+      } else if (this.attackStyle === "shoot") { a = "aim"; mode = "aim"; u = 1 - left / 280; }
+      else { a = "thrust"; mode = "thrust"; u = 1 - left / 260; }
+    } else if (this.reloading && this.weapon !== "fists" && this.anim === "idle") { a = "reload"; mode = "reload"; }
+    else if (now < this.hurtUntil && (this.anim === "idle" || this.anim === "walk" || this.anim === "run")) a = "hit";
+    else a = this.anim;
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
       case "attack": row = "attack"; break;
       case "windup": row = "windup"; break;
+      case "thrust": row = "thrust"; break;
+      case "aim": row = "aim"; break;
+      case "reload": row = "reload"; break;
       case "hit": row = "hit"; break;
       case "hold": row = "hold"; break;
       case "sit": row = "sit"; break;
@@ -136,7 +158,7 @@ export class Character extends Phaser.GameObjects.Container {
     let expr: HeadRow = "neutral";
     if (this.anim === "dead") expr = this.hp <= 0 ? "dead" : "unconscious";
     else if (now < this.hurtUntil) expr = "hurt";
-    else if (a === "attack" || a === "windup") expr = "angry";
+    else if (mode !== "hold" && mode !== "reload") expr = "angry";
     else if (this.bubble && now < this.bubbleUntil && Math.floor(now / 160) % 2 === 0) expr = "talk";
     else if (this.hp < this.maxHp * 0.35) expr = "injured";
     if (now > this.nextBlink) { this.blinkUntil = now + 130; this.nextBlink = now + 2200 + Math.random() * 3800; }
@@ -152,6 +174,17 @@ export class Character extends Phaser.GameObjects.Container {
     } else {
       this.head.setRotation(0);
       this.head.setPosition(nx, ny + NECK_OVERLAP);
+    }
+    // hands and weapon: drawn above the body, but behind the head when we only see the character's back
+    const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
+    const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
+    const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
+    this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld });
+    const north = this.dir === "north";
+    if (north !== this.heldNorth) {
+      this.heldNorth = north;
+      if (north) for (const o of this.held.objects) this.moveTo(o, this.getIndex(this.head));
+      else for (const o of this.held.objects) this.bringToTop(o);
     }
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);

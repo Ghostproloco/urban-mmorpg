@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
+import { WEAPONS } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -18,6 +19,7 @@ export class BootScene extends Phaser.Scene {
     });
     this.load.json("world", BASE + "world/world.json");
     this.load.json("chars", BASE + "characters/characters.json");
+    this.load.json("weapons", BASE + "weapons/weapons.json");
     // the live map comes from the server (admins may have edited it); the bundled one is the offline fallback
     this.load.json("map", `${session.httpUrl}/api/map`);
     this.load.on("loaderror", (f: Phaser.Loader.File) => {
@@ -36,6 +38,8 @@ export class BootScene extends Phaser.Scene {
     for (const h of chars.head.list) this.load.spritesheet(`head_${h}`, BASE + `characters/head_${h}.png`,
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     this.load.image("ui_bubble", "assets/ui/bubble.png");
+    for (const id of Object.keys(WEAPONS).filter((k) => k !== "fists")) this.load.image(`wp_${id}`, `assets/weapons/${id}.png`);
+    this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {

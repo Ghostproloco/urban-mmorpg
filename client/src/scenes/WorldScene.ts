@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, applyOps,
+  type Pickup, applyOps, WEAPONS,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -32,6 +32,10 @@ export class WorldScene extends Phaser.Scene {
   private hud!: Hud;
   private menu!: Menu;
   private panel!: PlayerPanel;
+  private ammo = 0;
+  private reloadUntil = 0;
+  private lastAttack = 0;
+  private predicted = false;
   private shopWin!: ShopWindow;
   private editor!: Editor;
   private admin = false;
@@ -88,6 +92,12 @@ export class WorldScene extends Phaser.Scene {
     this.menu = new Menu();
     this.panel = new PlayerPanel();
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
+    this.panel.money = () => this.money;
+    this.panel.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
+    const arsenalButton = document.createElement("button"); arsenalButton.className = "arsenal-button";
+    arsenalButton.setAttribute("aria-label", "Weapons"); arsenalButton.innerHTML = '<img src="assets/weapons/bat_icon.png" alt="" />';
+    arsenalButton.addEventListener("click", () => this.panel.showArsenal());
+    document.getElementById("hud")!.append(arsenalButton);
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
@@ -154,6 +164,7 @@ export class WorldScene extends Phaser.Scene {
     };
     // keys 1-8 = emotes
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
+      if (ev.key.toLowerCase() === "r" && this.controls.enabled && !this.panel.isOpen()) this.net.send({ t: "weapon", op: "reload" });
       if (!this.controls.enabled) return;
       const n = Number(ev.key);
       if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
@@ -233,7 +244,29 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
-      case "swing": (m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch)?.playAttack(); break;
+      case "arsenal": {
+        this.panel.setArsenal(m); this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
+        this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
+        const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
+        if (attack) {
+          attack.classList.toggle("armed", m.equipped !== "fists");
+          attack.style.setProperty("--held-icon", `url("assets/weapons/${m.equipped === "fists" ? "bat" : m.equipped}_icon.png")`);
+          attack.setAttribute("aria-label", `Attack with ${WEAPONS[m.equipped]?.name ?? "fists"}`);
+        }
+        break;
+      }
+      case "swing": {
+        const w = WEAPONS[m.weapon] ?? WEAPONS.fists;
+        const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
+        if (!(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
+        if (m.from === this.myId) this.predicted = false;
+        if (w.kind === "gun") {                                                       // tracer from the muzzle to where the shot stopped
+          const g = this.add.graphics().setDepth(1_000_025);
+          g.lineStyle(m.weapon === "laser" ? 3 : 2, m.weapon === "laser" ? 0x7dffe8 : 0xffe6a1, 0.9).lineBetween(m.x, m.y - 24, m.endX, m.endY - 24);
+          this.tweens.add({ targets: g, alpha: 0, duration: m.weapon === "laser" ? 160 : 90, onComplete: () => g.destroy() });
+        }
+        break;
+      }
       case "snap": {
         const seen = new Set<string>();
         for (const p of m.players) {
@@ -285,7 +318,7 @@ export class WorldScene extends Phaser.Scene {
         this.money = m.money; this.inv = m.inv;
         this.hud.setMoney(m.money);
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
-        this.menu.refresh(); this.shopWin.refresh();
+        this.menu.refresh(); this.shopWin.refresh(); this.panel.refresh();
         break;
       }
       case "hp": this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); this.floatText(this.player.x, this.player.y - 70, "+HP", "#ff8fb1"); break;
@@ -307,8 +340,6 @@ export class WorldScene extends Phaser.Scene {
         const ch = m.target === this.myId ? this.player : this.remotes.get(m.target)?.ch;
         if (ch) { ch.hp = m.hp; ch.flashHurt(); this.hitFx(ch.x, ch.y - 30, m.dmg); }
         if (m.target === this.myId) { this.hud.setHp(m.hp, this.player.maxHp); this.cameras.main.shake(90, 0.004); }
-        const attacker = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
-        attacker?.playAttack();
         break;
       }
       case "died": if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
@@ -344,6 +375,8 @@ export class WorldScene extends Phaser.Scene {
     }
     r.tx = p.x; r.ty = p.y;
     r.ch.hp = p.hp;
+    r.ch.setWeapon(p.weapon ?? "fists");
+    r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);
@@ -399,7 +432,10 @@ export class WorldScene extends Phaser.Scene {
         else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
       } else if (this.sitting) anim = "sit";
       if (this.controls.consume("attack")) {
-        p.playAttack();
+        const w = WEAPONS[p.weapon] ?? WEAPONS.fists, now = Date.now();
+        const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
+          && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z));
+        if (ready || !this.net.online) { this.lastAttack = now; this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack" });
       }
       if (this.controls.consume("sit")) this.sitting = !this.sitting;

@@ -13,6 +13,7 @@ export type ClientMsg =
   | { t: "chat"; text: string }
   | { t: "attack" }
   | { t: "profile"; id: string }
+  | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
   | { t: "door"; id: string }
   | { t: "sit" }
   | { t: "emote"; e: number }
@@ -38,13 +39,14 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
-  tag?: string;
+  tag?: string; weapon?: string; reloading?: boolean;
 }
 
 export type ServerMsg =
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
-  | { t: "swing"; from: string }
+  | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
+  | { t: "swing"; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }
   | { t: "snap"; time: number; players: SnapPlayer[] }
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }

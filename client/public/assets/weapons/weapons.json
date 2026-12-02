@@ -1,0 +1,129 @@
+{
+ "weapons": {
+  "bat": {
+   "w": 30,
+   "h": 8,
+   "grip": [
+    3,
+    4
+   ],
+   "kind": "melee"
+  },
+  "wrench": {
+   "w": 24,
+   "h": 9,
+   "grip": [
+    3,
+    5
+   ],
+   "kind": "melee"
+  },
+  "sword": {
+   "w": 32,
+   "h": 10,
+   "grip": [
+    6,
+    4
+   ],
+   "kind": "melee"
+  },
+  "pan": {
+   "w": 22,
+   "h": 8,
+   "grip": [
+    2,
+    3
+   ],
+   "kind": "melee"
+  },
+  "skateboard": {
+   "w": 26,
+   "h": 9,
+   "grip": [
+    3,
+    2
+   ],
+   "kind": "melee"
+  },
+  "knife": {
+   "w": 17,
+   "h": 5,
+   "grip": [
+    3,
+    2
+   ],
+   "kind": "melee"
+  },
+  "pistol": {
+   "w": 14,
+   "h": 10,
+   "grip": [
+    4,
+    6
+   ],
+   "kind": "gun"
+  },
+  "revolver": {
+   "w": 17,
+   "h": 9,
+   "grip": [
+    4,
+    5
+   ],
+   "kind": "gun"
+  },
+  "smg": {
+   "w": 17,
+   "h": 12,
+   "grip": [
+    4,
+    6
+   ],
+   "kind": "gun"
+  },
+  "shotgun": {
+   "w": 34,
+   "h": 9,
+   "grip": [
+    10,
+    4
+   ],
+   "kind": "gun"
+  },
+  "rifle": {
+   "w": 34,
+   "h": 13,
+   "grip": [
+    9,
+    7
+   ],
+   "kind": "gun"
+  },
+  "laser": {
+   "w": 17,
+   "h": 10,
+   "grip": [
+    6,
+    6
+   ],
+   "kind": "gun"
+  }
+ },
+ "hands": {
+  "frame": 16,
+  "poses": [
+   "open",
+   "fist",
+   "grip_v",
+   "grip_h",
+   "trigger",
+   "cup"
+  ],
+  "views": [
+   "south",
+   "north",
+   "west",
+   "east"
+  ]
+ }
+}

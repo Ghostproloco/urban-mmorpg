@@ -2,7 +2,7 @@
 import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, PUNCH_COOLDOWN, PUNCH_DAMAGE, PUNCH_RANGE, RESPAWN_MS, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
   pointInRect, validateMove,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -21,6 +21,8 @@ export class Player {
   lastPunch = 0;
   joined = Date.now(); sessionStarted = Date.now(); playSeconds = 0;
   kills = 0; deaths = 0;
+  weapons: string[] = [...START_WEAPONS]; equipped = DEFAULT_WEAPON;
+  ammo: Record<string, number> = {}; reloadUntil = 0;
   lastChat = 0;
   lastEmote = 0;
   deadUntil = 0;
@@ -36,7 +38,8 @@ export class Player {
     this.x = x; this.y = y;
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
-  snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag }; }
+  snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
+    weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -99,6 +102,7 @@ export class Game {
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
+    this.arsenal(p);
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
@@ -115,7 +119,7 @@ export class Game {
 
   private save(p: Player) {
     if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look,
-      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed() }).catch(() => {});
+      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped }).catch(() => {});
   }
   saveAll() { for (const p of this.players.values()) this.save(p); }
 
@@ -126,6 +130,7 @@ export class Game {
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
       case "profile": return void this.onProfile(p, m.id);
+      case "weapon": return this.onWeapon(p, m.op, m.id);
       case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
       case "collect": return this.onCollect(p, m.id);
@@ -344,30 +349,76 @@ export class Game {
     } catch (e) { console.error("profile", e); }
   }
 
+  // ------------------------------------------------------------------ weapons
+  private ammoOf(p: Player, id: string) { return p.ammo[id] ?? WEAPONS[id]?.magazine ?? 0; }
+
+  private arsenal(p: Player) {
+    p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, p.equipped), reloadUntil: p.reloadUntil });
+  }
+
+  private onWeapon(p: Player, op: string, id: unknown) {
+    if (p.deadUntil) return;
+    if (op === "reload") {
+      const cur = WEAPONS[p.equipped];
+      if (!cur || cur.kind !== "gun" || this.ammoOf(p, cur.id) >= cur.magazine || p.reloadUntil) return;
+      p.reloadUntil = Date.now() + cur.reload;
+      this.arsenal(p);
+      setTimeout(() => {
+        if (!this.players.has(p.id) || p.equipped !== cur.id || !p.reloadUntil) return;
+        p.ammo[cur.id] = cur.magazine; p.reloadUntil = 0; this.arsenal(p);
+      }, cur.reload);
+      return;
+    }
+    const w = typeof id === "string" ? WEAPONS[id] : undefined;
+    if (!w) return;
+    if (op === "buy") {
+      if (p.weapons.includes(w.id) || p.money < w.price) return;
+      p.money -= w.price; p.weapons.push(w.id);
+      this.wallet(p); this.arsenal(p); this.save(p);
+    } else if (op === "equip" && p.weapons.includes(w.id) && p.equipped !== w.id) {
+      p.equipped = w.id; p.reloadUntil = 0;        // switching cancels a reload; each gun keeps its own ammo
+      this.arsenal(p); this.save(p);
+    }
+  }
+
   private onAttack(p: Player) {
     const now = Date.now();
-    if (p.deadUntil || now - p.lastPunch < PUNCH_COOLDOWN) return;
+    const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
+    if (p.deadUntil || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
+    if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     p.lastPunch = now;
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
+    if (w.kind === "gun") { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
-    this.broadcastNear(p.x, p.y, { t: "swing", from: p.id });      // so everybody sees the swing, hit or miss
     let best: Player | null = null, bestD = Infinity;
     for (const o of this.players.values()) {
       if (o === p || o.deadUntil || this.inSafeZone(o.x, o.y)) continue;
       const dx = o.x - p.x, dy = o.y - p.y;
+      const forward = dx * fx + dy * fy;
+      const lateral = Math.abs(dx * fy - dy * fx);
       const d = Math.hypot(dx, dy);
-      if (d > PUNCH_RANGE) continue;
-      if (dx * fx + dy * fy < -4) continue;           // must be in front
+      if (d > w.range || forward < 0 || lateral > w.tolerance) continue;
+      if (w.kind === "gun") {                         // bullets stop at walls
+        let blocked = false;
+        for (let step = 18; step < d - 15; step += 18) {
+          if (this.world.playerBlocked(p.x + dx * step / d, p.y + dy * step / d)) { blocked = true; break; }
+        }
+        if (blocked) continue;
+      }
       if (d < bestD) { best = o; bestD = d; }
     }
+    // everybody near sees the attack, hit or miss; the end point is where the shot stops
+    this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
+      endX: best?.x ?? p.x + fx * w.range, endY: best?.y ?? p.y + fy * w.range });
     if (!best) return;
-    best.hp = Math.max(0, best.hp - PUNCH_DAMAGE);
+    const dmg = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage;
+    best.hp = Math.max(0, best.hp - dmg);
     // knockback, validated against collision
     const kb = this.world.move(best.x, best.y, fx * 14, fy * 14);
     best.x = kb.x; best.y = kb.y; best.lastMoveAt = Date.now();
     best.conn.send({ t: "correct", x: best.x, y: best.y, seq: -1 });
-    this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg: PUNCH_DAMAGE, hp: best.hp });
+    this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg, hp: best.hp });
     if (best.hp <= 0) { p.kills++; this.kill(best); }
   }
 

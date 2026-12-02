@@ -3,9 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["shared", "client", "server"],
+  "workspaces": [
+    "shared",
+    "client",
+    "server"
+  ],
   "scripts": {
-    "assets": "python3 tools/extract_tilesets.py raw out/extracted && python3 tools/process_characters.py raw client/public/assets/characters && python3 tools/build_world_assets.py out/extracted client/public/assets/world",
+    "assets": "python3 tools/extract_tilesets.py raw out/extracted && python3 tools/process_characters.py raw client/public/assets/characters && python3 tools/build_world_assets.py out/extracted client/public/assets/world && python3 tools/build_weapon_parts.py raw client/public/assets/weapons",
     "map": "npx tsx tools/gen-map.ts",
     "dev:client": "npm -w client run dev",
     "dev:server": "npm -w server run dev",

@@ -250,3 +250,11 @@
 - Fase 6: sonido, lluvia, partículas, panel de admin web, optimización, despliegue.
 - Faltan gráficos: ver `ASSET_PROMPTS.md` (muebles de interior, sombreros, armas, NPCs, coches, muelle).
 - La fuente del letrero y nombres es del sistema; se puede cambiar por una pixel art libre.
+
+## Armas por piezas (manos + arma separadas)
+- Hecho: 13 armas (`shared/src/weapons.ts`: puños, cuchillo gratis; sartén, bate, skate, llave, espada; pistola, láser, escopeta, revólver, subfusil, rifle). Estilos: golpe, tajo (windup→swing con estela), estocada, disparo (retroceso + fogonazo + trazador). Servidor valida cooldown, munición, recarga (R), zona segura, alcance, muros; columnas `weapons`/`equipped` en BD.
+- Cliente: `client/src/char/Held.ts` dibuja manos (`hands.png`) y arma (`wp_<id>`) sobre el cuerpo sin manos, en los puños de cada fotograma. Botón de arsenal (HUD) con compra/equipar/recargar.
+- Piezas: `npm run assets` (`tools/build_weapon_parts.py`) desde `raw/parts_hands.png`, `parts_weapons_melee.png`, `parts_weapons_guns.png`.
+- Probado: tsc, vitest (32), build, navegador (Playwright): panel de arsenal, bate/espada/pistola/rifle/escopeta en 4 direcciones.
+- NO probado: iPhone real, PostgreSQL con las columnas nuevas, ataque con servidor (solo animación local), tests de servidor de armas.
+- Pendiente: afinar anclas de manos (`ANCHORS` en Held.ts) viendo el juego; imagen 6 (efectos); las vistas frente/espalda de las pistolas se giran desde el lado.
