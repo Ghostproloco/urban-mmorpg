@@ -107,7 +107,8 @@ img.status { width: 22px; height: auto; padding: 0; background: none; image-rend
 #joy.on { background-image: url(/assets/ui/joy_base_on.png); }
 #joy-knob { left: 41px; top: 42px; width: 46px; height: 46px; background: url(/assets/ui/joy_knob.png) center / contain no-repeat; image-rendering: pixelated; }
 #joy.on #joy-knob { background-image: url(/assets/ui/joy_knob_on.png); }
-#btns { display: block; width: 190px; height: 170px; }
+#btns { display: block; width: 190px; height: 170px; pointer-events: none; }
+#btns .tb { pointer-events: auto; }
 #btns .tb { position: absolute; width: 62px; height: 62px; padding: 0; border: 0; border-radius: 50%; background: center / contain no-repeat; image-rendering: pixelated; font-size: 0; }
 #btns .b-punch { right: 0; bottom: 0; width: 80px; height: 80px; background-image: url(/assets/ui/btn_punch.png); }
 #btns .b-punch.down { background-image: url(/assets/ui/btn_punch_on.png); }
@@ -144,3 +145,46 @@ img.status { width: 22px; height: auto; padding: 0; background: none; image-rend
 .emote-picker button { width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 .emote-picker img { width: 100%; image-rendering: pixelated; }
 @media (orientation: landscape) and (max-height: 500px) { .chat { width: 38vw; } .chat .log { min-height: 40px; max-height: 60px; } .chat-tabs button { width: 40px; height: 22px; } }
+
+/* ---------- menu window (raw/ui_windows.png) ---------- */
+.menu-btn { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 168px); right: 14px; width: 48px; height: 48px; padding: 0; border: 0;
+  background: url(/assets/ui/btn_bag.png) center / contain no-repeat; image-rendering: pixelated; }
+.menu-btn:active { background-image: url(/assets/ui/btn_bag_on.png); }
+#hud.no-minimap .mini-wrap { display: none; } #hud.no-chat .chat { display: none; }
+.menu { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(4, 5, 9, .55); place-items: center; padding: 12px; }
+.menu.open { display: grid; }
+.menu-win { position: relative; width: min(560px, 100%); height: min(400px, calc(100vh - 24px)); padding: 54px 26px 22px 140px;
+  border-image: url(/assets/ui/win_panel.png) 50 44 34 44 fill / 50px 44px 34px 44px stretch; image-rendering: pixelated; color: var(--text); }
+.menu-title { position: absolute; top: 9px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 17px; letter-spacing: .06em; color: #fff3cf; text-shadow: 0 2px 0 #000; }
+.menu-close { position: absolute; top: -10px; right: -10px; width: 40px; height: 40px; padding: 0; border: 0; background: url(/assets/ui/win_close.png) center / contain no-repeat; image-rendering: pixelated; }
+.menu-close:hover, .menu-close:active { background-image: url(/assets/ui/win_close_on.png); }
+.menu-tabs { position: absolute; left: 22px; top: 56px; display: flex; flex-direction: column; gap: 6px; }
+.wtab { width: 104px; height: 38px; padding: 0; border: 0; background: center / contain no-repeat; image-rendering: pixelated; }
+.wtab-bag { background-image: url(/assets/ui/wtab_bag.png); } .wtab-fight { background-image: url(/assets/ui/wtab_fight.png); }
+.wtab-people { background-image: url(/assets/ui/wtab_people.png); } .wtab-trophy { background-image: url(/assets/ui/wtab_trophy.png); }
+.wtab-gear { background-image: url(/assets/ui/wtab_gear.png); }
+.wtab.on { filter: brightness(1.35) drop-shadow(0 0 4px #3fbf6f); transform: translateX(4px); }
+.wtab-bag.on { background-image: url(/assets/ui/wtab_bag_on.png); filter: none; }
+.menu-body { height: 100%; overflow-y: auto; font-size: 14px; padding: 6px 8px; background: rgba(10, 12, 18, .62); border-radius: 8px; }
+.menu-body .muted { color: var(--muted); font-size: 13px; }
+.bag-money { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #b8f5b8; margin-bottom: 8px; }
+.bag-money img { width: 26px; image-rendering: pixelated; }
+.slots { display: grid; grid-template-columns: repeat(4, 54px); gap: 6px; }
+.slot { width: 54px; height: 54px; background: url(/assets/ui/slot.png) center / contain no-repeat; image-rendering: pixelated; }
+.slot.locked { background-image: url(/assets/ui/slot_lock.png); }
+.keys { border-collapse: collapse; width: 100%; } .keys td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.keys td:first-child { color: var(--accent); font-weight: 700; white-space: nowrap; }
+kbd { background: #2b3245; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+.people { margin: 4px 0; padding-left: 18px; }
+.set { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; cursor: pointer; }
+.set input { display: none; }
+.set i { width: 50px; height: 31px; background: url(/assets/ui/toggle_off.png) center / contain no-repeat; image-rendering: pixelated; }
+.set input:checked + i { background-image: url(/assets/ui/toggle_on.png); }
+.ui-btn { display: block; margin: 14px auto 0; width: 170px; height: 42px; border: 0; padding: 0 0 4px; font-weight: 800; font-size: 15px; color: #fff;
+  background: url(/assets/ui/btn_dark.png) center / 100% 100% no-repeat; image-rendering: pixelated; text-shadow: 0 1px 0 #000; }
+.ui-btn.red { background-image: url(/assets/ui/btn_red.png); } .ui-btn.red:active { background-image: url(/assets/ui/btn_red_on.png); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .menu-btn { top: calc(max(8px, env(safe-area-inset-top)) + 140px); width: 42px; height: 42px; }
+  .menu-win { height: calc(100vh - 20px); padding: 50px 20px 18px 132px; }
+  .wtab { width: 96px; height: 34px; } .menu-tabs { gap: 3px; top: 52px; }
+}

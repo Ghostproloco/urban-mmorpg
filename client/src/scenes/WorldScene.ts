@@ -7,6 +7,7 @@ import { Character, type CharMeta } from "../char/Character";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
+import { Menu, type Settings } from "../ui/Menu";
 import { Net } from "../net/Net";
 import { session } from "../session";
 
@@ -23,6 +24,8 @@ export class WorldScene extends Phaser.Scene {
   private player!: Character;
   private controls!: Controls;
   private hud!: Hud;
+  private menu!: Menu;
+  private money = 0;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -67,6 +70,18 @@ export class WorldScene extends Phaser.Scene {
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
     this.hud.onZoom = (d) => this.zoomBy(d);
+    this.menu = new Menu();
+    this.menu.money = () => this.money;
+    this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.label.text);
+    this.menu.onlineUrl = `${session.httpUrl}/api/health`;
+    this.menu.onOpenChange = (open) => { this.controls.enabled = !open; };
+    this.menu.onSettings = (s) => this.applySettings(s);
+    this.menu.onLogout = () => {
+      try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
+      this.net.close();
+      location.reload();
+    };
+    this.applySettings(this.menu.settings);
     this.hud.onEmote = (e) => {
       if (this.net.online) this.net.send({ t: "emote", e });
       else this.player.showEmote(e);
@@ -170,6 +185,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.label.setText(p.name);
     this.hud.setHp(p.hp, p.maxHp);
     this.hud.setMoney(p.money);
+    this.money = p.money;
   }
 
   private syncSelf(p: SnapPlayer) {
@@ -181,6 +197,7 @@ export class WorldScene extends Phaser.Scene {
     let r = this.remotes.get(p.id);
     if (!r) {
       r = { ch: new Character(this, p.x, p.y, p.name, p.look, this.chars), tx: p.x, ty: p.y };
+      r.ch.label.setVisible(this.menu.settings.names);
       this.remotes.set(p.id, r);
     }
     r.tx = p.x; r.ty = p.y;
@@ -278,12 +295,20 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private applySettings(s: Settings) {
+    this.player.label.setVisible(s.names);
+    for (const r of this.remotes.values()) r.ch.label.setVisible(s.names);
+    const hud = document.getElementById("hud")!;
+    hud.classList.toggle("no-minimap", !s.minimap);
+    hud.classList.toggle("no-chat", !s.chat);
+  }
+
   private updateDayNight() {
     const t = ((Date.now() + this.serverTimeOffset) % DAY_LENGTH_MS) / DAY_LENGTH_MS; // 0..1, 0 = midnight
     // night factor: 1 at midnight, 0 during the day, smooth dusk/dawn
     const n = Phaser.Math.Clamp((Math.cos(t * Math.PI * 2) + 0.25) / 1.05, 0, 1);
     const interior = !!this.currentRoom;
-    const night = interior ? 0 : n;
+    const night = interior || !this.menu.settings.night ? 0 : n;
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
     this.renderer_.setNight(night);
   }

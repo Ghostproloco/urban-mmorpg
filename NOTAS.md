@@ -93,7 +93,13 @@
   (selector). El servidor los valida (0-7, entero, 1 cada 0,7 s) y los envía a los jugadores cercanos.
 - Probado: 2 jugadores (ordenador + iPhone simulado), mensaje con bocadillo, emote por tecla y por selector, ambos los ven;
   prueba automática de emotes en el servidor (17 pruebas). No probado en móvil real.
-- Faltan las imágenes 4-6 (ventanas, iconos, logo).
+- Imagen 4 (`raw/ui_windows.png`): **menú del juego** (`client/src/ui/Menu.ts`), se abre con la mochila (arriba a la
+  derecha) o con I / Tab; Esc o la X lo cierran; mientras está abierto el personaje no se mueve.
+  Pestañas: mochila (16 huecos vacíos, 4 bloqueados, dinero), controles (ayuda), jugadores (conectados según
+  `/api/health` + cercanos), clasificación (próximamente) y ajustes (nombres, minimapa, chat, día/noche; se guardan
+  en el navegador) con botón de cerrar sesión. Recortadas también ranuras de rareza, botones y tooltip para el inventario.
+- Probado: ordenador + iPhone simulado, abrir/cerrar, pestañas, ajustes aplicados, no se mueve con el menú abierto.
+- Faltan las imágenes 5-6 (iconos, logo).
 
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
