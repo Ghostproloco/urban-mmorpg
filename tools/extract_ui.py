@@ -79,3 +79,38 @@ for sheet, names in SHEETS.items():
         al = np.array(im); al[..., 3] = np.where(al[..., 3] > 128, 255, 0)
         Image.fromarray(al).save(f"client/public/assets/ui/{names[k]}.png")
         print(names[k], im.size)
+
+
+# ---- icon grids: detected automatically, named in reading order ----
+ICONS = {
+    "ui_icons": ("icon", ["bag", "shirt", "cap", "shopbag", "map", "friends", "gang", "key",
+                          "missions", "briefcase", "trophy", "gear", "sound", "mute", "bell", "user",
+                          "logout", "lock", "plus", "trash", "gift", "energy", "star", "coin",
+                          "cash", "diamond", "tools", "dumbbell", "basketball", "skateboard", "spray", "city",
+                          "shop", "house", "court", "bench", "lamp", "tree", "cone", "safe"]),
+    "ui_icons_framed": ("iconf", ["bag", "shirt", "cap", "shopbag", "map", "friends",
+                                  "gang", "key", "missions", "briefcase", "trophy", "gear",
+                                  "sound", "mute", "bell", "user", "logout", "lock",
+                                  "plus", "trash", "gift", "energy", "star", "coin", "cash", "diamond"]),
+}
+ICON_PX = 64
+for sheet, (prefix, names) in ICONS.items():
+    a = np.array(Image.open(f"raw/{sheet}.png").convert("RGBA"))
+    m = ndimage.binary_fill_holes(a[..., 3] > 200)
+    lab, n = ndimage.label(m)
+    found = []
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        if (lab[sl] == i + 1).sum() > 1500:
+            found.append((round(sl[0].start / 200), sl[1].start, sl, i + 1))
+    found.sort()
+    assert len(found) == len(names), (sheet, len(found))
+    for (_, _, sl, lid), name in zip(found, names):
+        crop = a[sl].copy()
+        keep = ndimage.binary_fill_holes(lab[sl] == lid)
+        crop[..., 3] = np.where(keep, 255, 0)
+        im = Image.fromarray(crop)
+        k = ICON_PX / max(im.size)
+        im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        al = np.array(im); al[..., 3] = np.where(al[..., 3] > 128, 255, 0)
+        Image.fromarray(al).save(f"client/public/assets/ui/{prefix}_{name}.png")
+    print(sheet, len(names), "icons")

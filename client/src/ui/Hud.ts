@@ -14,6 +14,8 @@ export class Hud {
   private status!: HTMLImageElement;
   private mini!: HTMLCanvasElement;
   private miniBase?: ImageData;
+  private pois: { x: number; y: number; icon: string }[] = [];
+  private icons: Record<string, HTMLImageElement> = {};
   private toastTimer = 0;
   onChat: (text: string) => void = () => {};
   onFocusChange: (typing: boolean) => void = () => {};
@@ -131,6 +133,15 @@ export class Hud {
         img.data[k] = c >> 16; img.data[k + 1] = (c >> 8) & 255; img.data[k + 2] = c & 255; img.data[k + 3] = 255;
       }
     this.miniBase = img;
+    // points of interest: an icon per important door / zone
+    const byLabel: Record<string, string> = { Hospital: "plus", "City Bank": "safe", "Iron Gym": "dumbbell", "Clothing Store": "shopbag",
+      Cafe: "shop", Restaurant: "shop", "Night Diner": "shop", "Gang HQ": "gang", "Bait Shop": "shop", "Neon Club": "star" };
+    const byZone: Record<string, string> = { "Sunset Park": "court", Skatepark: "skateboard", "Maple Residences": "house",
+      "Oak Hill Residences": "house", "Player Housing": "key", "Central Plaza": "city" };
+    this.pois = [];
+    for (const d of map.doors) if (byLabel[d.label]) this.pois.push({ x: d.rect.x + d.rect.w / 2, y: d.rect.y, icon: byLabel[d.label] });
+    for (const z of map.zones) if (byZone[z.name]) this.pois.push({ x: z.x + z.w / 2, y: z.y + z.h / 2, icon: byZone[z.name] });
+    for (const p of this.pois) if (!this.icons[p.icon]) { const im = new Image(); im.src = `assets/ui/icon_${p.icon}.png`; this.icons[p.icon] = im; }
     this.miniScale = { sx, sy, tile: map.tile, cityW };
   }
   private miniScale = { sx: 1, sy: 1, tile: 48, cityW: 1 };
@@ -139,6 +150,13 @@ export class Hud {
     if (!this.miniBase) return;
     const ctx = this.mini.getContext("2d")!;
     ctx.putImageData(this.miniBase, 0, 0);
+    const S = 10;
+    for (const p of this.pois) {
+      const im = this.icons[p.icon];
+      if (!im?.complete || !im.naturalWidth) continue;
+      const mx = p.x / this.miniScale.tile / this.miniScale.sx, my = p.y / this.miniScale.tile / this.miniScale.sy;
+      ctx.drawImage(im, Math.round(mx - S / 2), Math.round(my - S / 2), S, S);
+    }
     const { sx, sy, tile, cityW } = this.miniScale;
     const toMini = (x: number, y: number) => [x / tile / sx, y / tile / sy];
     ctx.fillStyle = "#4cc3ff";

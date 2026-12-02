@@ -99,7 +99,11 @@
   `/api/health` + cercanos), clasificación (próximamente) y ajustes (nombres, minimapa, chat, día/noche; se guardan
   en el navegador) con botón de cerrar sesión. Recortadas también ranuras de rareza, botones y tooltip para el inventario.
 - Probado: ordenador + iPhone simulado, abrir/cerrar, pestañas, ajustes aplicados, no se mueve con el menú abierto.
-- Faltan las imágenes 5-6 (iconos, logo).
+- Imagen 5 (`raw/ui_icons.png` 40 iconos sin marco + `raw/ui_icons_framed.png` 26 con marco): se detectan solos
+  y se guardan como `icon_<nombre>.png` / `iconf_<nombre>.png`. Usados en el minimapa (tiendas, hospital, banco, gimnasio,
+  discoteca, sede de banda, pista, skatepark, barrios, plaza) y en el menú (títulos, controles, ajustes, jugadores, cerrar sesión).
+  Los iconos con marco y los de ropa/gorra/llave/misiones quedan listos para inventario, tiendas y misiones.
+- Probado en Chromium sin errores. Falta la imagen 6 (logo y pantalla de inicio).
 
 ### Imágenes guardadas en `raw/` sin integrar todavía
 - `pack_suits_1..4.png`: trajes en grupos, pero cada hoja tiene un formato distinto (4, 6 u 8 filas, varios personajes por hoja)
