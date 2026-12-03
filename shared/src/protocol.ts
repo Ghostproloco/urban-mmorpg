@@ -45,6 +45,7 @@ export interface SnapPlayer {
 }
 
 export type ServerMsg =
+  | { t: "work"; from: string; until: number }
   | { t: "adminstate"; noclip: boolean; speed: number; scale: number }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }

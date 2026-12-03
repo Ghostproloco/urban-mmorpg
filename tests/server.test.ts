@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
+
+afterEach(()=>vi.useRealTimers());
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
 const map = JSON.parse(readFileSync("shared/maps/city.json", "utf8")) as MapData;
@@ -206,6 +208,7 @@ describe("economy (server-authoritative)", () => {
   });
 
   it("trash pays only after selling at the recycling depot", () => {
+    vi.useFakeTimers();
     const { game, p } = make();
     const [item] = [...game.pickups.values()];
     at(p, item.x + 300, item.y);
@@ -214,6 +217,8 @@ describe("economy (server-authoritative)", () => {
     at(p, item.x, item.y);
     game.handle(p, { t: "collect", id: item.id });
     game.handle(p, { t: "collect", id: item.id });
+    expect(p.inv.trash_bag).toBeUndefined();
+    vi.advanceTimersByTime(650);
     expect(p.money).toBe(250); expect(p.inv.trash_bag).toBe(1);
     expect(p.snap().carry).toBe("trashpick");
     game.handle(p,{t:"selltrash"});expect(p.money).toBe(250);
@@ -221,6 +226,26 @@ describe("economy (server-authoritative)", () => {
     game.handle(p,{t:"selltrash"});expect(p.money).toBe(265);expect(p.inv.trash_bag).toBeUndefined();
     p.lastEcon=0;game.handle(p,{t:"selltrash"});expect(p.money).toBe(265);
     game.stop();
+  });
+
+  it("reserves trash while collecting, cancels out of range, and releases it",()=>{
+    vi.useFakeTimers();
+    const {game,p}=make();const item=[...game.pickups.values()][0];at(p,item.x,item.y);
+    const other=new Player("collector2","CollectorTwo",{head:"default",body:"default"},fakeConn(),item.x,item.y,null);game.join(other);
+    game.handle(p,{t:"collect",id:item.id});game.handle(other,{t:"collect",id:item.id});
+    expect(p.picking?.id).toBe(item.id);expect(other.picking).toBeNull();
+    p.x+=200;vi.advanceTimersByTime(650);
+    expect(p.inv.trash_bag).toBeUndefined();expect(game.pickups.has(item.id)).toBe(true);
+    game.handle(other,{t:"collect",id:item.id});vi.advanceTimersByTime(650);
+    expect(other.inv.trash_bag).toBe(1);expect(game.pickups.has(item.id)).toBe(false);game.stop();
+  });
+
+  it("expires pizza jobs on the server without an attempted delivery",()=>{
+    const {game,p,c}=make();at(p,food.x,food.y);game.handle(p,{t:"job",shop:food.id});
+    p.delivery!.until=Date.now()-1;
+    (game as unknown as {expireDeliveries():void}).expireDeliveries();
+    expect(p.delivery).toBeNull();expect(p.snap().carry).toBeUndefined();
+    expect(c.got.some(m=>m.t==="job" && !m.target)).toBe(true);
   });
 
   it("pizza delivery pays at the target, rejects instant teleports", () => {

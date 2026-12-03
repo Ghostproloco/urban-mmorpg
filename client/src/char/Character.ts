@@ -36,6 +36,7 @@ export class Character extends Phaser.GameObjects.Container {
   private nextBlink = 0;
   private blinkUntil = 0;
   private hurtUntil = 0;
+  private pickupUntil = 0;
   private actionUntil = 0;    // attack animation lock
   private attackStyle: WeaponStyle = "punch";
   private held: Held;
@@ -96,6 +97,8 @@ export class Character extends Phaser.GameObjects.Container {
     this.actionUntil = this.scene.time.now + (style === "swing" ? 300 : style === "shoot" ? 280 : 260);
   }
 
+  playPickup(ms:number){this.pickupUntil=this.scene.time.now+ms;}
+
   setWeapon(id: string) { this.weapon = WEAPONS[id] ? id : "fists"; }
   muzzleWorld(): [number, number] | null {
     return this.muzzle ? [this.x + this.muzzle[0] * this.scaleX, this.y + this.muzzle[1] * this.scaleY] : null;
@@ -150,6 +153,7 @@ export class Character extends Phaser.GameObjects.Container {
     else a = this.anim;
     if (this.anim === "idle" && WEAPONS[this.weapon]?.kind === "gun" && a === "idle") a = "aim";
     if(this.carry && this.anim==="idle") a="aim";
+    if(now<this.pickupUntil && this.carry==="trashpick") a="thrust";
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
@@ -192,7 +196,7 @@ export class Character extends Phaser.GameObjects.Container {
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
     const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
     this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry });
-    this.work.update(this.carry,this.dir,ny-idleNeck[1],left>0?Math.sin((1-left/260)*Math.PI):0,showHeld);
+    this.work.update(this.carry,this.dir,ny-idleNeck[1],now<this.pickupUntil?Math.sin((1-(this.pickupUntil-now)/650)*Math.PI):0,showHeld);
     const north = this.dir === "north";
     if (north !== this.heldNorth) {
       this.heldNorth = north;
