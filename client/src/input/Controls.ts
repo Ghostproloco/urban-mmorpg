@@ -93,7 +93,7 @@ export class Controls {
       <div id="btns">
 
         <button data-a="run" class="tb b-run" aria-label="Run"></button>
-        <button data-a="interact" class="tb b-hand" aria-label="Interact"></button>
+        <button data-a="interact" class="tb b-hand" aria-label="Interact"><span>USAR</span></button>
         <button id="attack-pad" class="tb b-punch" aria-label="Attack: hold and drag to aim in four directions">
           <i class="pad-arrow north"></i><i class="pad-arrow south"></i><i class="pad-arrow west"></i><i class="pad-arrow east"></i><span class="attack-icon"></span>
         </button>

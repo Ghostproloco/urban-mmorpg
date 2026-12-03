@@ -68,8 +68,8 @@ export type ServerMsg =
   | { t: "mobdie"; id: number; by: string; reward: number }
   | { t: "home"; home: HomeInfo | null }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
-  | { t: "blast"; id: number; x: number; y: number; radius: number }
-  | { t: "impact"; id: number; x: number; y: number }
+  | { t: "blast"; id: number; x: number; y: number; radius: number; weapon?: string }
+  | { t: "impact"; id: number; x: number; y: number; weapon?: string }
   | { t: "swing"; projectile?: number; pellet?: number; flightMs?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }
   | { t: "snap"; time: number; players: SnapPlayer[] }
   | { t: "left"; id: string }

@@ -34,6 +34,8 @@ export class Menu {
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
   onChat: () => void = () => {};
+  isAdmin: () => boolean = () => false;
+  onAdmin: () => void = () => {};
   /** garage: ask the server to take out / park / leave a car; state of my car */
   onCar: (op: "take" | "park" | "exit", id?: string) => void = () => {};
   carState: () => { active: string | null; role: "driver" | "passenger" | null } = () => ({ active: null, role: null });
@@ -115,7 +117,7 @@ export class Menu {
   constructor() {
     const btn = document.createElement("button");
     btn.className = "menu-btn";
-    btn.setAttribute("aria-label", "City phone"); btn.title = "City phone"; btn.textContent = "📱";
+    btn.setAttribute("aria-label", "City phone"); btn.title = "City phone"; btn.textContent = "CIUDAD";
     btn.addEventListener("click", () => this.isOpen() ? this.toggle(false) : this.open("home"));
     document.getElementById("hud")!.append(btn);
 
@@ -302,7 +304,7 @@ export class Menu {
     this.tab = t;
     this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "Urban City", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos" }[t];
+    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos" }[t];
     const ticon = { contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
@@ -342,6 +344,10 @@ export class Menu {
       const logout = el("button", "ui-btn", "Cerrar sesión");
       logout.onclick = () => { if (confirm("¿Cerrar la sesión en este dispositivo?")) { this.toggle(false); this.onLogout(); } };
       this.body.append(logout);
+      if (this.isAdmin()) {
+        const admin = el("button", "ui-btn account-admin", "Administración");
+        admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
+      }
     } else if (t === "about") {
       this.body.replaceChildren(el("h3", "", "Urban City Online"),
         el("p", "", "Explora la ciudad, conoce a otros jugadores, trabaja, equipa tus armas y conquista distritos con tu pandilla."),

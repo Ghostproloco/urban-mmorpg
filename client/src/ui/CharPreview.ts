@@ -9,8 +9,9 @@ export function startPreview(cv: HTMLCanvasElement, meta: any, look: () => Appea
   const scale = o.scale ?? 2.4;
   const ctx = cv.getContext("2d")!;
   const img: Record<string, HTMLImageElement> = {};
-  const get = (k: string) => { if (!img[k]) { img[k] = new Image(); img[k].src = `assets/${k}.png`; } return img[k]; };
+  const get = (k: string) => { if (!img[k]) { img[k] = new Image(); img[k].onload = () => { if (!stopped) draw(); }; img[k].src = `assets/${k}.png`; } return img[k]; };
   let f = 0;
+  let stopped = false;
   const draw = () => {
     f++;
     const l = look();
@@ -34,5 +35,5 @@ export function startPreview(cv: HTMLCanvasElement, meta: any, look: () => Appea
   };
   draw();
   const timer = window.setInterval(draw, 120);
-  return () => clearInterval(timer);
+  return () => { stopped = true; clearInterval(timer); };
 }

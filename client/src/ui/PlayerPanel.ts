@@ -72,6 +72,12 @@ export class PlayerPanel {
     this.title.textContent = p.name + (p.tag ? ` [${p.tag}]` : "");
     if (this.editing) { this.renderEdit(); return; }
     const mine = p.id === this.myId;
+    const tabs = this.el("nav", "profile-tabs"); tabs.setAttribute("aria-label", "Secciones del perfil");
+    ["Ficha", "Combate", "Logros", "Estado"].forEach((label, index) => {
+      const button = this.button(label, () => { this.page = index; this.render(); }); button.dataset.page = String(index);
+      button.classList.toggle("selected", this.page === index); button.setAttribute("aria-current", this.page === index ? "page" : "false"); tabs.append(button);
+    });
+    this.content.append(tabs);
     const layout = this.el("div", "citizen-layout");
     const info = this.el("section", "citizen-info");
     info.setAttribute("aria-live", "polite");
