@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { advanceContract, claimContract, contractStatus, invCount, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { Game, Player } from "../server/src/game";
 import { FileStore } from "../server/src/store";
+
+afterEach(()=>vi.useRealTimers());
 
 describe("daily contracts",()=>{
   it("caps progress, prevents repeat rewards and resets on the next UTC day",()=>{
@@ -26,9 +28,9 @@ describe("daily contracts",()=>{
     const user=await store.createUser("ContractTest","hash",{head:"default",body:"default"});
     const game=new Game(map,meta,store), messages:ServerMsg[]=[];
     const p=new Player("contract",user.name,user.look,{send:m=>messages.push(m),close:()=>{}},map.spawns[0].x,map.spawns[0].y,user.id);
-    game.join(p);
+    game.join(p);vi.useFakeTimers();
     game.handle(p,{t:"collect",id:-1});expect(contractStatus(p.inv,"cleanup").progress).toBe(0);
-    for(let i=0;i<5;i++){p.lastCollect=0;game.pickups.set(10000+i,{id:10000+i,x:p.x,y:p.y});game.handle(p,{t:"collect",id:10000+i});}
+    for(let i=0;i<5;i++){p.lastCollect=0;game.pickups.set(10000+i,{id:10000+i,x:p.x,y:p.y});game.handle(p,{t:"collect",id:10000+i});vi.advanceTimersByTime(650);}
     expect(contractStatus(p.inv,"cleanup").progress).toBe(5);
     const balance=p.money;
     game.handle(p,{t:"contract",id:"cleanup"});expect(p.money).toBe(balance+100);

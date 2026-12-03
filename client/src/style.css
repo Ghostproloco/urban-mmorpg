@@ -430,3 +430,13 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 .contract-card b { color:#ffe1a0; }
 .contract-card p { margin:7px 0; }
 .contract-card button:disabled { opacity:.55; cursor:default; }
+.recycler-dialog { display:none; position:fixed; inset:0; z-index:75; background:#060b14bd; padding:16px; place-items:center; }
+.recycler-dialog.open { display:grid; }
+.recycler-dialog section { position:relative; width:min(440px,100%); max-height:90dvh; overflow:auto; touch-action:pan-y; color:#e4ffef; background:#182e2b; border:3px solid #90cfa8; border-radius:12px; padding:22px; box-shadow:0 12px 40px #000b; }
+.recycler-dialog h2 { color:#b0f3cb; font-size:20px; margin:0 24px 12px 0; }
+.recycler-dialog p { line-height:1.5; }
+.recycler-dialog button { border-radius:6px; border:1px solid #a2dfb6; background:#316e50; color:#fff; font-weight:bold; padding:10px 14px; cursor:pointer; }
+.recycler-dialog .recycler-close { position:absolute; right:8px; top:8px; padding:3px 10px; font-size:22px; }
+.recycler-dialog button:disabled { opacity:.5; cursor:default; }
+.work-bag-status { position:absolute; bottom:54px; left:36%; max-width:32%; pointer-events:auto; background:#17352bef; color:#baffd7; border:1px solid #84c49d; border-radius:6px; padding:7px; cursor:pointer; }
+.work-bag-status[hidden] { display:none; }

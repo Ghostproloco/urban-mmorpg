@@ -10,6 +10,7 @@ import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
+import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { PlayerPanel } from "../ui/PlayerPanel";
@@ -40,6 +41,8 @@ export class WorldScene extends Phaser.Scene {
   private lastAttack = 0;
   private predicted = false;
   private shopWin!: ShopWindow;
+  private recycler!: Recycler;
+  private bagStatus=document.createElement("button");
   private editor!: Editor;
   private admin = false;
   private miniDirty = 0;
@@ -96,6 +99,12 @@ export class WorldScene extends Phaser.Scene {
     // hides everything outside the current interior room
     this.roomMask = this.add.graphics().setDepth(1_000_025).setVisible(false);
 
+    this.recycler=new Recycler();this.recycler.count=()=>this.inv.trash_bag??0;
+    this.recycler.onSell=()=>this.net.send({t:"selltrash"});
+    this.recycler.onOpenChange=open=>{this.controls.enabled=!open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen();};
+    this.bagStatus.className="work-bag-status";this.bagStatus.hidden=true;
+    this.bagStatus.onclick=()=>{const depot=recyclingPoint(this.map);if(depot)this.menu.onNavigate({name:"Recycling Depot",...depot});};
+    document.getElementById("hud")!.append(this.bagStatus);
     this.controls = new Controls(this);
     this.hud = new Hud();
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
@@ -103,7 +112,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud.onZoom = (d) => this.zoomBy(d);
     this.menu = new Menu();
     this.panel = new PlayerPanel();
-    this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
+    this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.panel.inv=()=>this.inv;
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
@@ -114,7 +123,7 @@ export class WorldScene extends Phaser.Scene {
     profileButton.addEventListener("click", () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); });
     document.getElementById("hud")!.append(profileButton);
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.editor.active || this.panel.isOpen() || this.menu.isOpen() || this.shopWin.isOpen()) return;
+      if (this.recycler.isOpen() || this.editor.active || this.panel.isOpen() || this.menu.isOpen() || this.shopWin.isOpen()) return;
       const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const all = [{ id: this.myId, ch: this.player }, ...[...this.remotes].map(([id, r]) => ({ id, ch: r.ch }))];
       const bench = this.nearestBench(pt.x, pt.y, 30);
@@ -164,7 +173,7 @@ export class WorldScene extends Phaser.Scene {
     edBtn.setAttribute("aria-label", "Map editor");
     edBtn.addEventListener("click", () => { if (this.editor.enabled()) this.editor.toggle(); });
     document.getElementById("hud")!.append(edBtn);
-    this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.panel.isOpen(); };
+    this.shopWin.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.panel.isOpen(); };
     this.menu.nearby = () => [...this.remotes.values()].map((r) => r.ch.playerName);
     this.menu.selfName = () => this.player.playerName;
     this.menu.onFriend = (op, name) => this.net.send({ t: "friend", op, name });
@@ -176,7 +185,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
+    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -266,6 +275,9 @@ export class WorldScene extends Phaser.Scene {
   private buildCityLife() {
     const depot=recyclingPoint(this.map);
     if(depot){
+      const worker=new Character(this,depot.x+48,depot.y,"Milo",{head:this.chars.head.list[1]??"default",body:"teal_bomber"},this.chars);
+      worker.setState_("west","idle");
+      this.npcs.push({ch:worker,x:depot.x,y:depot.y,line:"Bring your trash here and I will pay you for recycling it."});
       this.add.text(depot.x,depot.y-112,"RECYCLING DEPOT\n$15 / bag",{fontSize:"12px",color:"#b7ffe0",backgroundColor:"#15372b",align:"center",padding:{x:6,y:4}}).setOrigin(.5).setDepth(depot.y+1);
     }
     const point = cityBase(this.map, this.world);
@@ -409,15 +421,22 @@ export class WorldScene extends Phaser.Scene {
         this.money = m.money; this.inv = m.inv;
         this.hud.setMoney(m.money);
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
-        this.menu.refresh(); this.shopWin.refresh();
+        this.menu.refresh(); this.shopWin.refresh();this.recycler.refresh();
+        const bags=m.inv.trash_bag??0;this.bagStatus.hidden=!bags;
+        this.bagStatus.textContent=`Trash ${bags}/${TRASH_CAPACITY} · $${bags*TRASH_REWARD} · Find depot`;
         break;
       }
       case "hp": this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); this.floatText(this.player.x, this.player.y - 70, "+HP", "#ff8fb1"); break;
       case "pickups": for (const p of this.pickups.values()) p.img.destroy(); this.pickups.clear(); for (const it of m.items) this.addPickup(it); break;
       case "pickup_new": this.addPickup(m.item); break;
+      case "work": {
+        const ch=m.from===this.myId?this.player:this.remotes.get(m.from)?.ch;
+        if(ch){ch.carry="trashpick";ch.playPickup(m.until?Math.max(0,m.until-Date.now()-this.serverTimeOffset):0);}
+        break;
+      }
       case "pickup_gone": {
         const collector=m.by===this.myId?this.player:this.remotes.get(m.by)?.ch;
-        if(collector){collector.carry="trashpick";collector.playAttack("thrust");}
+        if(collector){collector.carry="trashpick";collector.playPickup(0);}
         const p = this.pickups.get(m.id);
         if (p) { this.tweens.add({ targets: p.img, y: p.img.y - 24, alpha: 0, duration: 250, onComplete: () => p.img.destroy() }); this.pickups.delete(m.id); }
         break;
@@ -556,10 +575,10 @@ export class WorldScene extends Phaser.Scene {
     const npc = this.npcs.find((n) => Math.hypot(n.x - p.x, n.y - p.y) < SHOP_RANGE) ?? null;
     const depot=recyclingPoint(this.map);
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
-    const prompt = atDepot ? `Recycling Depot · sell ${this.inv.trash_bag??0} bags · $${(this.inv.trash_bag??0)*TRASH_REWARD}` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("interact") && !this.dead) {
-      if (atDepot) this.net.send({t:"selltrash"});
+      if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });
       else if (door) {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
