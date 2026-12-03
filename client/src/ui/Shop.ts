@@ -1,5 +1,5 @@
 // Shop window (same skin as the game menu). Purchases are requests: the server decides.
-import { CARS_FOR_SALE, weaponLine, HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
+import { CARS_FOR_SALE, weaponLine, HATS, HEAD_PRICE, ITEMS, OUTFIT_PRICE, headOwned, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 import { carArt } from "../char/CarArt";
 
@@ -102,17 +102,18 @@ export class ShopWindow {
         <div class="outfit-pick">
           <div class="picker"><button data-p="head" data-s="-1">‹</button><span>Head <b data-l="head"></b></span><button data-p="head" data-s="1">›</button></div>
           <div class="picker"><button data-p="body" data-s="-1">‹</button><span>Outfit <b data-l="body"></b></span><button data-p="body" data-s="1">›</button></div>
-          <button class="ui-btn yellow" data-outfit data-price="${OUTFIT_PRICE}">Buy / equip · $${OUTFIT_PRICE} new</button>
+          <button class="ui-btn yellow" data-outfit data-price="0">Equip</button>
         </div>
       </div>`;
     const owned=(body:string)=>body==="default" || (this.inv()[`outfit_${body}`]??0)>0;
     const lab = () => {
       const buy=this.body.querySelector<HTMLButtonElement>("[data-outfit]")!;
-      buy.textContent=owned(this.look.body)?"Equip owned outfit":`Buy outfit · $${OUTFIT_PRICE}`;
-      buy.dataset.price=String(owned(this.look.body)?0:OUTFIT_PRICE);
+      const cost=(owned(this.look.body)?0:OUTFIT_PRICE)+(headOwned(this.inv(),this.look.head)?0:HEAD_PRICE);
+      buy.textContent=cost?`Buy look · $${cost}`:"Equip owned look";
+      buy.dataset.price=String(cost);
       this.updateMoney();
       for (const k of ["head", "body"] as const) this.body.querySelector(`[data-l="${k}"]`)!.textContent =
-        `${this.chars[k].indexOf(this.look[k]) + 1}/${this.chars[k].length}`;
+        `${this.chars[k].indexOf(this.look[k]) + 1}/${this.chars[k].length}` + (k === "head" && !headOwned(this.inv(), this.look.head) ? ` · $${HEAD_PRICE}` : "");
     };
     this.body.querySelectorAll<HTMLButtonElement>("[data-p]").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.p as "head" | "body", list = this.chars[k];

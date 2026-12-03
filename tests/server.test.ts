@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -272,6 +272,21 @@ describe("economy (server-authoritative)", () => {
     expect(p.look.head).toBe("default");
     p.lastEcon = 0; game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "braids", body: "red_jacket" } });
     expect(p.look).toEqual({ head: "braids", body: "red_jacket" }); expect(p.money).toBe(150);
+  });
+
+  it("sells the new heads once, keeps them in the inventory and does not let anyone wear one they do not own", () => {
+    const { game, p } = make();
+    game.looks = { head: ["default", "braids", "buzz_beard"], body: ["default"] };
+    at(p, clothes.x, clothes.y);
+    p.lastEcon = 0; game.handle(p, { t: "outfit", shop: "self", look: { head: "buzz_beard", body: "default" } });
+    expect(p.look.head).toBe("default");                                   // not owned: the free profile editor refuses
+    p.money = 100; p.lastEcon = 0; game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "buzz_beard", body: "default" } });
+    expect(p.look.head).toBe("default"); expect(p.money).toBe(100);        // too poor
+    p.money = 1000; p.lastEcon = 0; game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "buzz_beard", body: "default" } });
+    expect(p.look.head).toBe("buzz_beard"); expect(p.money).toBe(1000 - HEAD_PRICE); expect(p.inv.head_buzz_beard).toBe(1);
+    p.lastEcon = 0; game.handle(p, { t: "outfit", shop: "self", look: { head: "default", body: "default" } });
+    p.lastEcon = 0; game.handle(p, { t: "outfit", shop: "self", look: { head: "buzz_beard", body: "default" } });
+    expect(p.look.head).toBe("buzz_beard"); expect(p.money).toBe(1000 - HEAD_PRICE);   // owned: free to wear again
   });
 });
 

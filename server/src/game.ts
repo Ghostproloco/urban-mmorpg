@@ -7,7 +7,7 @@ import { MarketWorld } from "./market";
 import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
-  MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
+  MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
@@ -184,6 +184,7 @@ export class Game {
     const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
+    if (!headOwned(p.inv, p.look.head)) p.look = { ...p.look, head: "default" };
     if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
@@ -631,15 +632,17 @@ export class Game {
     if ((!free && (!shop || shop.kind !== "clothes")) || typeof l.head !== "string" || typeof l.body !== "string"
       || !this.looks.head.includes(l.head) || !this.looks.body.includes(l.body)) return;
     if (l.head === p.look.head && l.body === p.look.body && (!free || !("hat" in l) || l.hat === p.look.hat)) return;
-    const owned = l.body === "default" || (p.inv[`outfit_${l.body}`] ?? 0) > 0;
-    if (free && !owned && !p.admin) return p.conn.send({t:"notice",text:"Buy this outfit at the Clothing Store first."});
-    if (!free && !owned && p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
-    if (!free && !owned) { p.money -= OUTFIT_PRICE; p.inv[`outfit_${l.body}`] = 1; }
+    const owned = l.body === "default" || (p.inv[`outfit_${l.body}`] ?? 0) > 0, headOk = headOwned(p.inv, l.head);
+    if (free && (!owned || !headOk) && !p.admin) return p.conn.send({ t: "notice", text: "Buy this look at the Clothing Store first." });
+    const cost = (owned ? 0 : OUTFIT_PRICE) + (headOk ? 0 : HEAD_PRICE);
+    if (!free && p.money < cost) return p.conn.send({ t: "notice", text: `That look costs $${cost}.` });
+    if (!free) { p.money -= cost; if (!owned) p.inv[`outfit_${l.body}`] = 1; }
+    if (!headOk) p.inv[`head_${l.head}`] = 1;
     const hat = free && "hat" in l ? (typeof l.hat === "string" && p.inv[`hat_${l.hat}`] ? l.hat : undefined) : p.look.hat;
     p.look = hat ? { head: l.head, body: l.body, hat } : { head: l.head, body: l.body };
-    this.wallet(p);
+    this.wallet(p); this.save(p);
     this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });
-    p.conn.send({ t: "notice", text: free ? "Look updated!" : `New look! (-$${OUTFIT_PRICE})` });
+    p.conn.send({ t: "notice", text: free ? "Look updated!" : `New look!${cost ? ` (-$${cost})` : ""}` });
   }
 
   private onUse(p: Player, itemId: unknown) {

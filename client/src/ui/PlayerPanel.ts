@@ -1,4 +1,4 @@
-import { HATS, STATUS_MAX, badgesOf, type Appearance, type PlayerProfile } from "@urban/shared";
+import { HATS, STATUS_MAX, badgesOf, headOwned, type Appearance, type PlayerProfile } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 
 /** Player card: avatar walking towards you, status, stats and actions; your own card lets you edit your look and status.
@@ -122,7 +122,7 @@ export class PlayerPanel {
     const pick = this.el("div", "profile-main look-edit");
     const owned = (k: "head" | "body" | "hat") => {
       if (k === "hat") return ["", ...Object.keys(HATS).filter((id) => (this.inv()[`hat_${id}`] ?? 0) > 0)];
-      return this.chars[k].filter((id) => k === "head" || id === "default" || id === this.profile?.look.body || (this.inv()[`outfit_${id}`] ?? 0) > 0);
+      return this.chars[k].filter((id) => k === "head" ? headOwned(this.inv(), id) || id === this.profile?.look.head : id === "default" || id === this.profile?.look.body || (this.inv()[`outfit_${id}`] ?? 0) > 0);
     };
     const name = (k: "head" | "body" | "hat", id: string) => k === "hat" ? (id ? HATS[id]?.name ?? id : "No hat")
       : k === "head" ? `Face ${this.chars.head.indexOf(id) + 1}` : id.replace(/_/g, " ");
@@ -142,7 +142,7 @@ export class PlayerPanel {
       prev.addEventListener("click", () => step(-1)); next.addEventListener("click", () => step(1)); upd();
       r.append(prev, lab, next); return r;
     };
-    const note = this.el("p", "profile-sub", "Only what you own is listed. Outfits: Clothing Store · Hats: Hat Shop · Rare hats: PK Rewards.");
+    const note = this.el("p", "profile-sub", "Only what you own is listed. Heads and outfits: Clothing Store · Hats: Hat Shop · Rare hats: PK Rewards.");
     const actions = this.el("div", "profile-actions");
     actions.append(this.button("SAVE", () => { this.onLook({ ...this.draft, hat: this.draft.hat ?? "" }); this.editing = false; if (this.profile) this.profile.look = { ...this.draft }; this.render(); }, "primary"),
       this.button("Cancel", () => { this.editing = false; this.render(); }, "ghost"));

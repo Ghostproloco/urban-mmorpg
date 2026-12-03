@@ -38,6 +38,9 @@ def clean_cell(cell, thr=110):
     big = sizes.max()
     for i, s in enumerate(sizes):           # keep main blob and any sizeable part (e.g. emote marks)
         if s > big * 0.02:
+            ys, _ = np.nonzero(lab == i + 1)
+            if ys.max() - ys.min() < 4 and (ys.min() == 0 or ys.max() == m.shape[0] - 1):
+                continue                    # sliver of the neighbouring row cut by the grid
             keep |= lab == i + 1
     keep = ndimage.binary_fill_holes(keep)
     out = cell.copy()
@@ -143,13 +146,17 @@ def process_body(path, name, dst):
     Image.fromarray(sheet).save(os.path.join(dst, f"body_{name}.png"))
     return neck_out
 
+HEAD_COLS5 = {"long_straight", "blonde_braids", "black_curls"}   # these sheets have a 5th (extra 3/4 view) column: ignored
+
+
 def process_head(path, name, dst):
     hsrc = np.array(Image.open(path).convert("RGBA"))
+    ncols = 5 if name in HEAD_COLS5 else 4
     # scale so the neutral front head is HEAD_W px wide
-    c0 = clean_cell(hsrc[:int(hsrc.shape[0] / 8), :int(hsrc.shape[1] / 4)])
+    c0 = clean_cell(hsrc[:int(hsrc.shape[0] / 8), :int(hsrc.shape[1] / ncols)])
     x0, _, x1, _ = bbox(c0)
     HEAD_SCALE = HEAD_W / (x1 - x0)
-    ch, cw = hsrc.shape[0] / 8, hsrc.shape[1] / 4
+    ch, cw = hsrc.shape[0] / 8, hsrc.shape[1] / ncols
     sheet = np.zeros((HEAD_FRAME[1] * 8, HEAD_FRAME[0] * 4, 4), np.uint8)
     # use the neutral frame's chin/centre per direction as the reference so emote marks don't shift heads
     ref = {}

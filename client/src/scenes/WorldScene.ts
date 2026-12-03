@@ -569,6 +569,7 @@ export class WorldScene extends Phaser.Scene {
 
   private applySelf(p: PlayerState) {
     this.player.setPosition(p.x, p.y);
+    if (p.look) { session.look = { ...p.look }; this.player.setLook(p.look); this.panel.updateLook(p.look); }   // the saved outfit comes from the server
     this.player.hp = p.hp; this.player.maxHp = p.maxHp;
     this.player.setDisplayName(p.name, this.player.tag);
     this.hud.setHp(p.hp, p.maxHp);

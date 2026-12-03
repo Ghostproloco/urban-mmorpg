@@ -1090,10 +1090,22 @@
   ],
   "list": [
    "default",
+   "afro_hoops",
+   "bald_clean",
+   "bald_goatee",
+   "bald_scar_beard",
+   "black_curls",
+   "blonde_braids",
    "braids",
+   "buzz_beard",
+   "buzz_stubble",
+   "copper_waves",
    "curly_bun",
+   "curly_fade",
+   "long_straight",
    "red_waves",
-   "silver_undercut"
+   "silver_undercut",
+   "wavy_beard"
   ]
  }
 }

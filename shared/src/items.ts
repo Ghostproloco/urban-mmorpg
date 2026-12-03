@@ -43,6 +43,10 @@ export const HATS: Record<string, HatDef> = {
 export const HAT_FRAME = 64, HAT_PAD = 8;           // hat frames are 64x64 with the 48x48 head frame at (8,8)
 export const STATUS_MAX = 60;
 
+/** the first heads are free; every other head is bought once at the Clothing Store (inventory key head_<id>) */
+export const FREE_HEADS = ["default", "braids", "curly_bun", "red_waves", "silver_undercut"];
+export const HEAD_PRICE = 250;
+export const headOwned = (inv: Record<string, number>, id: string) => FREE_HEADS.includes(id) || (inv[`head_${id}`] ?? 0) > 0;
 export const OUTFIT_PRICE = 100;     // change head/body at the clothing store
 export const START_MONEY = 250;
 export const MAX_STACK = 20;
