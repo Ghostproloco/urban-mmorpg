@@ -645,3 +645,66 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 .news-card b{display:block;margin:2px 0 6px;font-size:15px}
 .news-card ul{margin:0;padding-left:18px}
 .news-card li{margin:3px 0;font-size:13px;line-height:1.35}
+
+/* Compact, world-first controls: two quick weapons and independent cardinal aim. */
+.hud-tools { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; gap: 8px; }
+.hud-tools button, .dock-equip { padding: 5px; width: 52px; height: 52px; border: 2px solid #222a30; border-radius: 12px; background: #394044a6; box-shadow: inset 0 0 0 2px #b6c1bd55, 0 2px 2px #0005; cursor: pointer; }
+.hud-tools img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.hud-tools button:active, .dock-equip:active { background-color: #69786dbb; }
+body.touch .hud-top { top: calc(max(10px, env(safe-area-inset-top)) + 62px); left: max(12px, env(safe-area-inset-left)); transform: scale(.85); transform-origin: top left; }
+body.touch .menu-btn { top: calc(max(10px, env(safe-area-inset-top)) + 62px); left: max(12px, env(safe-area-inset-left)); right: auto; width: 48px; height: 48px; margin-top: 30px; }
+body.touch .chat:not(.open) { top: calc(max(10px, env(safe-area-inset-top)) + 96px); left: calc(max(12px, env(safe-area-inset-left)) + 58px); width: min(320px, 42vw); }
+body.touch .chat.open { left: max(10px, env(safe-area-inset-left)); width: min(520px, calc(100vw - 24px)); }
+body.touch .chat.open .log { max-height: min(180px, 26dvh); }
+body.touch .chat-bar input { font-size: 16px; }
+body.touch .mini-wrap { width: 112px; height: 82px; opacity: .8; }
+body.touch .zoom { top: calc(max(10px, env(safe-area-inset-top)) + 84px); }
+.weapon-dock { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 126px); right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+.dock-slot { position: relative; }
+.dock-equip { display: grid; place-items: center; width: 58px; height: 58px; }
+.dock-equip img { width: 44px; height: 42px; object-fit: contain; image-rendering: pixelated; }
+.dock-equip.selected { border-color: #b7e5c4; background-color: #46735da6; }
+.dock-equip:disabled { opacity: .5; }
+.dock-edit { position: absolute; bottom: -3px; left: -12px; width: 30px; height: 27px; padding: 0; border: 1px solid #84968b; border-radius: 7px; background: #26332ee8; color: white; font: bold 20px/1 system-ui; }
+.dock-reload { width: 68px; min-height: 34px; margin-left: -10px; padding: 4px; background: #25322dd9; color: #fff; border: 1px solid #90ab98; border-radius: 8px; font: bold 14px system-ui; }
+.weapon-picker { position: absolute; z-index: 45; top: max(12px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 78px); width: min(300px, calc(100vw - 110px)); max-height: 70dvh; overflow-y: auto; touch-action: pan-y; padding: 12px; background: #1a2429f5; border: 2px solid #9bae9e; border-radius: 12px; box-shadow: 0 8px 30px #0009; }
+.weapon-picker[hidden], .dock-reload[hidden] { display: none; }
+.weapon-picker > strong { display: inline-block; margin: 0 10px 12px 0; font-size: 16px; }
+.weapon-picker button { min-height: 40px; padding: 6px 12px; background: #3a4b43; border: 1px solid #7f9b86; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.weapon-picker .weapon-choice { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 6px; text-align: left; }
+.weapon-choice img { width: 40px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+#joy { width: 164px; height: 164px; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); transform: none; opacity: .55; }
+#joy.on { opacity: .85; }
+#joy-knob { left: calc(50% - 23px); top: calc(50% - 23px); opacity: .6; }
+#btns { right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 238px; height: 180px; transform: none; }
+#btns #attack-pad { width: 164px; height: 164px; right: 0; bottom: 0; background: #454d4366; border: 3px solid #c8d0bf66; border-radius: 50%; box-shadow: inset 0 0 0 8px #1117; opacity: .7; }
+#btns #attack-pad.down { background: #66745c77; opacity: 1; }
+.attack-icon { position: absolute; inset: 30%; background: url(/assets/ui/btn_punch.png) center / contain no-repeat; pointer-events: none; image-rendering: pixelated; }
+.armed .attack-icon { background-image: var(--held-icon); }
+.pad-arrow { position: absolute; width: 16px; height: 16px; border-left: 4px solid #d5dacb99; border-top: 4px solid #d5dacb99; pointer-events: none; }
+.pad-arrow.north { top: 14px; left: calc(50% - 8px); transform: rotate(45deg); }
+.pad-arrow.south { bottom: 14px; left: calc(50% - 8px); transform: rotate(225deg); }
+.pad-arrow.west { left: 14px; top: calc(50% - 8px); transform: rotate(-45deg); }
+.pad-arrow.east { right: 14px; top: calc(50% - 8px); transform: rotate(135deg); }
+[data-dir="north"] .north, [data-dir="south"] .south, [data-dir="west"] .west, [data-dir="east"] .east { border-color: #fff7ab; filter: drop-shadow(0 0 5px #ffe573); }
+#btns .b-hand { right: 178px; bottom: 10px; width: 52px; height: 52px; }
+#btns .b-run { right: 178px; bottom: 74px; width: 48px; height: 48px; }
+body.typing .weapon-dock, body.chat-open .weapon-dock, body.editing .weapon-dock, body.admin-open .weapon-dock { display: none; }
+body.desktop .hud-tools { top: 50px; }
+@media (max-height: 540px) and (orientation: landscape) {
+  #joy { width: 146px; height: 146px; }
+  #btns { width: 210px; height: 146px; }
+  #btns #attack-pad { width: 146px; height: 146px; }
+  #btns .b-hand, #btns .b-run { right: 154px; }
+  .weapon-dock { top: max(10px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 132px); flex-direction: row; }
+  .dock-reload { margin: 12px 0 0; height: 34px; }
+  .weapon-picker { right: max(12px, env(safe-area-inset-right)); top: 78px; max-height: calc(100dvh - 100px); }
+}
+@media (max-width: 430px) and (orientation: portrait) {
+  #joy { width: 132px; height: 132px; left: max(10px, env(safe-area-inset-left)); }
+  #btns { width: 196px; height: 190px; right: max(10px, env(safe-area-inset-right)); }
+  #btns #attack-pad { width: 132px; height: 132px; }
+  #btns .b-hand { right: 4px; bottom: 146px; }
+  #btns .b-run { right: 64px; bottom: 148px; }
+}
+body.desktop .weapon-dock { top: 14px; right: 190px; flex-direction: row; }

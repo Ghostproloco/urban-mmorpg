@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-03-controls", date: "3 Dec 2026", title: "Four-way attack pad and weapon shortcuts", items: [
+    "Move with the left pad. Hold and slide the right attack pad to aim north, south, east or west, independently of movement.",
+    "Two weapon shortcuts stay on screen. Tap to equip, or tap the dots to choose from weapons you own. Gun ammunition and reload are beside them.",
+    "Chat, friends, map and phone are grouped away from the action. Touch controls release when a menu opens or you leave the game.",
+  ] },
   { id: "2026-12-03", date: "3 Dec 2026", title: "Planted shooters, sharper guns, news and streaks", items: [
     "Shooting now PLANTS you: after every shot or swing you cannot walk for a moment (you can still turn). Heavy guns plant longer, automatic guns almost never let go. The shop shows each weapon's plant time.",
     "Every gun and melee weapon was redrawn at higher resolution: they look much sharper in your hands.",
