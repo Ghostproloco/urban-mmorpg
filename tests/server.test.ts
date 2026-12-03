@@ -426,6 +426,13 @@ describe("travelling bullets", () => {
     const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});expect(b.hp).toBe(100);
     for(let i=0;i<10;i++)tick();expect(b.hp).toBe(86);
   });
+  it("removes a disconnected shooter's bullets and broadcasts their removal",()=>{
+    const {game,a,b,tick}=setup();
+    const events:ServerMsg[]=[];b.conn={send:m=>events.push(m),close:()=>{}};
+    game.handle(a,{t:"attack"}); game.leave(a.id);
+    expect(events.some(m=>m.t==="impact")).toBe(true);
+    for(let i=0;i<20;i++)tick();expect(b.hp).toBe(100);
+  });
   it("lets a target dodge before the projectile arrives",()=>{
     const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});b.y+=50;
     for(let i=0;i<30;i++)tick();expect(b.hp).toBe(100);

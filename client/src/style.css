@@ -423,3 +423,6 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 .admin-tools button { background:#38274e; color:#f0d7ff; border:1px solid #ac83c5; border-radius:5px; padding:7px; cursor:pointer; font-weight:bold; }
 .outfit-catalog { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
 .outfit-catalog button { padding:9px; color:#e4fffa; background:#203f48; border:1px solid #70bdb2; border-radius:6px; cursor:pointer; }
+.gps-destination { display:block; width:100%; text-align:left; margin:6px 0; padding:10px 12px; background:#1c3547; color:#d5fff3; border:1px solid #5b998f; border-radius:6px; cursor:pointer; }
+.gps-status { position:absolute; top:82px; left:12px; max-width:42%; pointer-events:auto; background:#142c39ef; color:#9cffe2; border:1px solid #72c6b3; border-radius:6px; padding:8px; cursor:pointer; }
+.gps-status[hidden] { display:none; }

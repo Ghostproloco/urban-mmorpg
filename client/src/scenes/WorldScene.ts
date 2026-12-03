@@ -58,6 +58,8 @@ export class WorldScene extends Phaser.Scene {
   private serverTimeOffset = 0;
   private dead = false;
   private sitting = false;
+  private gps: {name:string;x:number;y:number} | null = null;
+  private gpsLabel = document.createElement("button");
   private projectiles = new Map<number, Phaser.GameObjects.Image>();
   private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
   private baseTitle?: Phaser.GameObjects.Text;
@@ -100,6 +102,7 @@ export class WorldScene extends Phaser.Scene {
     this.panel = new PlayerPanel();
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
+    this.panel.inv=()=>this.inv;
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
@@ -119,6 +122,12 @@ export class WorldScene extends Phaser.Scene {
         .sort((a, b) => Math.abs(a.ch.x - pt.x) - Math.abs(b.ch.x - pt.x))[0];
       if (hit?.id && this.net.online) this.net.send({ t: "profile", id: hit.id });
     });
+    this.gpsLabel.className="gps-status";this.gpsLabel.hidden=true;
+    this.gpsLabel.onclick=()=>{this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;};
+    document.getElementById("hud")!.append(this.gpsLabel);
+    this.menu.destinations=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
+    const base=cityBase(this.map,this.world);if(base)this.menu.destinations.unshift({name:"Industrial Base",...base});
+    this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;
@@ -128,6 +137,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.leaderboardUrl = `${session.httpUrl}/api/leaderboard`;
     this.shopWin = new ShopWindow();
     this.shopWin.money = () => this.money;
+    this.shopWin.inv = () => this.inv;
     this.shopWin.hasJob = () => !!this.job;
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
@@ -473,6 +483,11 @@ export class WorldScene extends Phaser.Scene {
       r.ch.refresh(dtMs);
     }
     for (const n of this.npcs) n.ch.refresh(dtMs);
+    if(this.gps){
+      const distance=Math.hypot(this.gps.x-this.player.x,this.gps.y-this.player.y);
+      this.gpsLabel.textContent=`GPS · ${this.gps.name} · ${Math.round(distance/this.map.tile)} m · ×`;
+      if(distance<55){this.hud.addChat("",`Arrived: ${this.gps.name}`,true);this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;}
+    }
     this.updateDayNight();
     this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
   }

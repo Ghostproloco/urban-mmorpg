@@ -17,6 +17,7 @@ export class Hud {
   private chatEl!: HTMLDivElement;
   private miniBase?: ImageData;
   private pois: { x: number; y: number; icon: string }[] = [];
+  gpsTarget: { x: number; y: number } | null = null;
   jobTarget: { x: number; y: number } | null = null;
   private icons: Record<string, HTMLImageElement> = {};
   private toastTimer = 0;
@@ -223,6 +224,10 @@ export class Hud {
     }
     const { sx, sy, tile, cityW } = this.miniScale;
     const toMini = (x: number, y: number) => [x / tile / sx, y / tile / sy];
+    if (this.gpsTarget) {
+      const [gx,gy]=toMini(this.gpsTarget.x,this.gpsTarget.y);
+      ctx.strokeStyle="#80ffe5";ctx.lineWidth=2;ctx.strokeRect(gx-4,gy-4,8,8);
+    }
     if (this.jobTarget) {
       const jx = this.jobTarget.x / this.miniScale.tile / this.miniScale.sx, jy = this.jobTarget.y / this.miniScale.tile / this.miniScale.sy;
       const r = 3 + (Math.sin(performance.now() / 150) + 1) * 1.5;
