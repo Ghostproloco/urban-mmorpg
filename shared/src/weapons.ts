@@ -49,11 +49,20 @@ export const WEAPONS: Record<string, WeaponDef> = {
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";
 
+/** ms a fighter stays planted after every shot or swing (cannot walk, can only turn). Heavy weapons root longer;
+ *  automatic weapons root almost as long as their cooldown, so you cannot run and gun with them. */
+export const ROOT_MS: Record<string, number> = {
+  fists: 120, knife: 140, pan: 200, bat: 280, skateboard: 220, wrench: 260, sword: 300,
+  pistol: 260, laser: 150, shotgun: 520, revolver: 420, smg: 130, rifle: 200,
+  tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
+};
+export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
+
 /** rate of fire in rounds (or swings) per minute, from the cooldown the server enforces */
 export const rpm = (w: WeaponDef) => Math.round(60000 / w.cooldown);
 /** one-line stats for the shop and the phone: damage, rate of fire, magazine and reload */
 export function weaponLine(w: WeaponDef): string {
-  const parts = [`${w.damage}${w.pellets ? `×${w.pellets}` : ""} dmg`, `RoF ${rpm(w)} rpm`];
+  const parts = [`${w.damage}${w.pellets ? `×${w.pellets}` : ""} dmg`, `RoF ${rpm(w)} rpm`, `plants ${(rootMs(w.id) / 1000).toFixed(2)}s`];
   if (w.kind === "gun") parts.push(`${w.magazine} rounds`, `reload ${(w.reload / 1000).toFixed(1)}s`, w.auto ? "AUTO (hold)" : "semi-auto");
   else parts.push("melee");
   return parts.join(" · ");

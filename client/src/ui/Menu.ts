@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { CAR_MODELS, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, LATEST_NEWS, NEWS, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -14,7 +14,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -66,6 +66,9 @@ export class Menu {
       b.onclick = () => this.onMarket({ op: l.mine ? "cancel" : "buy", id: l.id }); row.append(info, b); this.body.append(row);
     }
   }
+  newsSeen() { try { return localStorage.getItem("urban.news"); } catch { return null; } }
+  /** open the news window once per update */
+  showNewsIfNew() { if (this.newsSeen() !== LATEST_NEWS) { this.tab = "news"; this.toggle(true); } }
   refreshGarage() { if (this.isOpen() && this.tab === "garage") this.show("garage"); }
   /** state for the "My home" app, filled by the game scene */
   homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, outside: false, send: () => {}, decorate: () => {}, close: () => {}, exterior: () => null, piece: () => ({ url: "", w: 0, h: 0 }) });
@@ -293,8 +296,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", market: "Player market", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", market: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", market: "Player market", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings", news: "What's new" }[t];
+    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", market: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "gift" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -310,10 +313,19 @@ export class Menu {
       const garage=el("button","phone-app"); garage.innerHTML=`${ic("bag")}<span>Garage</span>`; garage.onclick=()=>this.show("garage"); grid.append(garage);
       const mk=el("button","phone-app"); mk.innerHTML=`${ic("gift")}<span>Market</span>`; mk.onclick=()=>{ this.onMarket({ op: "refresh" }); this.show("market"); }; grid.append(mk);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
-      const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
+      const nw=el("button","phone-app"); nw.innerHTML=`${ic("gift")}<span>News${this.newsSeen()===LATEST_NEWS?"":" · NEW"}</span>`; nw.onclick=()=>this.show("news"); grid.insertBefore(nw, grid.children[1] ?? null);
+      const daily=el("button","phone-app","Daily reward · streak"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       const out=el("button","phone-app logout-app"); out.innerHTML=`${ic("gear")}<span>Log out</span>`;
       out.onclick=()=>{ if (confirm("Log out of this account on this device?")) this.onLogout(); }; grid.append(out);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "news") {
+      this.body.replaceChildren();
+      try { localStorage.setItem("urban.news", LATEST_NEWS); } catch { /* ignore */ }
+      for (const n of NEWS) {
+        const card = el("div", "news-card"), ul = el("ul");
+        for (const line of n.items) ul.append(el("li", "", line));
+        card.append(el("small", "muted", n.date), el("b", "", n.title), ul); this.body.append(card);
+      }
     } else if (t === "market") {
       this.renderMarket();
     } else if (t === "garage") {

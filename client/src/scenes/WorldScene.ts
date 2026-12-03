@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank,
+  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, rootMs,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -46,6 +46,7 @@ export class WorldScene extends Phaser.Scene {
   private reloadUntil = 0;
   private lastEmpty = 0;
   private lastAttack = 0;
+  private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
   private predicted = false;
   private shopWin!: ShopWindow;
   private audio!: GameAudio;
@@ -371,6 +372,7 @@ export class WorldScene extends Phaser.Scene {
           this.adminPanel.setZones(this.map.zones.filter((z) => !/^(safe)/i.test(z.name)).map((z) => z.name).slice(0, 16));
         }
         this.hud.addChat("", `Connected as ${m.you.name}.`, true);
+        window.setTimeout(() => this.menu.showNewsIfNew(), 1500);
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
@@ -652,7 +654,11 @@ export class WorldScene extends Phaser.Scene {
     let dir = p.dir;
     if (this.dead) anim = "dead";
     else {
-      if ((v.x || v.y) && this.carRole !== "passenger") {
+      const planted = !this.carRole && Date.now() < this.rootUntil;
+      if (planted && (v.x || v.y)) {      // turn on the spot
+        if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
+        else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
+      } else if ((v.x || v.y) && this.carRole !== "passenger") {
         this.sitting = false;
         const run = this.controls.running();
         const speed = this.carRole === "driver" ? this.carSpeed : (run ? RUN_SPEED : WALK_SPEED) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
@@ -673,7 +679,7 @@ export class WorldScene extends Phaser.Scene {
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
-        if (ready || !this.net.online) { this.lastAttack = now; this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
+        if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack" });
         if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }

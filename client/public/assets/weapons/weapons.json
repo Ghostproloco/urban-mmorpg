@@ -1,184 +1,204 @@
 {
  "weapons": {
   "bat": {
-   "w": 30,
-   "h": 8,
-   "grip": [
-    3,
-    4
-   ],
-   "kind": "melee"
-  },
-  "wrench": {
-   "w": 24,
-   "h": 9,
-   "grip": [
-    3,
-    5
-   ],
-   "kind": "melee"
-  },
-  "sword": {
-   "w": 32,
-   "h": 10,
-   "grip": [
-    6,
-    4
-   ],
-   "kind": "melee"
-  },
-  "pan": {
-   "w": 22,
-   "h": 8,
-   "grip": [
-    2,
-    3
-   ],
-   "kind": "melee"
-  },
-  "skateboard": {
-   "w": 26,
-   "h": 9,
-   "grip": [
-    3,
-    2
-   ],
-   "kind": "melee"
-  },
-  "knife": {
-   "w": 17,
-   "h": 5,
-   "grip": [
-    3,
-    2
-   ],
-   "kind": "melee"
-  },
-  "pistol": {
-   "w": 14,
-   "h": 10,
-   "grip": [
-    4,
-    6
-   ],
-   "kind": "gun"
-  },
-  "revolver": {
-   "w": 17,
-   "h": 9,
-   "grip": [
-    4,
-    5
-   ],
-   "kind": "gun"
-  },
-  "smg": {
-   "w": 17,
-   "h": 12,
-   "grip": [
-    4,
-    6
-   ],
-   "kind": "gun"
-  },
-  "shotgun": {
-   "w": 34,
-   "h": 9,
-   "grip": [
-    10,
-    4
-   ],
-   "kind": "gun"
-  },
-  "rifle": {
-   "w": 34,
-   "h": 13,
-   "grip": [
-    9,
-    7
-   ],
-   "kind": "gun"
-  },
-  "laser": {
-   "w": 17,
-   "h": 10,
-   "grip": [
-    6,
-    6
-   ],
-   "kind": "gun"
-  },
-  "pump": {
-   "w": 34,
-   "h": 10,
-   "grip": [
-    10,
-    5
-   ],
-   "kind": "gun"
-  },
-  "carbine": {
-   "w": 26,
+   "w": 57,
    "h": 14,
    "grip": [
-    8,
+    6,
+    7
+   ],
+   "kind": "melee",
+   "sc": 1
+  },
+  "wrench": {
+   "w": 46,
+   "h": 17,
+   "grip": [
+    5,
+    10
+   ],
+   "kind": "melee",
+   "sc": 1
+  },
+  "sword": {
+   "w": 61,
+   "h": 18,
+   "grip": [
+    12,
     8
    ],
-   "kind": "gun"
+   "kind": "melee",
+   "sc": 1
   },
-  "battle": {
-   "w": 36,
-   "h": 11,
+  "pan": {
+   "w": 42,
+   "h": 15,
    "grip": [
-    10,
+    4,
     6
    ],
-   "kind": "gun"
+   "kind": "melee",
+   "sc": 1
   },
-  "plasma": {
-   "w": 32,
-   "h": 13,
-   "grip": [
-    9,
-    7
-   ],
-   "kind": "gun"
-  },
-  "drum": {
-   "w": 34,
-   "h": 11,
-   "grip": [
-    9,
-    6
-   ],
-   "kind": "gun"
-  },
-  "tactical": {
-   "w": 24,
-   "h": 13,
-   "grip": [
-    7,
-    7
-   ],
-   "kind": "gun"
-  },
-  "hunter": {
-   "w": 38,
-   "h": 11,
-   "grip": [
-    9,
-    6
-   ],
-   "kind": "gun"
-  },
-  "launcher": {
-   "w": 22,
-   "h": 11,
+  "skateboard": {
+   "w": 49,
+   "h": 18,
    "grip": [
     6,
-    6
+    5
    ],
-   "kind": "gun"
+   "kind": "melee",
+   "sc": 1
+  },
+  "knife": {
+   "w": 31,
+   "h": 10,
+   "grip": [
+    6,
+    4
+   ],
+   "kind": "melee",
+   "sc": 1
+  },
+  "pistol": {
+   "w": 27,
+   "h": 19,
+   "grip": [
+    7,
+    12
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "revolver": {
+   "w": 32,
+   "h": 18,
+   "grip": [
+    8,
+    11
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "smg": {
+   "w": 32,
+   "h": 24,
+   "grip": [
+    9,
+    13
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "shotgun": {
+   "w": 65,
+   "h": 16,
+   "grip": [
+    19,
+    8
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "rifle": {
+   "w": 65,
+   "h": 24,
+   "grip": [
+    17,
+    13
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "laser": {
+   "w": 32,
+   "h": 19,
+   "grip": [
+    12,
+    11
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "pump": {
+   "w": 65,
+   "h": 19,
+   "grip": [
+    19,
+    10
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "carbine": {
+   "w": 49,
+   "h": 27,
+   "grip": [
+    14,
+    15
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "battle": {
+   "w": 68,
+   "h": 22,
+   "grip": [
+    20,
+    12
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "plasma": {
+   "w": 61,
+   "h": 24,
+   "grip": [
+    18,
+    13
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "drum": {
+   "w": 65,
+   "h": 20,
+   "grip": [
+    18,
+    11
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "tactical": {
+   "w": 46,
+   "h": 25,
+   "grip": [
+    14,
+    14
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "hunter": {
+   "w": 72,
+   "h": 21,
+   "grip": [
+    18,
+    12
+   ],
+   "kind": "gun",
+   "sc": 1
+  },
+  "launcher": {
+   "w": 42,
+   "h": 21,
+   "grip": [
+    11,
+    12
+   ],
+   "kind": "gun",
+   "sc": 1
   }
  },
  "hands": {

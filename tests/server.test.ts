@@ -274,6 +274,32 @@ describe("economy (server-authoritative)", () => {
     expect(p.look).toEqual({ head: "braids", body: "red_jacket" }); expect(p.money).toBe(150);
   });
 
+  it("daily reward grows with a login streak and resets after a missed day", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
+    const { game, p } = make(); p.userId = "u1"; p.money = 0;
+    const claim = () => { p.lastChat = 0; p.tokens = 40; game.handle(p, { t: "chat", text: "/daily" }); };
+    claim(); expect(p.money).toBe(75);
+    claim(); expect(p.money).toBe(75);                              // same day: nothing
+    vi.setSystemTime(new Date("2026-12-04T12:00:00Z")); claim(); expect(p.money).toBe(75 + 100);
+    vi.setSystemTime(new Date("2026-12-05T12:00:00Z")); claim(); expect(p.money).toBe(75 + 100 + 125);
+    vi.setSystemTime(new Date("2026-12-08T12:00:00Z")); claim(); expect(p.money).toBe(75 + 100 + 125 + 75);   // missed days: back to day 1
+  });
+
+  it("plants the shooter after a shot: no walking until the weapon's root time is over, turning is allowed", () => {
+    const { game, p } = make();
+    at(p, map.spawns[0].x, map.spawns[0].y);
+    const home = { x: p.x, y: p.y };
+    p.weapons.push("shotgun"); p.equipped = "shotgun";
+    game.handle(p, { t: "attack" });
+    expect(p.rootUntil - Date.now()).toBeGreaterThan(300);
+    p.lastMoveAt = Date.now() - 100;
+    game.handle(p, { t: "move", x: home.x + 6, y: home.y, dir: "east", anim: "walk", seq: 1 });
+    expect(p.x).toBe(home.x); expect(p.dir).toBe("east");
+    p.rootUntil = 0; p.lastMoveAt = Date.now() - 100;
+    game.handle(p, { t: "move", x: home.x + 6, y: home.y, dir: "east", anim: "walk", seq: 2 });
+    expect(p.x).toBe(home.x + 6);
+  });
+
   it("sells the new heads once, keeps them in the inventory and does not let anyone wear one they do not own", () => {
     const { game, p } = make();
     game.looks = { head: ["default", "braids", "buzz_beard"], body: ["default"] };

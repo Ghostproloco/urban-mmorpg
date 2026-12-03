@@ -1,0 +1,20 @@
+// "What's new": newest first. Add an entry at the TOP for every visible update (bump the id: the game shows the news
+// window once to every player who has not seen that id yet, and the phone shows a NEW badge until they open it).
+export interface NewsEntry { id: string; date: string; title: string; items: string[] }
+
+export const NEWS: NewsEntry[] = [
+  { id: "2026-12-03", date: "3 Dec 2026", title: "Planted shooters, sharper guns, news and streaks", items: [
+    "Shooting now PLANTS you: after every shot or swing you cannot walk for a moment (you can still turn). Heavy guns plant longer, automatic guns almost never let go. The shop shows each weapon's plant time.",
+    "Every gun and melee weapon was redrawn at higher resolution: they look much sharper in your hands.",
+    "12 new heads in the Clothing Store ($250 each, yours forever).",
+    "Your outfit, hat and head are restored when you log back in, and your profile shows what you are wearing.",
+    "New: this News window, and a daily login STREAK: the longer you keep coming back, the bigger the daily reward (up to day 7).",
+  ] },
+  { id: "2026-12-02", date: "2 Dec 2026", title: "Gangs, police, races and the market", items: [
+    "Gang territory: take 4 districts and the Industrial Base. The leaderboard shows how many hours each gang has held them.",
+    "Police: hurt or run over players and you get wanted stars; officers hunt you outside the safe zones.",
+    "Street races, the player market (sell weapons and cars), profile badges and shared rain.",
+    "10 new cars with spinning rims and engine sounds, and every weapon has its own sound.",
+  ] },
+];
+export const LATEST_NEWS = NEWS[0].id;

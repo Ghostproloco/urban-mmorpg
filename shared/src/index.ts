@@ -15,3 +15,4 @@ export * from "./vehicles";
 export * from "./landscaping";
 export * from "./turf";
 export * from "./achievements";
+export * from "./news";

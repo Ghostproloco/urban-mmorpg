@@ -8,7 +8,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -42,6 +42,7 @@ export class Player {
   driveAcc = 0;
   wanted = 0;
   wantedUntil = 0;
+  rootUntil = 0;          // planted after a shot or swing: cannot walk until then
   /** owner id of the car this player is sitting in */
   carOf: string | null = null;
   sawMobs = false;
@@ -261,6 +262,11 @@ export class Game {
     const dt = now - p.lastMoveAt;
     const role = this.cars.role(p);
     if (role === "passenger") return;                       // passengers just ride along
+    if (!role && now < p.rootUntil - 120 && !(p.admin && p.noclip)) {   // planted after firing (120 ms of grace for lag): turning is allowed, walking is not
+      if (DIRS.includes(m.dir)) p.dir = m.dir;
+      if (Math.hypot(m.x - p.x, m.y - p.y) > 3) p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
+      p.lastMoveAt = now; return;
+    }
     const boost = role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1;
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
@@ -298,8 +304,10 @@ export class Game {
       if (!p.userId) return p.conn.send({t:"notice",text:"Register an account to collect daily rewards."});
       const day=Math.floor(Date.now()/86400000);
       if ((p.inv.daily_claim ?? 0) >= day) return p.conn.send({t:"notice",text:"Today's reward has already been claimed."});
-      p.inv.daily_claim=day; p.money+=75; this.wallet(p,75); this.save(p);
-      return p.conn.send({t:"notice",text:"Daily reward: +$75. Come back tomorrow!"});
+      p.inv.daily_streak = (p.inv.daily_claim ?? 0) === day - 1 ? Math.min(7, (p.inv.daily_streak ?? 0) + 1) : 1;   // claimed yesterday: the streak grows
+      const reward = 75 + 25 * (p.inv.daily_streak - 1);                                                         // $75 on day 1 ... $225 on day 7
+      p.inv.daily_claim=day; p.money+=reward; this.wallet(p,reward); this.save(p);
+      return p.conn.send({t:"notice",text:`Daily reward: +$${reward} (day ${p.inv.daily_streak} of your streak${p.inv.daily_streak >= 7 ? ", the maximum" : ""}). Come back tomorrow!`});
     }
     const allowed = p.admin;
     if (!allowed) return p.conn.send({ t: "notice", text: "Unknown command." });
@@ -766,6 +774,7 @@ export class Game {
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     p.lastPunch = now;
+    if (!this.cars.role(p)) p.rootUntil = now + rootMs(w.id);
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
     if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;

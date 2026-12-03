@@ -640,3 +640,8 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 .profile-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 4px; }
 .pbadge { width: 30px; height: 30px; display: grid; place-items: center; font-size: 17px; border-radius: 8px; background: #1b2434; border: 2px solid #34485f; filter: grayscale(1) brightness(.45); }
 .pbadge.have { filter: none; border-color: #ffd166; box-shadow: 0 0 8px #ffd16655; }
+
+.news-card{background:rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+.news-card b{display:block;margin:2px 0 6px;font-size:15px}
+.news-card ul{margin:0;padding-left:18px}
+.news-card li{margin:3px 0;font-size:13px;line-height:1.35}

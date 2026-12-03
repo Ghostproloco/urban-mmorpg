@@ -56,11 +56,11 @@ def main(src, dst):
     data = json.load(open(jpath))
     for wid, sheet, box, length, (gx, gy) in GUNS:
         cut = cut_gun(os.path.join(src, f"armory_{sheet}.jpg"), box)
-        sp = tidy(cut, length)
+        sp = tidy(cut, length * 1.9)               # drawn at scale 1 (see build_weapon_parts.HI)
         h, w = sp.shape[:2]
         Image.fromarray(sp).save(os.path.join(dst, f"{wid}.png"))
         Image.fromarray(pc.downscale(cut, 56 / max(cut.shape[:2]))).save(os.path.join(dst, f"{wid}_icon.png"))
-        data["weapons"][wid] = {"w": w, "h": h, "grip": [int(round(gx * (w - 1))), int(round(gy * (h - 1)))], "kind": "gun"}
+        data["weapons"][wid] = {"w": w, "h": h, "grip": [int(round(gx * (w - 1))), int(round(gy * (h - 1)))], "kind": "gun", "sc": 1}
         print(wid, w, h, cut.shape[:2])
     json.dump(data, open(jpath, "w"), indent=1)
 

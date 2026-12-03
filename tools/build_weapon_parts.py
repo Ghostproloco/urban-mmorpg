@@ -23,6 +23,7 @@ GUNS = [("pistol", 0, 14, (0.28, 0.66)), ("revolver", 1, 17, (0.25, 0.62)), ("sm
         ("shotgun", 3, 34, (0.30, 0.50)), ("rifle", 4, 34, (0.27, 0.55)), ("laser", 5, 17, (0.40, 0.62))]
 HAND_POSES = ["open", "fist", "grip_v", "grip_h", "trigger", "cup"]
 HAND_VIEWS = ["south", "north", "west", "east"]
+HI = 1.9                          # weapons are cut at 1.9x the old size and drawn at scale 1 (sharper than enlarging 14 px sprites)
 HAND_PX = 11                      # hand width in game px
 HAND_FRAME = 16
 
@@ -84,18 +85,18 @@ def build(src, dst):
     guns = figures(os.path.join(src, "parts_weapons_guns.png"), 6)
     for wid, row, length, (gx, gy) in MELEE:
         cut = melee[(row, 3)][0]                       # column 4 = pointing right in every row of this sheet
-        sp, s = tidy(cut, length)
+        sp, s = tidy(cut, length * HI)
         Image.fromarray(sp).save(os.path.join(dst, f"{wid}.png"))
-        meta[wid] = {"w": sp.shape[1], "h": sp.shape[0], "grip": grip_point(sp, gx, gy), "kind": "melee"}
+        meta[wid] = {"w": sp.shape[1], "h": sp.shape[0], "grip": grip_point(sp, gx, gy), "kind": "melee", "sc": 1}
         Image.fromarray(pc.downscale(cut, 56 / max(cut.shape[:2]))).save(os.path.join(dst, f"{wid}_icon.png"))
     for wid, row, length, (gx, gy) in GUNS:
         side = [f for c in range(4) for f in guns.get((row, c), []) if f.shape[1] > f.shape[0] * 1.15]
         cut = max(side, key=lambda f: f.shape[0] * f.shape[1])
         if not points_right(cut):
             cut = cut[:, ::-1].copy()
-        sp, s = tidy(cut, length)
+        sp, s = tidy(cut, length * HI)
         Image.fromarray(sp).save(os.path.join(dst, f"{wid}.png"))
-        meta[wid] = {"w": sp.shape[1], "h": sp.shape[0], "grip": grip_point(sp, gx, gy), "kind": "gun"}
+        meta[wid] = {"w": sp.shape[1], "h": sp.shape[0], "grip": grip_point(sp, gx, gy), "kind": "gun", "sc": 1}
         Image.fromarray(pc.downscale(cut, 56 / max(cut.shape[:2]))).save(os.path.join(dst, f"{wid}_icon.png"))
     # hands
     hands = figures(os.path.join(src, "parts_hands.png"), 6)

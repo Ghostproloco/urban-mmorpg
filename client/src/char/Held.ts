@@ -45,7 +45,7 @@ export class Held {
   private fx: Phaser.GameObjects.Graphics;
   private arms: Phaser.GameObjects.Graphics;
   private current = "";
-  private meta: Record<string, { w: number; h: number; grip: P }>;
+  private meta: Record<string, { w: number; h: number; grip: P; sc?: number }>;
   readonly objects: Phaser.GameObjects.GameObject[];
 
   constructor(scene: Phaser.Scene) {
@@ -128,13 +128,13 @@ export class Held {
     if (armed) {
       const meta = this.meta[i.weapon];
       this.weapon.setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
-      this.weapon.setVisible(true).setScale(WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
+      this.weapon.setVisible(true).setScale(this.meta[i.weapon]?.sc ?? WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
         .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
     } else this.weapon.setVisible(false);
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
     if(gun && otherPose) {
       const compact = ["pistol","revolver","laser"].includes(i.weapon);
-      const distance = compact ? 3 : Math.min(20, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65)*WEAPON_SCALE;
+      const distance = compact ? 3 : Math.min(38, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65*(this.meta[i.weapon].sc ?? WEAPON_SCALE));
       const r=Phaser.Math.DegToRad(screen);
       other=[hand[0]+Math.cos(r)*distance,hand[1]+Math.sin(r)*distance+3];
       otherPose="cup";
@@ -148,7 +148,7 @@ export class Held {
 
     // effects: slash trail while swinging, muzzle flash right after a shot
     const m = this.meta[i.weapon];
-    const reach = (m ? m.w - m.grip[0] : 12) * WEAPON_SCALE;
+    const reach = (m ? m.w - m.grip[0] : 12) * (m?.sc ?? WEAPON_SCALE);
     const cx = hand[0] - FEET[0], cy = hand[1] - FEET[1];
     const rad = Phaser.Math.DegToRad(screen);
     const tip: P = [cx + Math.cos(rad) * reach, cy + Math.sin(rad) * reach];
