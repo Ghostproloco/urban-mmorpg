@@ -14,6 +14,8 @@ export const MOB_CAMPS: { zone: string; kinds: string[] }[] = [
   { zone: "Skatepark", kinds: ["thug", "thug", "thug"] },
   { zone: "Nightlife", kinds: ["thug", "thug", "enforcer", "enforcer"] },
   { zone: "Harbor Front", kinds: ["thug", "thug", "enforcer", "boss"] },
+  { zone: "Docklands", kinds: ["thug", "thug", "thug", "enforcer", "enforcer", "boss"] },
+  { zone: "Scrapyard", kinds: ["thug", "thug", "enforcer"] },
 ];
 export const MOB_RESPAWN_MS = 25_000;
 export const MOB_LEASH = 700;         // px from its camp before a mob gives up the chase

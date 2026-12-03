@@ -695,8 +695,9 @@ export class Game {
     const w = typeof id === "string" ? WEAPONS[id] : undefined;
     if (!w) return;
     if (op === "buy") {
-      const shop = this.map.shops?.find((s) => s.kind === "weapons" && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
-      if (!shop || p.deadUntil) return p.conn.send({ t: "notice", text: "Weapons are sold at the Gun Shop." });
+      const kind = w.shop ?? "weapons";
+      const shop = this.map.shops?.find((s) => s.kind === kind && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
+      if (!shop || p.deadUntil) return p.conn.send({ t: "notice", text: kind === "armory" ? "That gun is sold at the Armory (Southside, across the bridge)." : "Weapons are sold at the Gun Shop." });
       if (p.weapons.includes(w.id) || p.money < w.price) return;
       p.money -= w.price; p.weapons.push(w.id);
       this.wallet(p); this.arsenal(p); this.save(p);

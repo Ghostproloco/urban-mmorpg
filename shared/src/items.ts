@@ -18,7 +18,7 @@ export const ITEMS: Record<string, ItemDef> = {
   medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 100, desc: "Restores all your HP." },
 };
 
-export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "hats" | "pk";
+export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk";
 
 export const SHOP_STOCK: Record<ShopKind, string[]> = {
   cafe: ["coffee", "energy"],
@@ -28,6 +28,7 @@ export const SHOP_STOCK: Record<ShopKind, string[]> = {
   bait: ["energy", "coffee"],
   cars: [],
   weapons: [],
+  armory: [],
   hats: [],
   pk: [],
 };

@@ -775,3 +775,20 @@ describe("drivable cars", () => {
     expect(safe).toBe(false); expect(b.hp).toBeLessThan(100);
   });
 });
+
+describe("armory", () => {
+  it("sells the new guns only at the Armory, not at the Gun Shop", () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-armory-${Date.now()}-${Math.random()}.json`));
+    const arm = map.shops!.find((s) => s.kind === "armory")!, gun = map.shops!.find((s) => s.kind === "weapons")!;
+    const p = new Player("pa", "Buyer", { head: "default", body: "default" }, fakeConn(), gun.x, gun.y + 20, null);
+    game.join(p); p.money = 99999;
+    game.handle(p, { t: "weapon", op: "buy", id: "plasma" });
+    expect(p.weapons).not.toContain("plasma");               // wrong shop
+    p.x = arm.x; p.y = arm.y + 20; p.tokens = 40;
+    game.handle(p, { t: "weapon", op: "buy", id: "plasma" });
+    expect(p.weapons).toContain("plasma"); expect(p.money).toBe(99999 - 5500);
+    p.x = gun.x; p.y = gun.y + 20; game.handle(p, { t: "weapon", op: "buy", id: "pistol" });
+    expect(p.weapons).toContain("pistol");
+    game.leave(p.id);
+  });
+});

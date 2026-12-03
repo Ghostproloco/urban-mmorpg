@@ -107,6 +107,78 @@
     6
    ],
    "kind": "gun"
+  },
+  "pump": {
+   "w": 34,
+   "h": 10,
+   "grip": [
+    10,
+    5
+   ],
+   "kind": "gun"
+  },
+  "carbine": {
+   "w": 26,
+   "h": 14,
+   "grip": [
+    8,
+    8
+   ],
+   "kind": "gun"
+  },
+  "battle": {
+   "w": 36,
+   "h": 11,
+   "grip": [
+    10,
+    6
+   ],
+   "kind": "gun"
+  },
+  "plasma": {
+   "w": 32,
+   "h": 13,
+   "grip": [
+    9,
+    7
+   ],
+   "kind": "gun"
+  },
+  "drum": {
+   "w": 34,
+   "h": 11,
+   "grip": [
+    9,
+    6
+   ],
+   "kind": "gun"
+  },
+  "tactical": {
+   "w": 24,
+   "h": 13,
+   "grip": [
+    7,
+    7
+   ],
+   "kind": "gun"
+  },
+  "hunter": {
+   "w": 38,
+   "h": 11,
+   "grip": [
+    9,
+    6
+   ],
+   "kind": "gun"
+  },
+  "launcher": {
+   "w": 22,
+   "h": 11,
+   "grip": [
+    6,
+    6
+   ],
+   "kind": "gun"
   }
  },
  "hands": {

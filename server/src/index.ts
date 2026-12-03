@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { ensureHousing, graftNewShops, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { ensureHousing, graftDistrict, graftNewShops, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -18,7 +18,10 @@ const MAP_FILE = process.env.MAP_FILE ?? join(ROOT, "server/data/maps/city.json"
 const map = JSON.parse(readFileSync(existsSync(MAP_FILE) ? MAP_FILE : join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
 ensureHousing(map);          // maps saved before player homes existed get the housing region
 if (existsSync(MAP_FILE)) {  // new shops (Hat Shop, PK Rewards...) also reach maps saved before they existed
-  const added = graftNewShops(map, JSON.parse(readFileSync(join(ROOT, "shared/maps/city.json"), "utf8")) as MapData);
+  const gen = JSON.parse(readFileSync(join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
+  const south = graftDistrict(map, gen, SOUTH_FROM_ROW, CITY_COLS);
+  if (south.length) console.log("map grew: Southside added:", south.join(", "));
+  const added = graftNewShops(map, gen);
   if (added.length) console.log("map upgraded with new shops:", added.join(", "));
 }
 const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;

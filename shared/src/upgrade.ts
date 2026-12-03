@@ -47,3 +47,48 @@ export function graftNewShops(saved: MapData, gen: MapData): string[] {
   }
   return added;
 }
+
+/** Copy a room's interior (tiles, objects, decals, labels) from `gen` into `saved`. */
+function copyRoom(saved: MapData, gen: MapData, room: Rect) {
+  const T = gen.tile, x0 = Math.floor(room.x / T), y0 = Math.floor(room.y / T), x1 = Math.ceil((room.x + room.w) / T), y1 = Math.ceil((room.y + room.h) / T);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) copyTile(saved, gen, x, y);
+  for (const k of ["objects", "decals"] as const) saved[k] = saved[k].filter((o) => !inside(room, o.x, o.y)).concat(gen[k].filter((o) => inside(room, o.x, o.y)).map((o) => ({ ...o })));
+  saved.labels = saved.labels.filter((l) => !inside(room, l.x, l.y)).concat(gen.labels.filter((l) => inside(room, l.x, l.y)).map((l) => ({ ...l })));
+  saved.rooms = (saved.rooms ?? []).filter((r) => !(r.x === room.x && r.y === room.y && r.w === room.w && r.h === room.h));
+  saved.rooms.push({ ...room, title: (gen.rooms ?? []).find((r) => r.x === room.x && r.y === room.y)?.title } as never);
+}
+function copyTile(saved: MapData, gen: MapData, x: number, y: number) {
+  const i = y * gen.width + x, name = gen.palette[gen.ground[i]];
+  let pi = saved.palette.indexOf(name); if (pi < 0) { saved.palette.push(name); pi = saved.palette.length - 1; }
+  saved.ground[i] = pi;
+  if (saved.rot) saved.rot[i] = gen.rot?.[i] ?? 0;
+}
+
+/** Southside (the district under the sea, with the Armory) for maps saved before it existed.
+ *  The rows from `fromRow` down, in the city's columns, were empty void; they are copied whole, together with the
+ *  new buildings, doors, interior rooms, zones and shops of `gen`. Returns the zone names added. */
+export function graftDistrict(saved: MapData, gen: MapData, fromRow: number, cityW: number): string[] {
+  if (saved.width !== gen.width || saved.height !== gen.height || saved.tile !== gen.tile) return [];
+  const T = gen.tile, inReg = (o: { x: number; y: number }) => o.y >= fromRow * T && o.x < cityW * T;
+  const genZones = gen.zones.filter((z) => z.y >= fromRow * T && z.x < cityW * T);
+  const have = new Set(saved.zones.map((z) => z.name));
+  if (!genZones.length || genZones.every((z) => have.has(z.name))) return [];
+  for (let y = fromRow; y < gen.height; y++) for (let x = 0; x < cityW; x++) copyTile(saved, gen, x, y);
+  for (const k of ["objects", "decals"] as const) saved[k] = saved[k].filter((o) => !inReg(o)).concat(gen[k].filter(inReg).map((o) => ({ ...o })));
+  saved.labels = saved.labels.filter((l) => !inReg(l)).concat(gen.labels.filter(inReg).map((l) => ({ ...l })));
+  saved.zones = saved.zones.filter((z) => !(inReg(z) && genZones.some((g) => g.name === z.name))).concat(genZones.map((z) => ({ ...z })));
+  const haveB = new Set(saved.buildings.map((b) => b.id)), haveD = new Set(saved.doors.map((d) => d.id)), haveS = new Set((saved.shops ?? []).map((s) => s.id));
+  for (const b of gen.buildings) if (!haveB.has(b.id)) saved.buildings.push(structuredClone(b));
+  for (const d of gen.doors) {
+    if (haveD.has(d.id)) continue;
+    saved.doors.push(structuredClone(d));
+    const room = gen.rooms?.find((r) => inside(r, d.to.x, d.to.y));
+    if (room) copyRoom(saved, gen, room);
+  }
+  for (const s of gen.shops ?? []) if (!haveS.has(s.id)) (saved.shops ??= []).push({ ...s });
+  return genZones.map((z) => z.name);
+}
+
+/** where Southside starts and how wide the city columns are (a test checks these against shared/src/city.ts) */
+export const SOUTH_FROM_ROW = 86;
+export const CITY_COLS = 101;

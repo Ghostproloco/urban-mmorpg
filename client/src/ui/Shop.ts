@@ -19,7 +19,7 @@ export class ShopWindow {
   inv = (): Record<string,number> => ({});
   onWeapon: (op: "buy" | "equip", id: string) => void = () => {};
   private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
-  setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.isOpen() && this.shop?.kind === "weapons") this.render(); }
+  setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.isOpen() && (this.shop?.kind === "weapons" || this.shop?.kind === "armory")) this.render(); }
   hasJob = () => false;
   kills = () => 0;
   look_ = (): Appearance => this.look;
@@ -50,7 +50,7 @@ export class ShopWindow {
     this.shop = shop;
     this.look = { ...currentLook };
     this.root.classList.add("open");
-    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
+    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", armory: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
     this.root.querySelector(".menu-title")!.innerHTML = `<img class="ic" src="assets/ui/icon_${icon}.png" alt="" /><span></span>`;
     this.root.querySelector(".menu-title span")!.textContent = shop.title;
     this.render();
@@ -69,7 +69,7 @@ export class ShopWindow {
     const s = this.shop!;
     this.stopPreview();
     if (s.kind === "clothes") return this.renderClothes();
-    if (s.kind === "weapons") return this.renderWeapons();
+    if (s.kind === "weapons" || s.kind === "armory") return this.renderWeapons(s.kind);
     if (s.kind === "cars") return this.renderCars();
     if (s.kind === "hats" || s.kind === "pk") return this.renderHats(s.kind);
     const rows = SHOP_STOCK[s.kind].map((id) => {
@@ -178,9 +178,9 @@ export class ShopWindow {
     this.updateMoney();
   }
 
-  private renderWeapons() {
+  private renderWeapons(kind: "weapons" | "armory" = "weapons") {
     const a = this.arsenal;
-    const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists").map((w) => {
+    const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists" && (kind === "armory" ? w.shop === "armory" : !w.shop)).map((w) => {
       const owned = a?.owned.includes(w.id), equipped = a?.equipped === w.id;
       const stats = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · long range${w.auto ? " · AUTO (hold)" : ""}` : "melee"} · ${(1000 / w.cooldown).toFixed(1)}/s`;
       const btn = equipped ? `<button class="ui-btn small" disabled>Equipped</button>`

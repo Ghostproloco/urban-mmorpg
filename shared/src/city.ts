@@ -14,7 +14,8 @@ const BEACH_SAND = 4, BEACH_WATER = 7;
 export const CITY_H = M + (NY + 1) * C + NY * B + BEACH_SAND + BEACH_WATER; // 87
 const ROOM_W = 13, ROOM_H = 10, ROOM_COLS = 5;
 export const MAP_W = CITY_W + 2 + ROOM_COLS * (ROOM_W + 1);
-export const MAP_H = CITY_H;
+export const SOUTH_Y = CITY_H;                                 // first row of Southside (across the sea)
+export const MAP_H = 127;                                      // = the player-home region height: Southside fills the rows under the city
 
 function rng(seed: number) {
   return () => {
@@ -248,7 +249,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     // shop counter = in front of the till / bar / reception of this room
     const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
       cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
-      shop: [({ "Car Dealership": "cars", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Gun Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
+      shop: [({ "Car Dealership": "cars", Armory: "armory", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Gun Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
     };
     const c = counter[kind];
     if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
@@ -450,6 +451,93 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     obj("market_stall", x + 4, y + 11); obj("market_tent", x + 10, y + 11); obj("lamp_classic", x + 7, y + 8);
     obj("barrel_wood", x + 1, y + 13); obj("crate_stack", x + 13, y + 13); obj("cafe_table", x + 7, y + 13);
     zones.push({ name: "Harbor Front", x: x * T, y: y * T, w: B * T, h: B * T });
+  }
+
+  // ---------- Southside: a district across the sea, reached by a bridge from the harbor pier ----------
+  {
+    const sy = [SOUTH_Y + 1, SOUTH_Y + 1 + C + B];                 // tops of the two horizontal corridors (88, 110)
+    const sBottom = sy[1] + C;                                     // 117
+    fill(0, SOUTH_Y, CITY_W, MAP_H - SOUTH_Y, grass);
+    // vertical streets
+    for (let k = 0; k <= NX; k++) {
+      const x = vx(k);
+      for (let y = sy[0]; y < sBottom; y++) {
+        set(x, y, "sidewalk1"); set(x + 1, y, "sidewalk2");
+        set(x + 2, y, "asphalt"); set(x + 3, y, "road_dash_v"); set(x + 4, y, "asphalt");
+        set(x + 5, y, "sidewalk2"); set(x + 6, y, "sidewalk1");
+      }
+    }
+    for (const y of sy) {
+      for (let x = roadLeft; x < roadRight; x++) {
+        const off = (x - M) % (C + B), inV = off < C;
+        for (let j = 0; j < C; j++) {
+          if (inV && off >= 2 && off <= 4 && (j === 0 || j === 1 || j === 5 || j === 6)) { set(x, y + j, j === 1 || j === 5 ? "crosswalk_v" : "asphalt"); continue; }
+          if (j === 0 || j === 6) { if (!inV) set(x, y + j, "sidewalk1"); continue; }
+          if (j === 1 || j === 5) { if (!inV) set(x, y + j, "sidewalk2"); continue; }
+          if (inV && off >= 2 && off <= 4) { set(x, y + j, "asphalt"); continue; }
+          if (inV && (off === 1 || off === 5)) { set(x, y + j, "crosswalk_v", 1); continue; }
+          set(x, y + j, j === 3 ? "road_dash_v" : "asphalt", j === 3 ? 1 : 0);
+        }
+      }
+    }
+    // the bridge: a wooden deck from the end of the pier across the last strip of water
+    const bx = vx(3) + C + 4;
+    fill(bx, SOUTH_Y - 1, 4, 2, "floor_wood");
+    obj("lamp_classic", bx - 1, SOUTH_Y - 1); obj("lamp_classic", bx + 4, SOUTH_Y - 1);
+    labels.push({ x: (bx + 2) * T, y: (SOUTH_Y + 0.6) * T, text: "SOUTHSIDE" });
+    // street furniture
+    for (let k = 0; k <= NX; k++) for (let y = sy[0] + 8; y < sBottom - 3; y += 6) {
+      if (y > sy[1] - 3 && y < sy[1] + C) continue;
+      obj("lamp_curved", vx(k), y, 8); obj("lamp_curved", vx(k) + 6, y + 3, -8);
+    }
+    for (const y of sy) for (let x = roadLeft + 4; x < roadRight - 2; x += 7) { if ((x - M) % (C + B) < C + 1) continue; obj("lamp_double", x, y, 0, 4); }
+    const sblock = (i: number) => ({ x: vx(i) + C, y: sy[0] + C });
+    { // Scrapyard
+      const { x, y } = sblock(0);
+      fill(x, y, B, B, "dirt");
+      building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
+      obj("dumpster_green", x + 11, y + 2); obj("trash_bags", x + 13, y + 3, 6); obj("barrel_red", x + 1, y + 8); obj("barrel_blue", x + 2, y + 8, -10);
+      obj("crate_stack", x + 5, y + 9); obj("crate", x + 7, y + 9, 12); obj("crate_stack", x + 10, y + 11); obj("water_tower", x + 13, y + 10);
+      obj("fence_chain", x + 1, y + 14, 24); obj("fence_chain", x + 5, y + 14, 24); obj("fence_chain", x + 9, y + 14, 24); obj("fence_chain", x + 13, y + 14, 24);
+      obj("barrier_red", x + 4, y + 7); obj("cone", x + 8, y + 8); obj("electric_box", x + 14, y + 7);
+      zones.push({ name: "Scrapyard", x: x * T, y: y * T, w: B * T, h: B * T });
+    }
+    { // Southside Market
+      const { x, y } = sblock(1);
+      fill(x, y, B, B, "cobble1");
+      obj("pergola", x + 7, y + 3); obj("market_stall", x + 2, y + 6); obj("market_tent", x + 11, y + 6); obj("market_stall", x + 5, y + 10); obj("market_tent", x + 10, y + 11);
+      obj("palm_big", x + 1, y + 2); obj("palm_big", x + 13, y + 2); obj("cafe_table", x + 7, y + 8); obj("cafe_table", x + 3, y + 13); obj("cafe_table", x + 12, y + 14);
+      obj("lamp_classic", x + 7, y + 6); obj("bench_wood", x + 1, y + 13); obj("bench_wood", x + 14, y + 8);
+      zones.push({ name: "Southside Market", x: x * T, y: y * T, w: B * T, h: B * T });
+      labels.push({ x: (x + 7.5) * T, y: (y + 5.5) * T, text: "SOUTHSIDE MARKET" });
+    }
+    { // Docklands (tough fighters live here)
+      const { x, y } = sblock(2);
+      fill(x, y, B, B, "asphalt");
+      for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 8, "parking");
+      building({ x, y, w: 7, h: 6, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_blinds"], upper: ["window_frame"] });
+      building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
+      obj("crate_stack", x + 2, y + 10); obj("crate", x + 4, y + 10, 10); obj("barrel_red", x + 7, y + 11); obj("barrel_red", x + 8, y + 11, -12);
+      obj("dumpster_green", x + 12, y + 10); obj("trash_bags", x + 13, y + 11, 6); obj("barrier_yellow", x + 5, y + 7, 0, 10); obj("cone", x + 9, y + 7);
+      obj("bollard_light", x + 1, y + 13); obj("bollard_light", x + 13, y + 13);
+      zones.push({ name: "Docklands", x: x * T, y: y * T, w: B * T, h: B * T });
+    }
+    { // Armory Row: right next to the bridge, a safe zone so shopping is calm
+      const { x, y } = sblock(3);
+      fill(x, y, B, B, "sidewalk_dark");
+      building({ x: x + 1, y, w: 9, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "ARMORY", kind: "shop", title: "Armory" });
+      obj("barrier_yellow", x + 12, y + 3, 0, 10); obj("bollard_light", x + 11, y + 7); obj("bollard_light", x + 1, y + 8);
+      obj("crate_stack", x + 13, y + 7); obj("barrel_blue", x + 14, y + 8); obj("lamp_classic", x + 6, y + 8); obj("bench_metal", x + 3, y + 9);
+      obj("planter_flowers", x + 9, y + 9); obj("trash", x + 12, y + 11); obj("tree_city", x + 2, y + 13); obj("tree_city", x + 12, y + 13);
+      zones.push({ name: "Armory Row", x: x * T, y: y * T, w: B * T, h: B * T, safe: true });
+      labels.push({ x: (x + 7.5) * T, y: (y + 9.5) * T, text: "ARMORY ROW" });
+    }
+    { // South Park: the green edge of the map
+      const y = sBottom;
+      for (let x = 1; x < CITY_W - 1; x += 4) obj(pick(["tree_round", "tree_city", "tree_green", "pine"]), x, y + 1 + (x % 3), R() * 8 - 4);
+      for (let x = 5; x < CITY_W - 3; x += 14) { obj("bench_wood", x, y + 4); obj("flowers_mix", x + 3, y + 5); obj("bush1", x + 6, y + 4); }
+      zones.push({ name: "South Park", x: 0, y: y * T, w: CITY_W * T, h: (MAP_H - y) * T });
+    }
   }
 
   // keep entrances clear: drop anything placed right in front of a door

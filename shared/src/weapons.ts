@@ -15,6 +15,7 @@ export interface WeaponDef {
   reload: number;              // ms
   tolerance: number;           // sideways tolerance of the hit (px)
   auto?: boolean;              // keep the button pressed to keep firing
+  shop?: "armory";             // sold at the Armory (Southside) instead of the Gun Shop
 }
 
 export const WEAPONS: Record<string, WeaponDef> = {
@@ -31,6 +32,15 @@ export const WEAPONS: Record<string, WeaponDef> = {
   revolver:   { id: "revolver",   name: "Revolver",         kind: "gun",   style: "shoot",  damage: 28, range: 490, cooldown: 820,  price: 650,  magazine: 6,  reload: 1900, tolerance: 19 },
   smg:        { id: "smg",        name: "Street SMG",       kind: "gun",   style: "shoot",  damage: 9,  range: 380, cooldown: 145,  price: 1100, magazine: 24, reload: 2100, tolerance: 19, auto: true },
   rifle:      { id: "rifle",      name: "Rifle",            kind: "gun",   style: "shoot",  damage: 17, range: 520, cooldown: 260,  price: 1500, magazine: 20, reload: 2200, tolerance: 19, auto: true },
+  // ---- Armory (Southside): heavier guns ----
+  tactical:   { id: "tactical",   name: "Tactical SMG",     kind: "gun",   style: "shoot",  damage: 10, range: 400, cooldown: 100,  price: 2200, magazine: 32, reload: 1800, tolerance: 19, auto: true, shop: "armory" },
+  carbine:    { id: "carbine",    name: "Black carbine",    kind: "gun",   style: "shoot",  damage: 13, range: 430, cooldown: 130,  price: 2600, magazine: 30, reload: 2000, tolerance: 19, auto: true, shop: "armory" },
+  pump:       { id: "pump",       name: "Timber pump",      kind: "gun",   style: "shoot",  damage: 44, range: 280, cooldown: 950,  price: 1800, magazine: 8,  reload: 2400, tolerance: 40, shop: "armory" },
+  battle:     { id: "battle",     name: "Battle rifle",     kind: "gun",   style: "shoot",  damage: 22, range: 560, cooldown: 220,  price: 3400, magazine: 25, reload: 2300, tolerance: 19, auto: true, shop: "armory" },
+  drum:       { id: "drum",       name: "Drum shotgun",     kind: "gun",   style: "shoot",  damage: 30, range: 270, cooldown: 480,  price: 4200, magazine: 12, reload: 3000, tolerance: 40, auto: true, shop: "armory" },
+  hunter:     { id: "hunter",     name: "Hunter rifle",     kind: "gun",   style: "shoot",  damage: 72, range: 760, cooldown: 1100, price: 4800, magazine: 5,  reload: 2600, tolerance: 17, shop: "armory" },
+  plasma:     { id: "plasma",     name: "Plasma rifle",     kind: "gun",   style: "shoot",  damage: 16, range: 520, cooldown: 120,  price: 5500, magazine: 40, reload: 2000, tolerance: 19, auto: true, shop: "armory" },
+  launcher:   { id: "launcher",   name: "Neon launcher",    kind: "gun",   style: "shoot",  damage: 95, range: 380, cooldown: 1400, price: 9000, magazine: 4,  reload: 3200, tolerance: 46, shop: "armory" },
 };
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";

@@ -331,7 +331,7 @@ export class WorldScene extends Phaser.Scene {
     const names: Record<string, [string, string]> = {
       cafe: ["Mara", "Fresh coffee is on the menu!"], food: ["Toni", "Hungry? Take a look at today's food."],
       clothes: ["Nia", "New looks are waiting for you."], pharmacy: ["Dr. Sol", "Take care of yourself out there."],
-      weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."], cars: ["Dante", "Pick a ride. Keys are on the house — the car is not."],
+      weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."], armory: ["Ghost", "Premium hardware. No refunds, no questions."], cars: ["Dante", "Pick a ride. Keys are on the house — the car is not."],
       hats: ["Lou", "A good cap finishes any look."], pk: ["Vex", "Only real legends leave here with a reward."],
     };
     for (const [i, shop] of (this.map.shops ?? []).entries()) {

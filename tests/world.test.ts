@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { CollisionWorld, validateMove, type MapData, type WorldMeta } from "../shared/src";
-import { generateCity } from "../shared/src/city";
+import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, type MapData, type WorldMeta } from "../shared/src";
+import { generateCity, SOUTH_Y, CITY_W } from "../shared/src/city";
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
 const map = JSON.parse(readFileSync("shared/maps/city.json", "utf8")) as MapData;
@@ -59,5 +59,39 @@ describe("collision & movement validation", () => {
   });
   it("rejects NaN", () => {
     expect(validateMove(world, s.x, s.y, NaN, s.y, 66).ok).toBe(false);
+  });
+});
+
+describe("Southside (bigger map)", () => {
+  const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
+  const gen = JSON.parse(readFileSync("shared/maps/city.json", "utf8")) as MapData;
+  it("upgrade constants match the generator", () => { expect(SOUTH_FROM_ROW).toBe(SOUTH_Y - 1); expect(CITY_COLS).toBe(CITY_W); });
+  it("an old saved map (no Southside) gets the district, the Armory and its interior", () => {
+    const old = structuredClone(gen);
+    // make it look like a map saved before: void rows, no new zones/buildings/doors/shops
+    const voidIdx = old.palette.indexOf("void");
+    for (let y = SOUTH_FROM_ROW + 1; y < old.height; y++) for (let x = 0; x < CITY_COLS; x++) old.ground[y * old.width + x] = voidIdx;
+    old.zones = old.zones.filter((z) => z.y < SOUTH_FROM_ROW * old.tile);
+    const keepB = new Set(old.buildings.filter((b) => b.y < SOUTH_FROM_ROW).map((b) => b.id));
+    old.buildings = old.buildings.filter((b) => keepB.has(b.id));
+    old.doors = old.doors.filter((d) => !d.id.startsWith("door_b") || keepB.has(d.id.slice(5)));
+    old.shops = old.shops!.filter((s) => s.kind !== "armory");
+    old.objects = old.objects.filter((o) => o.y < SOUTH_FROM_ROW * old.tile);
+    const added = graftDistrict(old, gen, SOUTH_FROM_ROW, CITY_COLS);
+    expect(added).toContain("Armory Row");
+    expect(old.shops!.some((s) => s.kind === "armory")).toBe(true);
+    expect(old.doors.length).toBe(gen.doors.length);
+    expect(old.buildings.length).toBe(gen.buildings.length);
+    expect(old.ground.map((g, i) => old.palette[g] === gen.palette[gen.ground[i]]).every(Boolean)).toBe(true);
+    expect(graftDistrict(old, gen, SOUTH_FROM_ROW, CITY_COLS)).toEqual([]);      // idempotent
+  });
+  it("the Armory can be reached on foot from the city across the bridge", () => {
+    const w = new CollisionWorld(gen, meta);
+    const T = gen.tile, bx = (3 + 3 * 22 + 7 + 4 + 1) * T + T / 2;             // bridge column
+    let ok = true;
+    for (let y = 80 * T; y < 90 * T; y += 8) if (w.playerBlocked(bx, y)) { ok = false; break; }
+    expect(ok).toBe(true);
+    const shop = gen.shops!.find((s) => s.kind === "armory")!;
+    expect(shop.y).toBeGreaterThan(0);
   });
 });
