@@ -50,6 +50,7 @@ export class WorldScene extends Phaser.Scene {
   private editor!: Editor;
   private admin = false;
   private adminPanel: AdminPanel | null = null;
+  private kills = 0;
   private home: HomeInfo | null = null;
   private decor!: DecorPanel;
   private ghost: Phaser.GameObjects.Image | null = null;
@@ -126,6 +127,7 @@ export class WorldScene extends Phaser.Scene {
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.panel.inv=()=>this.inv;
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
+    this.panel.onStatus = (text) => this.net.send({ t: "status", text });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
@@ -159,6 +161,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.homeCtx = () => ({
       home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
+      friends: (this.menu.social?.friends ?? []).filter((f) => f.status === "friend"),
       send: (m) => this.net.send(m), decorate: () => setTimeout(() => this.decor.toggle(true), 700), close: () => this.menu.toggle(false),
     });
     this.menu.money = () => this.money;
@@ -171,6 +174,9 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.money = () => this.money;
     this.shopWin.inv = () => this.inv;
     this.shopWin.hasJob = () => !!this.job;
+    this.shopWin.kills = () => this.kills;
+    this.shopWin.look_ = () => session.look;
+    this.shopWin.onHat = (op, id) => this.net.send({ t: "hat", op, id });
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
     this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
@@ -312,9 +318,10 @@ export class WorldScene extends Phaser.Scene {
       cafe: ["Mara", "Fresh coffee is on the menu!"], food: ["Toni", "Hungry? Take a look at today's food."],
       clothes: ["Nia", "New looks are waiting for you."], pharmacy: ["Dr. Sol", "Take care of yourself out there."],
       weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."],
+      hats: ["Lou", "A good cap finishes any look."], pk: ["Vex", "Only real legends leave here with a reward."],
     };
     for (const [i, shop] of (this.map.shops ?? []).entries()) {
-      const [name, line] = names[shop.kind];
+      const [name, line] = names[shop.kind] ?? ["Clerk", "Welcome!"];
       const head = this.chars.head.list[(i + 1) % this.chars.head.list.length];
       const body = this.chars.body.list[i % this.chars.body.list.length];
       const ch = new Character(this, shop.x + 25, shop.y - 27, name, { head, body }, this.chars);
@@ -439,7 +446,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
       case "wallet": {
-        this.money = m.money; this.inv = m.inv;
+        this.money = m.money; this.inv = m.inv; if (typeof m.kills === "number") this.kills = m.kills;
         this.hud.setMoney(m.money);
         if (m.earned) this.audio.reward();
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
@@ -485,7 +492,8 @@ export class WorldScene extends Phaser.Scene {
       case "notice": this.hud.addChat("", m.text, true); break;
       case "error":
         this.hud.addChat("", m.text, true);
-        if (m.code === "kicked" || m.code === "auth") { this.net.close(); this.hud.addChat("", "Disconnected. Reload the page to come back.", true); }   // do not reconnect in a loop
+        if (m.code === "auth") { try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ } this.net.close(); setTimeout(() => location.reload(), 1200); break; }
+        if (m.code === "kicked") { this.net.close(); this.hud.addChat("", "Disconnected. Reload the page to come back.", true); }   // do not reconnect in a loop
         break;
     }
   }
@@ -519,7 +527,7 @@ export class WorldScene extends Phaser.Scene {
     r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
-    if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body) r.ch.setLook(p.look);
+    if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body || r.ch.look.hat !== p.look.hat) r.ch.setLook(p.look);
   }
 
   private hitFx(x: number, y: number, dmg: number) {

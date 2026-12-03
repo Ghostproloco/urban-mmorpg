@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { plotAt, houseLayout, houseType, furnitureIn, FURNITURE_IDS, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { plotAt, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -531,9 +531,9 @@ describe("player homes", () => {
     p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "bed_double", tx: L.gx - 4, ty: L.floor.y1 });                          // centre of the back: fits every house
     p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "sofa", tx: L.floor.x1 - 1, ty: L.floor.y1 });                    // far corner: lost in a small house
     expect(furnitureIn(g.map, 0).map((f) => f.type).sort()).toEqual(["bed_double", "sofa"]);
-    p.lastEcon = 0; g.handle(p, { t: "home", op: "style", style: "navy" }); expect(p.money).toBe(1000); expect(p.home!.style).toBe("navy");
+    p.lastEcon = 0; g.handle(p, { t: "home", op: "style", style: "navy" }); expect(p.money).toBe(1000 - 80 - 60); expect(p.home!.style).toBe("navy");
     p.lastEcon = 0; g.handle(p, { t: "home", op: "change", type: "studio" });
-    expect(p.money).toBe(750); expect(p.home!.type).toBe("studio");
+    expect(p.money).toBe(860 - 250); expect(p.home!.type).toBe("studio");
     expect(furnitureIn(g.map, 0).map((f) => f.type)).toEqual(["bed_double"]);
     expect(g.world.playerBlocked(p.x, p.y)).toBe(false);
     p.money = 10; p.lastEcon = 0; g.handle(p, { t: "home", op: "change", type: "mansion" }); expect(p.home!.type).toBe("studio");
@@ -548,8 +548,81 @@ describe("player homes", () => {
     g.handle(p, { t: "door", id: "home_exit_0" });
     expect(Math.round(p.x)).toBe(Math.round(start.x)); expect(plotAt(g.map, p.x, p.y)).toBe(-1);
   });
+  it("furniture costs money, removing it gives half back; friends can visit, strangers cannot", async () => {
+    const { g, p } = await mkHome("Buyer");
+    g.handle(p, { t: "home", op: "create", type: "studio", style: "warm" });
+    const L = houseLayout(g.map.housing!, 0, houseType("studio")!), n0 = furnitureIn(g.map, 0).length;
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "sofa", tx: L.floor.x0 + 2, ty: L.floor.y0 + 2 });
+    expect(p.money).toBe(1000 - furniturePrice("sofa"));
+    const o = furnitureIn(g.map, 0).find((f) => f.type === "sofa")!;
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "remove", type: "sofa", x: o.x, y: o.y });
+    expect(p.money).toBe(1000 - furniturePrice("sofa") / 2);
+    p.money = 5; p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "bed_double", tx: L.gx, ty: L.floor.y1 });
+    expect(furnitureIn(g.map, 0).length).toBe(n0); expect(p.money).toBe(5);
+    // visits
+    const vc = fakeConn(), v = new Player("u_vis", "Visitor", { head: "default", body: "default" }, vc, map.spawns[0].x, map.spawns[0].y, "u_vis");
+    g.join(v);
+    v.lastEcon = 0; g.handle(v, { t: "home", op: "visit", name: "Buyer" }); await new Promise((r) => setTimeout(r, 20));
+    expect(plotAt(g.map, v.x, v.y)).toBe(-1);
+    await g.store.setFriend("u_vis", "u_Buyer", true);
+    v.lastEcon = 0; g.handle(v, { t: "home", op: "visit", name: "buyer" }); await new Promise((r) => setTimeout(r, 20));
+    expect(plotAt(g.map, v.x, v.y)).toBe(0);
+    // the visitor cannot decorate the friend's home
+    v.lastEcon = 0; g.handle(v, { t: "decor", op: "add", type: "sofa", tx: L.floor.x0 + 2, ty: L.floor.y0 + 2 });
+    expect(furnitureIn(g.map, 0).length).toBe(n0);
+  });
   it("every furniture id exists in the object metadata", () => {
     for (const id of FURNITURE_IDS) expect(meta.objects[id], id).toBeTruthy();
+  });
+});
+
+describe("hats, PK rewards and status", () => {
+  const mkP = (name: string, kind: string) => {
+    const g = new Game(map, meta, new FileStore(`/tmp/urban-hat-${name}.json`));
+    const shop = map.shops!.find((s) => s.kind === kind)!;
+    const c = fakeConn(), p = new Player(`u_${name}`, name, { head: "default", body: "default" }, c, shop.x, shop.y, `u_${name}`);
+    g.join(p); return { g, p, c };
+  };
+  it("maps saved before the new shops get them grafted in from the generated city", () => {
+    const old = structuredClone(map);
+    old.shops = old.shops!.filter((s) => s.kind !== "hats" && s.kind !== "pk");
+    const hatDoor = old.doors.find((d) => d.label === "Hat Shop")!; hatDoor.label = "Warehouse";
+    old.labels.find((l) => l.text === "Hat Shop")!.text = "Warehouse";
+    expect(graftNewShops(old, map).sort()).toEqual(["Hat Shop", "PK Rewards"]);
+    expect(old.doors.find((d) => d.id === hatDoor.id)!.label).toBe("Hat Shop");
+    expect(old.labels.some((l) => l.text === "Warehouse")).toBe(false);
+    expect(graftNewShops(old, map)).toEqual([]);
+  });
+  it("the city has a Hat Shop and PK Rewards", () => {
+    expect(map.shops!.some((s) => s.kind === "hats" && s.title === "Hat Shop")).toBe(true);
+    expect(map.shops!.some((s) => s.kind === "pk" && s.title === "PK Rewards")).toBe(true);
+  });
+  it("the cap is bought at the Hat Shop and can be worn or taken off", () => {
+    const { g, p } = mkP("Capper", "hats");
+    p.money = 100; g.handle(p, { t: "hat", op: "buy", id: "cap" }); expect(p.inv.hat_cap).toBeFalsy();
+    p.money = 200; p.lastEcon = 0; g.handle(p, { t: "hat", op: "buy", id: "cap" });
+    expect(p.inv.hat_cap).toBe(1); expect(p.money).toBe(50); expect(p.look.hat).toBe("cap");
+    p.lastEcon = 0; g.handle(p, { t: "hat", op: "wear", id: "" }); expect(p.look.hat).toBeUndefined();
+    p.lastEcon = 0; g.handle(p, { t: "hat", op: "wear", id: "cap" }); expect(p.look.hat).toBe("cap");
+    p.money = 99999; p.lastEcon = 0; g.handle(p, { t: "hat", op: "buy", id: "gasmask" }); expect(p.inv.hat_gasmask).toBeFalsy();   // not for sale
+    p.lastEcon = 0; g.handle(p, { t: "hat", op: "wear", id: "reaper" }); expect(p.look.hat).toBe("cap");                        // not owned
+    p.lastEcon = 0; g.handle(p, { t: "outfit", shop: "self", look: { head: "default", body: "default", hat: "reaper" } }); expect(p.look.hat).toBeUndefined();
+  });
+  it("PK hats need 50,000 / 100,000 knockouts and must be claimed at PK Rewards", () => {
+    const { g, p } = mkP("Killer", "pk");
+    p.kills = 49_999; g.handle(p, { t: "hat", op: "claim", id: "gasmask" }); expect(p.inv.hat_gasmask).toBeFalsy();
+    p.kills = 50_000; p.lastEcon = 0; g.handle(p, { t: "hat", op: "claim", id: "gasmask" }); expect(p.inv.hat_gasmask).toBe(1);
+    p.lastEcon = 0; g.handle(p, { t: "hat", op: "claim", id: "reaper" }); expect(p.inv.hat_reaper).toBeFalsy();
+    p.kills = 100_000; p.x += 5000; p.lastEcon = 0; g.handle(p, { t: "hat", op: "claim", id: "reaper" }); expect(p.inv.hat_reaper).toBeFalsy();  // too far
+    const shop = map.shops!.find((s) => s.kind === "pk")!; p.x = shop.x; p.y = shop.y;
+    p.lastEcon = 0; g.handle(p, { t: "hat", op: "claim", id: "reaper" }); expect(p.inv.hat_reaper).toBe(1); expect(p.look.hat).toBe("reaper");
+  });
+  it("status is trimmed, capped and shown on the profile", async () => {
+    const { g, p, c } = mkP("Talker", "hats");
+    g.handle(p, { t: "status", text: "  hello\u0007 city " + "x".repeat(200) });
+    expect(p.status.slice(0, 12)).toBe("hello city x"); expect(p.status.length).toBeLessThanOrEqual(STATUS_MAX);
+    p.lastEcon = 0; g.handle(p, { t: "profile", id: p.id }); await new Promise((r) => setTimeout(r, 20));
+    expect(c.got.some((m) => m.t === "profile" && m.profile.status === p.status)).toBe(true);
   });
 });
 

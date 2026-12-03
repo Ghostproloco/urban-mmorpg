@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { WEAPONS } from "@urban/shared";
+import { HAT_FRAME, HATS, WEAPONS } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -39,6 +39,7 @@ export class BootScene extends Phaser.Scene {
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     for(const id of ["pizza_box","trashpick","car","wheel"]) this.load.image(`job_${id}`,`assets/jobs/${id}.png`);
     this.load.image("bullet", "assets/weapons/bullet.png");
+    for (const id of Object.keys(HATS)) this.load.spritesheet(`hat_${id}`, `assets/hats/${id}.png`, { frameWidth: HAT_FRAME, frameHeight: HAT_FRAME });
     this.load.image("ui_bubble", "assets/ui/bubble.png");
     for (const id of Object.keys(WEAPONS).filter((k) => k !== "fists")) this.load.image(`wp_${id}`, `assets/weapons/${id}.png`);
     this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });

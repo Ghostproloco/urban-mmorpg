@@ -1,5 +1,5 @@
 // Furniture bar shown while decorating your home: pick a piece, tap the floor to place it, or switch to Remove.
-import { FURNITURE, type WorldMeta } from "@urban/shared";
+import { FURNITURE, FURNITURE_REFUND, furniturePrice, type WorldMeta } from "@urban/shared";
 
 export class DecorPanel {
   private root = document.createElement("div");
@@ -51,10 +51,12 @@ export class DecorPanel {
   private renderList() {
     this.list.replaceChildren();
     const c = FURNITURE.find((x) => x.id === this.cat)!;
+    this.list.title = `Removing a piece gives back ${FURNITURE_REFUND * 100}% of its price.`;
     for (const id of c.items) {
       const o = this.meta.objects[id]; if (!o) continue;
       const b = document.createElement("button"); b.className = "decor-item" + (id === this.selected ? " on" : ""); b.title = id.replace(/_/g, " ");
-      const img = document.createElement("img"); img.src = `assets/world/${o.file}`; img.alt = id; b.append(img);
+      const img = document.createElement("img"); img.src = `assets/world/${o.file}`; img.alt = id;
+      const tag = document.createElement("small"); tag.textContent = `$${furniturePrice(id)}`; b.append(img, tag);
       b.addEventListener("click", () => { this.selected = id; this.mode = "place"; this.renderList(); this.syncModes(); });
       this.list.append(b);
     }

@@ -4,7 +4,7 @@ import {
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, plotCount, houseLayout, houseType, interiorStyle, buildHouseOps, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
-  type EditOp, type HomeInfo,
+  type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -31,6 +31,7 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
+  status = "";
   home: HomeInfo | null = null; homeReturn: { x: number; y: number; dir: Dir } | null = null;
   noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
   inv: Record<string, number> = {};
@@ -127,6 +128,7 @@ export class Game {
     const inPlot = plotAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
+    if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
@@ -151,7 +153,7 @@ export class Game {
 
   private save(p: Player) {
     if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look,
-      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped }).catch(() => {});
+      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped, status: p.status }).catch(() => {});
   }
   saveAll() { for (const p of this.players.values()) this.save(p); }
 
@@ -172,6 +174,8 @@ export class Game {
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
       case "home": return this.onHome(p, m);
+      case "hat": return this.onHat(p, m.op, m.id);
+      case "status": return this.onStatus(p, m.text);
       case "decor": return this.onDecor(p, m);
       case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
@@ -339,8 +343,8 @@ export class Game {
     const t = houseType(h.type)!, s = interiorStyle(h.style)!;
     this.applyMapOps(buildHouseOps(this.map, this.meta, h.plot, t, s), "home");
   }
-  private enterHome(p: Player) {
-    const h = p.home, t = h && houseType(h.type); if (!h || !t || !this.map.housing) return;
+  private enterHome(p: Player, h: HomeInfo | null = p.home) {
+    const t = h && houseType(h.type); if (!h || !t || !this.map.housing) return;
     if (!this.homeBuilt(h)) this.buildHome(h);
     const L = houseLayout(this.map.housing, h.plot, t), T = this.map.tile;
     if (plotAt(this.map, p.x, p.y) < 0) p.homeReturn = { x: p.x, y: p.y, dir: p.dir };
@@ -356,6 +360,7 @@ export class Game {
     const type = houseType(m.type), style = interiorStyle(m.style);
     const publish = () => { p.conn.send({ t: "home", home: p.home }); void this.store.setHome(p.userId!, p.home).catch((e) => console.error("setHome", e)); };
     if (m.op === "enter") { if (!p.home) return say("You have no home yet."); return this.enterHome(p); }
+    if (m.op === "visit") return void this.visitHome(p, m.name).catch((e) => console.error("visit", e));
     if (m.op === "create") {
       if (p.home) return say("You already have a home.");
       if (!type || !style) return;
@@ -382,6 +387,22 @@ export class Game {
     }
   }
 
+  /** Visit a friend's home (admins can visit anyone's). */
+  private async visitHome(p: Player, name: unknown) {
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    if (typeof name !== "string" || !p.userId) return;
+    const online = [...this.players.values()].find((o) => o.userId && o.name.toLowerCase() === name.toLowerCase());
+    const u = online ? null : await this.store.userByName(name);
+    const uid = online?.userId ?? u?.id, home = online ? online.home : u?.home ?? null, shown = online?.name ?? u?.name ?? name;
+    if (!uid) return say("No player with that name.");
+    if (uid === p.userId) return this.enterHome(p);
+    if (!home) return say(`${shown} has no home yet.`);
+    if (!p.admin && !(await this.store.friendRows(p.userId)).some((f) => f.ok && (f.a === uid || f.b === uid))) return say(`You can only visit your friends' homes. Add ${shown} as a friend first.`);
+    if (p.deadUntil || !this.players.has(p.id)) return;
+    this.enterHome(p, home);
+    say(`Welcome to ${shown}'s home. Use the door to leave.`);
+  }
+
   private onDecor(p: Player, m: Extract<ClientMsg, { t: "decor" }>) {
     if (this.econThrottle(p) && !p.admin) return;
     const h = p.home, t = h && houseType(h.type);
@@ -391,16 +412,57 @@ export class Game {
       const spot = furnitureSpot(this.map, this.meta, h.plot, t, m.type, m.tx, m.ty);
       if (!spot) return;
       if (furnitureIn(this.map, h.plot).length >= MAX_FURNITURE) return p.conn.send({ t: "notice", text: `Your home is full (${MAX_FURNITURE} pieces).` });
+      const price = furniturePrice(m.type);
+      if (p.money < price) return p.conn.send({ t: "notice", text: `That costs $${price}.` });
+      p.money -= price; this.wallet(p);
       this.applyMapOps([{ k: "obj+", layer: spot.layer, type: m.type, x: spot.x, y: spot.y }], p.id);
     } else if (m.op === "remove") {
       const x = Math.round(Number(m.x)), y = Math.round(Number(m.y));
       if (!furnitureIn(this.map, h.plot).some((o) => o.type === m.type && o.x === x && o.y === y)) return;
       this.applyMapOps([{ k: "obj-", layer: layerFor(this.meta, m.type), type: m.type, x, y }], p.id);
+      const back = Math.floor(furniturePrice(m.type) * FURNITURE_REFUND);
+      if (back) { p.money += back; this.wallet(p); }
     }
   }
 
   // ------------------------------------------------------------------ economy
-  wallet(p: Player, earned?: number) { p.conn.send({ t: "wallet", money: p.money, inv: p.inv, earned }); }
+  wallet(p: Player, earned?: number) { p.conn.send({ t: "wallet", money: p.money, inv: p.inv, earned, kills: p.kills }); }
+
+  /** Hats: the cap is sold at the Hat Shop; the PK hats are claimed at PK Rewards with enough knockouts. */
+  private onHat(p: Player, op: unknown, id: unknown) {
+    if (this.econThrottle(p)) return;
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    const hat = typeof id === "string" ? HATS[id] : undefined;
+    const near = (kind: string) => this.map.shops?.some((s) => s.kind === kind && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
+    if (op === "wear") {
+      if (id === undefined || id === null || id === "") { if (!p.look.hat) return; p.look = { head: p.look.head, body: p.look.body }; }
+      else if (!hat || !p.inv[`hat_${hat.id}`] || p.look.hat === hat.id) return;
+      else p.look = { ...p.look, hat: hat.id };
+      this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look }); this.save(p); return;
+    }
+    if (!hat || p.deadUntil) return;
+    if (p.inv[`hat_${hat.id}`]) return say("You already own that hat.");
+    if (op === "buy") {
+      if (!hat.price || !near("hats")) return;
+      if (p.money < hat.price) return say(`${hat.name} costs $${hat.price}.`);
+      p.money -= hat.price;
+    } else if (op === "claim") {
+      if (!hat.kills || !near("pk")) return;
+      if (p.kills < hat.kills) return say(`You need ${hat.kills.toLocaleString("en-US")} knockouts (you have ${p.kills.toLocaleString("en-US")}).`);
+    } else return;
+    p.inv[`hat_${hat.id}`] = 1;
+    p.look = { ...p.look, hat: hat.id };
+    this.wallet(p); this.save(p);
+    this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });
+    say(op === "buy" ? `Bought ${hat.name}!` : `Unlocked ${hat.name}!`);
+  }
+
+  private onStatus(p: Player, text: unknown) {
+    if (typeof text !== "string" || this.econThrottle(p)) return;
+    p.status = filterChat(text.replace(/[\u0000-\u001f]/g, "").trim().slice(0, STATUS_MAX));
+    this.save(p);
+    p.conn.send({ t: "notice", text: p.status ? "Status updated." : "Status cleared." });
+  }
   private nearShop(p: Player, id: unknown) {
     const s = this.map.shops?.find((x) => x.id === id);
     return s && !p.deadUntil && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE ? s : null;
@@ -482,12 +544,13 @@ export class Game {
     const free = shopId === "self";                       // editing your own look from the profile is free
     if ((!free && (!shop || shop.kind !== "clothes")) || typeof l.head !== "string" || typeof l.body !== "string"
       || !this.looks.head.includes(l.head) || !this.looks.body.includes(l.body)) return;
-    if (l.head === p.look.head && l.body === p.look.body) return;
+    if (l.head === p.look.head && l.body === p.look.body && (!free || !("hat" in l) || l.hat === p.look.hat)) return;
     const owned = l.body === "default" || (p.inv[`outfit_${l.body}`] ?? 0) > 0;
     if (free && !owned && !p.admin) return p.conn.send({t:"notice",text:"Buy this outfit at the Clothing Store first."});
     if (!free && !owned && p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
     if (!free && !owned) { p.money -= OUTFIT_PRICE; p.inv[`outfit_${l.body}`] = 1; }
-    p.look = { head: l.head, body: l.body };
+    const hat = free && "hat" in l ? (typeof l.hat === "string" && p.inv[`hat_${l.hat}`] ? l.hat : undefined) : p.look.hat;
+    p.look = hat ? { head: l.head, body: l.body, hat } : { head: l.head, body: l.body };
     this.wallet(p);
     this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });
     p.conn.send({ t: "notice", text: free ? "Look updated!" : `New look! (-$${OUTFIT_PRICE})` });
@@ -565,7 +628,7 @@ export class Game {
       viewer.conn.send({ t: "profile", profile: {
         id: target.id, name: target.name, look: target.look, tag: target.tag, online: true,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
-        joined: registered?.created ?? target.joined, guest: !target.userId,
+        joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status,
       } });
     } catch (e) { console.error("profile", e); }
   }

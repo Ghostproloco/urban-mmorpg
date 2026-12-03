@@ -1,5 +1,5 @@
 // Shop window (same skin as the game menu). Purchases are requests: the server decides.
-import { ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
+import { HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 
 type ShopDef = NonNullable<MapData["shops"]>[number];
@@ -19,6 +19,9 @@ export class ShopWindow {
   private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
   setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.isOpen() && this.shop?.kind === "weapons") this.render(); }
   hasJob = () => false;
+  kills = () => 0;
+  look_ = (): Appearance => this.look;
+  onHat: (op: "buy" | "claim" | "wear", id: string) => void = () => {};
   /** character data for the outfit preview */
   chars: { head: string[]; body: string[]; meta: any } = { head: [], body: [], meta: null };
 
@@ -45,7 +48,7 @@ export class ShopWindow {
     this.shop = shop;
     this.look = { ...currentLook };
     this.root.classList.add("open");
-    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", weapons: "shop" }[shop.kind];
+    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
     this.root.querySelector(".menu-title")!.innerHTML = `<img class="ic" src="assets/ui/icon_${icon}.png" alt="" /><span></span>`;
     this.root.querySelector(".menu-title span")!.textContent = shop.title;
     this.render();
@@ -53,7 +56,7 @@ export class ShopWindow {
   }
 
   /** refresh money / buttons after a server update */
-  refresh() { if (this.isOpen()) { if(this.shop?.kind==="clothes") this.render(); else this.updateMoney(); } }
+  refresh() { if (this.isOpen()) { if (this.shop && ["clothes", "hats", "pk"].includes(this.shop.kind)) this.render(); else this.updateMoney(); } }
 
   private updateMoney() {
     this.root.querySelector(".shop-money b")!.textContent = this.money().toLocaleString("en-US");
@@ -65,6 +68,7 @@ export class ShopWindow {
     this.stopPreview();
     if (s.kind === "clothes") return this.renderClothes();
     if (s.kind === "weapons") return this.renderWeapons();
+    if (s.kind === "hats" || s.kind === "pk") return this.renderHats(s.kind);
     const rows = SHOP_STOCK[s.kind].map((id) => {
       const it = ITEMS[id];
       return `<div class="shop-row">
@@ -123,6 +127,33 @@ export class ShopWindow {
     this.updateMoney();
     const cv = this.body.querySelector("canvas")!;
     this.stopFn = startPreview(cv, this.chars.meta, () => this.look);
+  }
+
+  /** Hat Shop sells hats with a price; PK Rewards hands out the hats that need knockouts. */
+  private renderHats(kind: "hats" | "pk") {
+    const inv = this.inv(), wearing = this.look_().hat ?? "", kills = this.kills();
+    const list = Object.values(HATS).filter((h) => (kind === "hats" ? !!h.price : !!h.kills));
+    const intro = kind === "pk"
+      ? `<div class="pk-intro"><b>PK REWARDS</b><span>Legendary hats for the deadliest players. Your knockouts: <b>${kills.toLocaleString("en-US")}</b></span></div>` : "";
+    const rows = list.map((h) => {
+      const owned = (inv[`hat_${h.id}`] ?? 0) > 0;
+      let btn: string, extra = "";
+      if (owned) btn = wearing === h.id ? `<button class="ui-btn small" data-hwear="">Take off</button>` : `<button class="ui-btn small yellow" data-hwear="${h.id}">Wear</button>`;
+      else if (h.price) btn = `<button class="ui-btn small" data-hbuy="${h.id}" data-price="${h.price}">$${h.price}</button>`;
+      else {
+        const need = h.kills ?? 0, pct = Math.min(100, (kills / need) * 100);
+        extra = `<div class="pk-bar"><i style="width:${pct.toFixed(1)}%"></i><em>${kills.toLocaleString("en-US")} / ${need.toLocaleString("en-US")}</em></div>`;
+        btn = `<button class="ui-btn small ${kills >= need ? "yellow" : ""}" data-hclaim="${h.id}" ${kills >= need ? "" : "disabled"}>${kills >= need ? "Claim" : "Locked"}</button>`;
+      }
+      return `<div class="shop-row hat-row ${kind === "pk" ? "pk" : ""}">
+        <div class="slot item hat-slot"><img src="assets/hats/${h.id}_icon.png" alt="" /></div>
+        <div class="shop-info"><b>${h.name}</b><span class="muted">${h.desc}</span>${extra}</div>${btn}</div>`;
+    }).join("");
+    this.body.innerHTML = intro + rows + (kind === "hats" ? `<p class="muted hat-note">Rare hats are only at <b>PK Rewards</b>.</p>` : "");
+    this.body.querySelectorAll<HTMLButtonElement>("[data-hbuy]").forEach((b) => b.addEventListener("click", () => this.onHat("buy", b.dataset.hbuy!)));
+    this.body.querySelectorAll<HTMLButtonElement>("[data-hclaim]").forEach((b) => b.addEventListener("click", () => this.onHat("claim", b.dataset.hclaim!)));
+    this.body.querySelectorAll<HTMLButtonElement>("[data-hwear]").forEach((b) => b.addEventListener("click", () => this.onHat("wear", b.dataset.hwear!)));
+    this.updateMoney();
   }
 
   private renderWeapons() {

@@ -248,7 +248,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     // shop counter = in front of the till / bar / reception of this room
     const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
       cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
-      shop: [title === "Bait Shop" ? "bait" : title === "Gun Shop" ? "weapons" : "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
+      shop: [({ "Bait Shop": "bait", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Bait Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
     };
     const c = counter[kind];
     if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
@@ -366,7 +366,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Industrial
     const { x, y } = block(0, 1);
     fill(x, y, B, B, "sidewalk_dark");
-    building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Warehouse" });
+    building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_glass_warm", windows: ["window_shop"], sign: "HATS", kind: "shop", title: "Hat Shop" });
     building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "shop", title: "Gun Shop" });
     fill(x, y + 8, B, 7, "asphalt");
     for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 9, "parking");
@@ -434,7 +434,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     const { x, y } = block(2, 2);
     fill(x, y, B, B, "sidewalk_dark");
     building({ x: x + 1, y, w: 8, h: 7, facade: 4, wall: "wall_brick_dark", roof: "roof_flat", flat: true, door: "door_dark_lamp", windows: ["window_small"], upper: ["window_small"], sign: "HQ", kind: "hq", title: "Gang HQ" });
-    building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", garage: "garage_light", windows: ["window_small"], kind: "warehouse", title: "Storage" });
+    building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_neon", windows: ["window_small"], sign: "PK REWARDS", kind: "shop", title: "PK Rewards" });
     decal("graffiti_skull", (x + 2) * T, (y + 9) * T); decal("graffiti_tag", (x + 9) * T, (y + 10) * T);
     building({ x: x + 2, y: y + 10, w: 11, h: 5, facade: 2, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Depot" });
     obj("barrier_red", x + 6, y + 8); obj("electric_box", x, y + 8);

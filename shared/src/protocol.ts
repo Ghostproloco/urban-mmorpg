@@ -5,7 +5,7 @@ import type { HomeInfo } from "./housing";
 
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
-  kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean;
+  kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string;
 }
 
 export type ClientMsg =
@@ -17,7 +17,9 @@ export type ClientMsg =
   | { t: "attack" }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
-  | { t: "home"; op: "create" | "change" | "style" | "enter"; type?: string; style?: string }
+  | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
+  | { t: "status"; text: string }
+  | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit"; type?: string; style?: string; name?: string }
   | { t: "decor"; op: "add"; type: string; tx: number; ty: number }
   | { t: "decor"; op: "remove"; type: string; x: number; y: number }
   | { t: "door"; id: string }
@@ -62,7 +64,7 @@ export type ServerMsg =
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }
   | { t: "emote"; from: string; e: number }
-  | { t: "wallet"; money: number; inv: Record<string, number>; earned?: number }
+  | { t: "wallet"; money: number; inv: Record<string, number>; earned?: number; kills?: number }
   | { t: "hp"; hp: number }
   | { t: "pickups"; items: Pickup[] }
   | { t: "pickup_gone"; id: number; by: string }

@@ -18,7 +18,7 @@ export const ITEMS: Record<string, ItemDef> = {
   medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 100, desc: "Restores all your HP." },
 };
 
-export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "weapons";
+export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "weapons" | "hats" | "pk";
 
 export const SHOP_STOCK: Record<ShopKind, string[]> = {
   cafe: ["coffee", "energy"],
@@ -27,7 +27,19 @@ export const SHOP_STOCK: Record<ShopKind, string[]> = {
   clothes: [],
   bait: ["energy", "coffee"],
   weapons: [],
+  hats: [],
+  pk: [],
 };
+
+// ---- hats (drawn over the head; see tools/build_hats.py) ----
+export interface HatDef { id: string; name: string; price?: number; kills?: number; desc: string }
+export const HATS: Record<string, HatDef> = {
+  cap: { id: "cap", name: "Black cap", price: 150, desc: "Classic six-panel cap." },
+  gasmask: { id: "gasmask", name: "Red gas mask", kills: 50_000, desc: "PK reward: 50,000 knockouts." },
+  reaper: { id: "reaper", name: "Void reaper", kills: 100_000, desc: "PK reward: 100,000 knockouts." },
+};
+export const HAT_FRAME = 64, HAT_PAD = 8;           // hat frames are 64x64 with the 48x48 head frame at (8,8)
+export const STATUS_MAX = 60;
 
 export const OUTFIT_PRICE = 100;     // change head/body at the clothing store
 export const START_MONEY = 250;

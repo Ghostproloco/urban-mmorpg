@@ -40,6 +40,10 @@ export const FURNITURE: { id: string; name: string; items: string[] }[] = [
   { id: "rugs", name: "Rugs", items: ["rug_persian", "rug_navy", "rug_beige", "rug_diamond", "rug_round_beige", "rug_round_black", "rug_zebra", "rug_gold"] },
 ];
 export const FURNITURE_IDS = new Set(FURNITURE.flatMap((c) => c.items));
+/** price per piece by category; removing a piece gives back FURNITURE_REFUND of it */
+export const FURNITURE_PRICES: Record<string, number> = { living: 60, bedroom: 80, kitchen: 90, bath: 70, plants: 25, fun: 75, walls: 30, rugs: 40 };
+export const FURNITURE_REFUND = 0.5;
+export const furniturePrice = (id: string) => FURNITURE_PRICES[FURNITURE.find((c) => c.items.includes(id))?.id ?? ""] ?? 0;
 
 export interface HomeInfo { plot: number; type: string; style: string }
 

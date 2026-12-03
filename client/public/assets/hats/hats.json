@@ -1,0 +1,20 @@
+{
+ "cap": {
+  "name": "Black cap",
+  "cover": "top",
+  "frame": 64,
+  "pad": 8
+ },
+ "gasmask": {
+  "name": "Red gas mask",
+  "cover": "full",
+  "frame": 64,
+  "pad": 8
+ },
+ "reaper": {
+  "name": "Void reaper",
+  "cover": "full",
+  "frame": 64,
+  "pad": 8
+ }
+}

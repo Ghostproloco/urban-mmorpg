@@ -4,6 +4,7 @@ import { HOME_CHANGE_PRICE, HOUSE_TYPES, INTERIOR_STYLES, type ClientMsg, type H
 export interface HomeCtx {
   home: HomeInfo | null; money: number; account: boolean; inside: boolean;
   send: (m: ClientMsg) => void; decorate: () => void; close: () => void;
+  friends?: { name: string; online: boolean }[];
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -42,6 +43,20 @@ function styleChips(current: string, onPick: (id: string) => void) {
 
 let pickType = "studio", pickStyle = "warm", changeOpen = false;
 
+function visitList(ctx: HomeCtx) {
+  const box = el("div", "house-visit");
+  box.append(el("h4", "house-h", "Visit a friend's home"));
+  const fr = ctx.friends ?? [];
+  if (!fr.length) { box.append(el("p", "muted", "Add friends (Friends app) to visit their homes.")); return box; }
+  for (const f of fr) {
+    const b = el("button", "house-friend");
+    b.append(el("i", f.online ? "on" : ""), el("span", "", f.name), el("b", "", "Visit ›"));
+    b.addEventListener("click", () => { ctx.send({ t: "home", op: "visit", name: f.name }); ctx.close(); });
+    box.append(b);
+  }
+  return box;
+}
+
 export function renderHome(body: HTMLElement, ctx: HomeCtx) {
   body.replaceChildren();
   if (!ctx.account) {
@@ -56,7 +71,7 @@ export function renderHome(body: HTMLElement, ctx: HomeCtx) {
     for (const t of HOUSE_TYPES) grid.append(houseCard(t, pickStyle, t.id === pickType, () => { pickType = t.id; rerender(); }));
     body.append(grid, el("h4", "house-h", "2 · Choose the interior"), styleChips(pickStyle, (id) => { pickStyle = id; rerender(); }));
     const go = el("button", "ui-btn yellow house-go", "Build my home · free"); go.addEventListener("click", () => { ctx.send({ t: "home", op: "create", type: pickType, style: pickStyle }); ctx.close(); });
-    body.append(go);
+    body.append(go, visitList(ctx));
     return;
   }
   const h = ctx.home, cur = HOUSE_TYPES.find((t) => t.id === h.type)!;
@@ -80,4 +95,5 @@ export function renderHome(body: HTMLElement, ctx: HomeCtx) {
     }, t.id === h.type ? "Current" : ctx.money < HOME_CHANGE_PRICE ? "Not enough money" : `$${HOME_CHANGE_PRICE}`, t.id === h.type || ctx.money < HOME_CHANGE_PRICE));
     body.append(grid);
   }
+  body.append(el("p", "muted", "Furniture has a price; removing a piece gives back half."), visitList(ctx));
 }

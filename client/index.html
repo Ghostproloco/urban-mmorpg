@@ -22,29 +22,44 @@
     <b>Rotate your phone</b>
     <span>This game is played in landscape</span>
   </div>
-  <div id="login">
-    <div class="card">
-      <div class="l-left">
-      <h1><img class="logo" src="assets/ui/logo.png" alt="Urban City" /></h1>
-      <p class="sub">A multiplayer city RPG</p>
-      <canvas id="l-preview" width="200" height="220"></canvas>
-      <div class="picker"><button data-pick="head" data-step="-1">‹</button><span>Head <b id="l-look-head"></b></span><button data-pick="head" data-step="1">›</button></div>
-      <div class="picker"><button data-pick="body" data-step="-1">‹</button><span>Outfit <b id="l-look-body"></b></span><button data-pick="body" data-step="1">›</button></div>
+  <div id="login" class="mode-login">
+    <div class="l-shell">
+      <div class="l-hero">
+        <h1><img class="logo" src="assets/ui/logo.png" alt="Urban City" /></h1>
+        <p class="sub">Live the streets. Run with a gang. Own the city.</p>
+        <div class="l-feats only-login">
+          <span><img src="assets/ui/icon_gang.png" alt="" />Gangs &amp; turf</span>
+          <span><img src="assets/ui/icon_house.png" alt="" />Your own home</span>
+          <span><img src="assets/ui/icon_shop.png" alt="" />Jobs &amp; shops</span>
+          <span><img src="assets/ui/icon_trophy.png" alt="" />PK rewards</span>
+        </div>
+        <div class="l-char only-register">
+          <canvas id="l-preview" width="200" height="220"></canvas>
+          <div class="l-pickers">
+            <div class="picker"><button data-pick="head" data-step="-1" aria-label="Previous face">‹</button><span>Face <b id="l-look-head"></b></span><button data-pick="head" data-step="1" aria-label="Next face">›</button></div>
+            <div class="picker"><button data-pick="body" data-step="-1" aria-label="Previous outfit">‹</button><span>Outfit <b id="l-look-body"></b></span><button data-pick="body" data-step="1" aria-label="Next outfit">›</button></div>
+          </div>
+        </div>
+        <div class="l-online"><i></i><span id="l-online">Checking server…</span></div>
       </div>
-      <div class="l-right">
-      <input id="l-name" placeholder="Username" autocomplete="username" maxlength="16" />
-      <input id="l-pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" />
-      <div class="row">
-        <button id="l-login">Log in</button>
-        <button id="l-register" class="alt">Register</button>
-      </div>
-      <button id="a-guest" class="ghost">Play as guest</button>
-      <button id="l-resume" class="ghost" style="display:none"></button>
-      <div id="l-msg"></div>
-      <div id="l-ver"></div>
+      <div class="card">
+        <div class="l-tabs" role="tablist">
+          <button data-mode="login" role="tab" class="on">Log in</button>
+          <button data-mode="register" role="tab">New account</button>
+        </div>
+        <input id="l-name" placeholder="Username" autocomplete="username" maxlength="16" />
+        <input id="l-pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" />
+        <button id="l-login" class="only-login">Log in</button>
+        <button id="l-register" class="only-register">Create account &amp; play</button>
+        <div class="l-or"><span>or</span></div>
+        <button id="a-guest" class="ghost">Play as guest</button>
+        <button id="l-resume" class="ghost" hidden></button>
+        <div id="l-msg"></div>
+        <div id="l-ver"></div>
       </div>
     </div>
   </div>
+  <div id="l-splash" hidden><img class="logo" src="assets/ui/logo.png" alt="" /><span>Entering the city…</span></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

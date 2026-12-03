@@ -89,19 +89,37 @@ $("#a-guest").addEventListener("click", () => {
   startGame();
 });
 
-// resume a saved session
+// tabs: log in / new account
+const setMode = (mode: "login" | "register") => {
+  login.classList.toggle("mode-login", mode === "login"); login.classList.toggle("mode-register", mode === "register");
+  document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+  $<HTMLInputElement>("#l-pass").autocomplete = mode === "login" ? "current-password" : "new-password";
+  msg.textContent = "";
+};
+document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode as "login" | "register")));
+$<HTMLInputElement>("#l-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") auth(login.classList.contains("mode-register") ? "register" : "login"); });
+
+// players online
+fetch(`${http}/api/health`).then((r) => r.json()).then((d) => {
+  if (!login.isConnected) return;
+  const n = Number(d.players) || 0;
+  $("#l-online").textContent = `Server online · ${n} ${n === 1 ? "player" : "players"} in the city`;
+  $(".l-online").classList.add("up");
+}).catch(() => { if (!login.isConnected) return; $("#l-online").textContent = "Server offline · guest mode still works"; $(".l-online").classList.add("down"); });
+
+// saved account: go straight into the game (the phone has a "Log out" app). A bad token sends you back here.
 try {
   const t = localStorage.getItem("urban.token"), n = localStorage.getItem("urban.name");
   if (t && n) {
-    const resume = $<HTMLButtonElement>("#l-resume");
-    resume.textContent = `Continue as ${n}`;
-    resume.style.display = "block";
-    resume.addEventListener("click", () => { session.token = t; session.name = n; startGame(); });
+    session.token = t; session.name = n;
+    const splash = $("#l-splash"); splash.hidden = false;
+    setTimeout(() => splash.remove(), 2500);
+    startGame();
   }
 } catch { /* storage unavailable */ }
-
 // character creator: animated preview (head + body composed like in game) with pickers
 (async function preview() {
+  if (!login.isConnected) return;
   const cv = $<HTMLCanvasElement>("#l-preview");
   const ctx = cv.getContext("2d")!;
   const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -133,7 +151,7 @@ try {
       const row = 1 + (f % 4);           // walk1..walk4
       const dirName = meta.body.dirs[d];
       const [nx, ny] = meta.body.neck[session.look.body][`${meta.body.rows[row]}_${dirName}`];
-      const S = 3, fw = meta.body.frameWidth, fh = meta.body.frameHeight;
+      const S = 2.6, fw = meta.body.frameWidth, fh = meta.body.frameHeight;
       const feetX = cv.width / 2, feetY = cv.height - 12;
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(feetX, feetY - 2, 40, 12, 0, 0, Math.PI * 2); ctx.fill();

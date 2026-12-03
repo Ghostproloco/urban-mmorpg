@@ -278,3 +278,14 @@
 - Decorar: panel inferior con ~90 muebles en 8 categorías; tocar el suelo coloca (con fantasma), "Remove" quita. Máx. 150 piezas. Servidor valida dueño, tipo, posición y límite; los muebles se guardan en el mapa (se persiste con el guardado de mapa del servidor); la propiedad en `users.home` (PostgreSQL JSONB / FileStore).
 - Dentro de una casa: zona segura, y chat/snapshots solo con quien esté en la misma parcela. Solo cuentas registradas (no invitados).
 - Probado: tsc, 51 pruebas (6 nuevas de casas), build y navegador (crear villa mármol, decorar sofá/cama/alfombra/planta, panel móvil). NO probado: iPhone real, PostgreSQL (columna `home`), visitar casas de otros (no existe aún), tienda de muebles con precios (ahora son gratis).
+
+## Gorros, PK Rewards, perfil nuevo, login automático y pantalla de inicio (dic 2026)
+- **Gorros**: capa nueva encima de la cabeza (`hat_<id>`, frames 64×64, `tools/build_hats.py` desde `raw/hat_*_sheet.png`). `Appearance.hat` opcional; el servidor solo deja llevar gorros que tienes (`inv.hat_<id>`).
+- **Hat Shop** (antes Warehouse): vende solo la gorra negra ($150). **PK Rewards** (antes Storage): máscara de gas roja con 50.000 knockouts y Void reaper con 100.000; se reclaman allí (servidor valida kills y cercanía).
+- **Mapas guardados**: `graftNewShops()` (`shared/src/upgrade.ts`) copia del mapa generado las tiendas nuevas (edificio, puerta, sala, suelo, objetos, carteles) al mapa guardado en `server/data` al arrancar. Sin esto la producción no tendría las tiendas nuevas.
+- **Perfil**: avatar andando solo hacia abajo, insignia online, **estado** editable (máx. 60, filtrado, se guarda en `users.status`), stats, gorro puesto, botón ✕ grande y "Close". Editor: cara / ropa (propia) / gorro (propio o ninguno).
+- **Login automático**: si hay token guardado entra directo al juego (pantalla "Entering the city…"). Si el token caduca, el servidor manda `auth` y vuelve al login. Móvil → app **Log out** (con confirmación).
+- **Pantalla de inicio** nueva: logo, lema, 4 características, contador de jugadores online, pestañas Log in / New account (el creador de personaje solo en New account), Enter envía.
+- **Casas**: visitar la casa de un amigo (My home → Visit; el servidor exige amistad aceptada, admin puede todas). Muebles con precio por categoría ($25–$90); quitar devuelve el 50 %.
+- Probado: tsc, 57 pruebas (nuevas: gorros, PK, estado, injerto de tiendas, precios y visitas), build, navegador 844×390 y 1280×800: registro, recarga = entra solo, comprar gorra y verla en 4 direcciones, PK Rewards bloqueado, perfil, estado, editor, cerrar, Log out.
+- NO probado: iPhone real, PostgreSQL (columna `status`), reclamar los gorros PK desde la interfaz (solo en pruebas del servidor), visitar desde la interfaz (solo servidor).

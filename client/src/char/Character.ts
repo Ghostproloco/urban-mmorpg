@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Anim, Appearance, Dir } from "@urban/shared";
-import { DIRS, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
 import { WorkProps } from "./WorkProps";
 import { Held, type HeldMode } from "./Held";
 
@@ -27,6 +27,7 @@ export class Character extends Phaser.GameObjects.Container {
   private shadow: Phaser.GameObjects.Ellipse;
   private body_: Phaser.GameObjects.Sprite;
   private head: Phaser.GameObjects.Sprite;
+  private hat: Phaser.GameObjects.Sprite;
   readonly label: Phaser.GameObjects.Text;
   private bubble?: Phaser.GameObjects.Container;
   private emote?: Phaser.GameObjects.Image;
@@ -59,7 +60,9 @@ export class Character extends Phaser.GameObjects.Container {
       .setOrigin(meta.body.feet[0] / meta.body.frameWidth, meta.body.feet[1] / meta.body.frameHeight);
     this.head = scene.add.sprite(0, 0, `head_${look.head}`, 0)
       .setOrigin(meta.head.chin[0] / meta.head.frameWidth, meta.head.chin[1] / meta.head.frameHeight);
-    this.add([this.shadow, this.body_, this.head]);
+    this.hat = scene.add.sprite(0, 0, look.hat ? `hat_${look.hat}` : "__MISSING", 0)
+      .setOrigin((meta.head.chin[0] + HAT_PAD) / HAT_FRAME, (meta.head.chin[1] + HAT_PAD) / HAT_FRAME).setVisible(!!look.hat);
+    this.add([this.shadow, this.body_, this.head, this.hat]);
     this.held = new Held(scene);
     this.add(this.held.objects);
     this.work=new WorkProps(scene);this.add(this.work.objects);
@@ -83,12 +86,14 @@ export class Character extends Phaser.GameObjects.Container {
     this.look = look;
     this.body_.setTexture(`body_${look.body}`);
     this.head.setTexture(`head_${look.head}`);
+    if (look.hat && this.scene.textures.exists(`hat_${look.hat}`)) this.hat.setTexture(`hat_${look.hat}`, 0).setVisible(true);
+    else this.hat.setVisible(false);
   }
 
   /** Called when this character takes damage. */
   flashHurt() {
     this.hurtUntil = this.scene.time.now + 350;
-    this.scene.tweens.add({ targets: [this.body_, this.head], alpha: 0.4, yoyo: true, duration: 70, repeat: 1 });
+    this.scene.tweens.add({ targets: [this.body_, this.head, this.hat], alpha: 0.4, yoyo: true, duration: 70, repeat: 1 });
   }
 
   /** Start an attack animation in the style of the weapon (punch/thrust/swing/shoot). */
@@ -191,6 +196,7 @@ export class Character extends Phaser.GameObjects.Container {
       this.head.setRotation(0);
       this.head.setPosition(nx, ny + NECK_OVERLAP);
     }
+    if (this.hat.visible) this.hat.setFrame(d).setPosition(this.head.x, this.head.y).setRotation(this.head.rotation);
     // hands and weapon: drawn above the body, but behind the head when we only see the character's back
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
@@ -202,10 +208,11 @@ export class Character extends Phaser.GameObjects.Container {
       this.heldNorth = north;
       if (north) for (const o of [...this.held.objects,...this.work.objects]) this.moveTo(o, this.getIndex(this.head));
       else for (const o of [...this.held.objects,...this.work.objects]) this.bringToTop(o);
+      this.moveAbove(this.hat as never, this.head as never);
     }
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
-    const top = this.y + (ny - 38) * this.scaleY;
+    const top = this.y + (ny - 38 - (this.hat.visible ? 9 : 0)) * this.scaleY;
     this.label.setPosition(this.x, top);
     if (this.bubble) {
       if (now > this.bubbleUntil) { this.bubble.destroy(); this.bubble = undefined; }

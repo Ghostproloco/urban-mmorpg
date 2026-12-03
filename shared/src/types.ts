@@ -60,7 +60,7 @@ export interface MapData {
   /** player-home plots region (tiles); see housing.ts */
   housing?: { x0: number; y0: number; cols: number; rows: number; pw: number; ph: number; gap: number };
   /** shop counters (px, the spot the player must be near) */
-  shops?: { id: string; kind: "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "weapons"; x: number; y: number; title: string }[];
+  shops?: { id: string; kind: "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "weapons" | "hats" | "pk"; x: number; y: number; title: string }[];
 }
 
 /** Object metadata produced by tools/build_world_assets.py (world.json). */
@@ -72,7 +72,7 @@ export interface WorldMeta {
   building: Record<string, { file: string; w: number; h: number }>;
 }
 
-export interface Appearance { head: string; body: string }
+export interface Appearance { head: string; body: string; hat?: string }
 
 export interface PlayerState {
   id: string;
