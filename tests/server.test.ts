@@ -404,3 +404,30 @@ describe("staff powers", () => {
     expect(p.noclip).toBe(false); expect(p.adminSpeed).toBe(1); expect(p.adminScale).toBe(0.72);
   });
 });
+
+describe("travelling bullets", () => {
+  const setup=()=>{
+    const game=new Game(map,meta,new FileStore(`/tmp/urban-bullets-${Math.random()}.json`));
+    const z=map.zones.find(z=>z.name==="Industrial Zone")!;
+    let x=0,y=0;
+    outer: for(let py=z.y;py<z.y+z.h;py+=12) for(let px=z.x;px<z.x+z.w-180;px+=12){
+      if(Array.from({length:18},(_,i)=>game.world.playerBlocked(px+i*10,py)).some(Boolean)) continue;
+      x=px;y=py;break outer;
+    }
+    expect(x).toBeGreaterThan(0);
+    const ca=fakeConn(), cb=fakeConn();
+    const a=new Player("shooter","Shooter",{head:"default",body:"default"},ca,x,y,null);
+    const b=new Player("target","Target",{head:"default",body:"default"},cb,x+120,y,null);
+    game.join(a);game.join(b);a.equipped="pistol";a.weapons.push("pistol");a.ammo.pistol=12;a.dir="east";
+    const tick=()=> (game as unknown as {tickBullets():void}).tickBullets();
+    return {game,a,b,tick};
+  };
+  it("deals damage after travelling to a target, never at trigger time",()=>{
+    const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});expect(b.hp).toBe(100);
+    for(let i=0;i<10;i++)tick();expect(b.hp).toBe(86);
+  });
+  it("lets a target dodge before the projectile arrives",()=>{
+    const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});b.y+=50;
+    for(let i=0;i<30;i++)tick();expect(b.hp).toBe(100);
+  });
+});

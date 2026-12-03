@@ -58,6 +58,7 @@ export class WorldScene extends Phaser.Scene {
   private serverTimeOffset = 0;
   private dead = false;
   private sitting = false;
+  private projectiles = new Map<number, Phaser.GameObjects.Image>();
   private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
   private baseTitle?: Phaser.GameObjects.Text;
   private baseRing?: Phaser.GameObjects.Arc;
@@ -318,10 +319,18 @@ export class WorldScene extends Phaser.Scene {
           const ex = m.endX, ey = m.endY - 22;
           const bullet = this.add.image(sx, sy, "bullet").setDisplaySize(16, 6).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
+          if(m.projectile !== undefined) this.projectiles.set(m.projectile,bullet);
           this.tweens.add({ targets: bullet, x: ex, y: ey, duration: Math.max(70, Math.hypot(ex - sx, ey - sy) / 650 * 1000),
-            onComplete: () => { bullet.destroy(); const spark = this.add.circle(ex, ey, 3, 0xffd166).setDepth(1_000_025);
+            onComplete: () => { if(m.projectile !== undefined) this.projectiles.delete(m.projectile); bullet.destroy(); const spark = this.add.circle(ex, ey, 3, 0xffd166).setDepth(1_000_025);
               this.tweens.add({ targets: spark, alpha: 0, duration: 130, onComplete: () => spark.destroy() }); } });
         }
+        break;
+      }
+      case "impact": {
+        const bullet=this.projectiles.get(m.id);
+        if(bullet){this.tweens.killTweensOf(bullet);bullet.destroy();this.projectiles.delete(m.id);}
+        const spark=this.add.circle(m.x,m.y-22,4,0xffd166).setDepth(1_000_025);
+        this.tweens.add({targets:spark,alpha:0,duration:140,onComplete:()=>spark.destroy()});
         break;
       }
       case "snap": {
