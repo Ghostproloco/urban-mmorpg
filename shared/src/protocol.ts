@@ -47,7 +47,8 @@ export type ServerMsg =
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
-  | { t: "swing"; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }
+  | { t: "impact"; id: number; x: number; y: number }
+  | { t: "swing"; projectile?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }
   | { t: "snap"; time: number; players: SnapPlayer[] }
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }

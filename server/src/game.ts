@@ -52,6 +52,8 @@ export class Game {
   private timers: NodeJS.Timeout[] = [];
   readonly pickups = new Map<number, Pickup>();
   private pickupSeq = 1;
+  private bulletSeq = 1;
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number }>();
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
   private baseTag: string | null = null;
@@ -94,6 +96,7 @@ export class Game {
     this.timers.push(setInterval(() => { for (const p of this.players.values()) p.tokens = Math.min(40, p.tokens + 20); }, 1000));
     this.timers.push(setInterval(() => this.saveAll(), 30_000));
     this.timers.push(setInterval(() => this.tickBase(), 1000));
+    this.timers.push(setInterval(() => this.tickBullets(), 25));
   }
   stop() { this.timers.forEach(clearInterval); }
 
@@ -434,6 +437,12 @@ export class Game {
     if (w.kind === "gun") { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
+    if (w.kind === "gun") {
+      const id=this.bulletSeq++;
+      this.bullets.set(id,{from:p.id,weapon:w.id,x:p.x,y:p.y,fx,fy,traveled:0});
+      this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX:p.x+fx*w.range,endY:p.y+fy*w.range});
+      return;
+    }
     let best: Player | null = null, bestD = Infinity;
     for (const o of this.players.values()) {
       if (o === p || o.deadUntil || this.inSafeZone(o.x, o.y)) continue;
@@ -442,22 +451,10 @@ export class Game {
       const lateral = Math.abs(dx * fy - dy * fx);
       const d = Math.hypot(dx, dy);
       if (d > w.range || forward < 0 || lateral > w.tolerance) continue;
-      if (w.kind === "gun") {                         // bullets stop at walls
-        let blocked = false;
-        for (let step = 18; step < d - 15; step += 18) {
-          if (this.world.playerBlocked(p.x + dx * step / d, p.y + dy * step / d)) { blocked = true; break; }
-        }
-        if (blocked) continue;
-      }
       if (d < bestD) { best = o; bestD = d; }
     }
     // everybody near sees the attack, hit or miss; the end point is where the shot stops
-    let reach = w.range;
-    if (w.kind === "gun" && !best) {
-      for (let step = 18; step <= w.range; step += 9) {
-        if (this.world.playerBlocked(p.x + fx * step, p.y + fy * step)) { reach = Math.max(0, step - 9); break; }
-      }
-    }
+    const reach = w.range;
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
       endX: best?.x ?? p.x + fx * reach, endY: best?.y ?? p.y + fy * reach });
     if (!best) return;
@@ -469,6 +466,28 @@ export class Game {
     best.conn.send({ t: "correct", x: best.x, y: best.y, seq: -1 });
     this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg, hp: best.hp });
     if (best.hp <= 0) { p.kills++; this.kill(best); }
+  }
+
+  /** Small swept steps prevent bullets tunnelling through players or walls. */
+  private tickBullets() {
+    for (const [id,b] of this.bullets) {
+      const shooter=this.players.get(b.from), w=WEAPONS[b.weapon];
+      if (!shooter) { this.bullets.delete(id); continue; }
+      for(let step=0;step<4;step++) {
+        b.x+=b.fx*4.0625; b.y+=b.fy*4.0625; b.traveled+=4.0625;
+        let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
+        if(!stop) for(const target of this.players.values()) {
+          if(target===shooter || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
+          if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
+          const dmg=w.id==="shotgun" ? Math.max(12,Math.round(w.damage*(1-b.traveled/(w.range*1.4)))) : w.damage;
+          target.hp=Math.max(0,target.hp-dmg);
+          this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
+          if(target.hp<=0){shooter.kills++;this.kill(target);}
+          stop=true; break;
+        }
+        if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});break;}
+      }
+    }
   }
 
   private kill(p: Player) {
