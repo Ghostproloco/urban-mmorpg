@@ -1,5 +1,5 @@
 // Shop window (same skin as the game menu). Purchases are requests: the server decides.
-import { CAR_MODELS, HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
+import { CARS_FOR_SALE, weaponLine, HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 import { carArt } from "../char/CarArt";
 
@@ -159,11 +159,11 @@ export class ShopWindow {
     this.updateMoney();
   }
 
-  /** Car Dealership: six models; bought cars go to the garage (phone > Garage). */
+  /** Car Dealership: ten models; bought cars go to the garage (phone > Garage). */
   private renderCars() {
     const inv = this.inv();
     this.body.innerHTML = `<div class="pk-intro"><b>CAR DEALERSHIP</b><span>Buy once, keep forever. Take your car out from the phone (Garage) and drive it around the city. Run people over and the car takes damage too.</span></div>`;
-    for (const m of CAR_MODELS) {
+    for (const m of CARS_FOR_SALE) {
       const owned = (inv[`car_${m.id}`] ?? 0) > 0;
       const row = document.createElement("div"); row.className = "shop-row car-row";
       const pic = document.createElement("div"); pic.className = "car-pic";
@@ -182,7 +182,7 @@ export class ShopWindow {
     const a = this.arsenal;
     const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists" && (kind === "armory" ? w.shop === "armory" : !w.shop)).map((w) => {
       const owned = a?.owned.includes(w.id), equipped = a?.equipped === w.id;
-      const stats = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · long range${w.auto ? " · AUTO (hold)" : ""}` : "melee"} · ${(1000 / w.cooldown).toFixed(1)}/s`;
+      const stats = weaponLine(w);
       const btn = equipped ? `<button class="ui-btn small" disabled>Equipped</button>`
         : owned ? `<button class="ui-btn small yellow" data-equip="${w.id}">Equip</button>`
         : `<button class="ui-btn small" data-wbuy="${w.id}" data-price="${w.price}">$${w.price}</button>`;

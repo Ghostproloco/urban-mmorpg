@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, type MapData, type WorldMeta } from "../shared/src";
+import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, CAR_MODELS, CARS_FOR_SALE, WEAPONS, weaponLine, rpm, type MapData, type WorldMeta } from "../shared/src";
 import { generateCity, SOUTH_Y, CITY_W } from "../shared/src/city";
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
@@ -104,5 +104,21 @@ describe("Southside (bigger map)", () => {
     expect(ok).toBe(true);
     const shop = gen.shops!.find((s) => s.kind === "armory")!;
     expect(shop.y).toBeGreaterThan(0);
+  });
+  it("every car model has its sprites, wheels and engine; owners of old models keep them", async () => {
+    const fs = await import("node:fs"), cars = JSON.parse(fs.readFileSync("client/public/assets/cars/cars.json", "utf8"));
+    for (const m of CAR_MODELS) {
+      for (const d of ["east", "south", "west", "north"]) expect(fs.existsSync(`client/public/assets/cars/${m.art}_${d}.png`), `${m.art}_${d}`).toBe(true);
+      expect(cars.cars[m.art].east.wheels).toHaveLength(2); expect(cars.cars[m.art].west.wheels).toHaveLength(2);
+      expect(m.engine.f).toBeGreaterThan(0);
+    }
+    expect(CARS_FOR_SALE.length).toBe(10);
+    expect(CAR_MODELS.some((m) => m.id === "hatch" && m.legacy)).toBe(true);
+    expect(new Set(CAR_MODELS.map((m) => m.id)).size).toBe(CAR_MODELS.length);
+  });
+  it("weapon stats line shows the rate of fire", () => {
+    expect(rpm(WEAPONS.smg)).toBe(Math.round(60000 / WEAPONS.smg.cooldown));
+    expect(weaponLine(WEAPONS.smg)).toContain("rpm");
+    expect(weaponLine(WEAPONS.smg)).toContain("AUTO");
   });
 });

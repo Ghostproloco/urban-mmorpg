@@ -48,3 +48,13 @@ export const WEAPONS: Record<string, WeaponDef> = {
 };
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";
+
+/** rate of fire in rounds (or swings) per minute, from the cooldown the server enforces */
+export const rpm = (w: WeaponDef) => Math.round(60000 / w.cooldown);
+/** one-line stats for the shop and the phone: damage, rate of fire, magazine and reload */
+export function weaponLine(w: WeaponDef): string {
+  const parts = [`${w.damage}${w.pellets ? `×${w.pellets}` : ""} dmg`, `RoF ${rpm(w)} rpm`];
+  if (w.kind === "gun") parts.push(`${w.magazine} rounds`, `reload ${(w.reload / 1000).toFixed(1)}s`, w.auto ? "AUTO (hold)" : "semi-auto");
+  else parts.push("melee");
+  return parts.join(" · ");
+}

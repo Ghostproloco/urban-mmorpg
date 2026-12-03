@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE,
+  CAR_RANGE, carModel,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -44,6 +44,7 @@ export class WorldScene extends Phaser.Scene {
   private myArsenal = { owned: [] as string[], equipped: "fists" };
   private ammo = 0;
   private reloadUntil = 0;
+  private lastEmpty = 0;
   private lastAttack = 0;
   private predicted = false;
   private shopWin!: ShopWindow;
@@ -142,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
     this.mobLayer = new MobLayer(this, this.chars);
     this.carLayer = new CarLayer(this);
+    this.carLayer.onCrash = (_id, x, y) => this.audio.carCrash(Math.hypot(x - this.player.x, y - this.player.y));
     this.decor = new DecorPanel(this.meta);
     this.decor.onChange = () => this.refreshDecor();
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => this.moveGhost(pointer));
@@ -370,6 +372,7 @@ export class WorldScene extends Phaser.Scene {
       case "arsenal": {
         this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
+        if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
         const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
         if (attack) {
@@ -385,7 +388,7 @@ export class WorldScene extends Phaser.Scene {
         if (!m.pellet && !(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
         const distance=Math.hypot(m.x-this.player.x,m.y-this.player.y);
-        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance);}
+        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance,m.weapon);}
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
@@ -512,6 +515,7 @@ export class WorldScene extends Phaser.Scene {
         const was = this.carRole;
         this.carId = m.car; this.carRole = m.role; this.carSpeed = m.speed; this.activeCar = m.active;
         if (was && !m.role) this.cameras.main.flash(120, 0, 0, 0);
+        if (!!was !== !!m.role) this.audio.carDoor();
         this.menu.refreshGarage();
         break;
       }
@@ -604,6 +608,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const fountainDistance=Math.min(Infinity,...this.map.objects.filter(o=>o.type==="fountain").map(o=>Math.hypot(o.x-this.player.x,o.y-this.player.y)));
     this.audio.update(this.player.x,this.player.y,this.player.anim,fountainDistance);
+    this.updateEngines();
     this.cityMotion.update(Date.now()+this.serverTimeOffset);
     this.updateDayNight();
     this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
@@ -647,6 +652,7 @@ export class WorldScene extends Phaser.Scene {
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack" });
+        if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }
       }
     }
@@ -791,6 +797,14 @@ export class WorldScene extends Phaser.Scene {
       const o = this.map[hit.layer][hit.index];
       if (o && this.home && furnitureIn(this.map, this.home.plot).includes(o)) this.net.send({ t: "decor", op: "remove", type: o.type, x: o.x, y: o.y });
     }
+  }
+
+  /** engine loops: my own car (volume by speed, idling when still) and the closest other car that is moving */
+  private updateEngines() {
+    const mine = this.carRole ? this.carLayer.motion(this.carId) : null, mod = mine ? carModel(mine.model) : null;
+    if (mine && mod) this.audio.engine("me", mod.engine, Math.min(1, mine.speed / mod.speed), 1); else this.audio.engineOff("me");
+    const other = this.carLayer.moving(this.player.x, this.player.y, 520, this.carRole ? this.carId : null)[0], om = other ? carModel(other.model) : null;
+    if (other && om) this.audio.engine("other", om.engine, Math.min(1, other.speed / om.speed), Math.max(0, 1 - other.d / 520) * .8); else this.audio.engineOff("other");
   }
 
   private updateDayNight() {

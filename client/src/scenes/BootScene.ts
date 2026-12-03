@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { HAT_FRAME, HATS, WEAPONS, tidyStreetTrees } from "@urban/shared";
+import { CAR_MODELS, HAT_FRAME, HATS, WEAPONS, tidyStreetTrees } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -20,6 +20,7 @@ export class BootScene extends Phaser.Scene {
     this.load.json("world", BASE + "world/world.json");
     this.load.json("chars", BASE + "characters/characters.json");
     this.load.json("weapons", BASE + "weapons/weapons.json");
+    this.load.json("cars", "assets/cars/cars.json");
     // the live map comes from the server (admins may have edited it); the bundled one is the offline fallback
     this.load.json("map", `${session.httpUrl}/api/map`);
     this.load.on("loaderror", (f: Phaser.Loader.File) => {
@@ -38,6 +39,8 @@ export class BootScene extends Phaser.Scene {
     for (const h of chars.head.list) this.load.spritesheet(`head_${h}`, BASE + `characters/head_${h}.png`,
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
     for(const id of ["pizza_box","trashpick","car","wheel"]) this.load.image(`job_${id}`,`assets/jobs/${id}.png`);
+    for (const art of new Set(CAR_MODELS.map((m) => m.art))) for (const d of ["east", "south", "west", "north"]) this.load.image(`car_${art}_${d}`, `assets/cars/${art}_${d}.png`);
+    for (let i = 0; i < 6; i++) this.load.image(`car_wheel_${i}`, `assets/cars/wheel_${i}.png`);
     this.load.image("bullet", "assets/weapons/bullet.png");
     for (const id of Object.keys(HATS)) this.load.spritesheet(`hat_${id}`, `assets/hats/${id}.png`, { frameWidth: HAT_FRAME, frameHeight: HAT_FRAME });
     this.load.image("ui_bubble", "assets/ui/bubble.png");

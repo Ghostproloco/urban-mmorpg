@@ -1,0 +1,466 @@
+{
+ "scale": 0.5,
+ "cars": {
+  "taxi": {
+   "east": {
+    "file": "taxi_east.png",
+    "w": 116,
+    "h": 52,
+    "wheels": [
+     [
+      26,
+      43,
+      9
+     ],
+     [
+      93,
+      42,
+      9
+     ]
+    ]
+   },
+   "south": {
+    "file": "taxi_south.png",
+    "w": 62,
+    "h": 52
+   },
+   "west": {
+    "file": "taxi_west.png",
+    "w": 117,
+    "h": 52,
+    "wheels": [
+     [
+      23,
+      42,
+      9
+     ],
+     [
+      91,
+      43,
+      8
+     ]
+    ]
+   },
+   "north": {
+    "file": "taxi_north.png",
+    "w": 62,
+    "h": 53
+   }
+  },
+  "police": {
+   "east": {
+    "file": "police_east.png",
+    "w": 121,
+    "h": 48,
+    "wheels": [
+     [
+      31,
+      38,
+      8
+     ],
+     [
+      97,
+      39,
+      9
+     ]
+    ]
+   },
+   "south": {
+    "file": "police_south.png",
+    "w": 58,
+    "h": 50
+   },
+   "west": {
+    "file": "police_west.png",
+    "w": 121,
+    "h": 49,
+    "wheels": [
+     [
+      25,
+      39,
+      9
+     ],
+     [
+      92,
+      40,
+      8
+     ]
+    ]
+   },
+   "north": {
+    "file": "police_north.png",
+    "w": 62,
+    "h": 50
+   }
+  },
+  "ambulance": {
+   "east": {
+    "file": "ambulance_east.png",
+    "w": 119,
+    "h": 65,
+    "wheels": [
+     [
+      28,
+      55,
+      9
+     ],
+     [
+      96,
+      55,
+      9
+     ]
+    ]
+   },
+   "south": {
+    "file": "ambulance_south.png",
+    "w": 61,
+    "h": 64
+   },
+   "west": {
+    "file": "ambulance_west.png",
+    "w": 122,
+    "h": 65,
+    "wheels": [
+     [
+      24,
+      56,
+      9
+     ],
+     [
+      92,
+      55,
+      9
+     ]
+    ]
+   },
+   "north": {
+    "file": "ambulance_north.png",
+    "w": 67,
+    "h": 63
+   }
+  },
+  "van": {
+   "east": {
+    "file": "van_east.png",
+    "w": 122,
+    "h": 56,
+    "wheels": [
+     [
+      26,
+      46,
+      9
+     ],
+     [
+      100,
+      46,
+      9
+     ]
+    ]
+   },
+   "south": {
+    "file": "van_south.png",
+    "w": 64,
+    "h": 58
+   },
+   "west": {
+    "file": "van_west.png",
+    "w": 122,
+    "h": 56,
+    "wheels": [
+     [
+      22,
+      46,
+      9
+     ],
+     [
+      96,
+      47,
+      9
+     ]
+    ]
+   },
+   "north": {
+    "file": "van_north.png",
+    "w": 66,
+    "h": 57
+   }
+  },
+  "pickup": {
+   "east": {
+    "file": "pickup_east.png",
+    "w": 127,
+    "h": 54,
+    "wheels": [
+     [
+      28,
+      43,
+      10
+     ],
+     [
+      102,
+      43,
+      10
+     ]
+    ]
+   },
+   "south": {
+    "file": "pickup_south.png",
+    "w": 62,
+    "h": 54
+   },
+   "west": {
+    "file": "pickup_west.png",
+    "w": 128,
+    "h": 53,
+    "wheels": [
+     [
+      24,
+      42,
+      10
+     ],
+     [
+      99,
+      42,
+      10
+     ]
+    ]
+   },
+   "north": {
+    "file": "pickup_north.png",
+    "w": 62,
+    "h": 52
+   }
+  },
+  "jeep": {
+   "east": {
+    "file": "jeep_east.png",
+    "w": 116,
+    "h": 62,
+    "wheels": [
+     [
+      32,
+      48,
+      11
+     ],
+     [
+      92,
+      49,
+      11
+     ]
+    ]
+   },
+   "south": {
+    "file": "jeep_south.png",
+    "w": 62,
+    "h": 60
+   },
+   "west": {
+    "file": "jeep_west.png",
+    "w": 113,
+    "h": 61,
+    "wheels": [
+     [
+      24,
+      49,
+      10
+     ],
+     [
+      82,
+      49,
+      10
+     ]
+    ]
+   },
+   "north": {
+    "file": "jeep_north.png",
+    "w": 64,
+    "h": 60
+   }
+  },
+  "convertible": {
+   "east": {
+    "file": "convertible_east.png",
+    "w": 123,
+    "h": 43,
+    "wheels": [
+     [
+      26,
+      31,
+      11
+     ],
+     [
+      98,
+      31,
+      11
+     ]
+    ]
+   },
+   "south": {
+    "file": "convertible_south.png",
+    "w": 62,
+    "h": 44
+   },
+   "west": {
+    "file": "convertible_west.png",
+    "w": 124,
+    "h": 43,
+    "wheels": [
+     [
+      24,
+      31,
+      11
+     ],
+     [
+      97,
+      31,
+      11
+     ]
+    ]
+   },
+   "north": {
+    "file": "convertible_north.png",
+    "w": 66,
+    "h": 44
+   }
+  },
+  "hotrod": {
+   "east": {
+    "file": "hotrod_east.png",
+    "w": 117,
+    "h": 46,
+    "wheels": [
+     [
+      25,
+      33,
+      11
+     ],
+     [
+      104,
+      32,
+      12
+     ]
+    ]
+   },
+   "south": {
+    "file": "hotrod_south.png",
+    "w": 62,
+    "h": 46
+   },
+   "west": {
+    "file": "hotrod_west.png",
+    "w": 115,
+    "h": 46,
+    "wheels": [
+     [
+      13,
+      32,
+      12
+     ],
+     [
+      91,
+      32,
+      11
+     ]
+    ]
+   },
+   "north": {
+    "file": "hotrod_north.png",
+    "w": 62,
+    "h": 46
+   }
+  },
+  "armored": {
+   "east": {
+    "file": "armored_east.png",
+    "w": 128,
+    "h": 65,
+    "wheels": [
+     [
+      28,
+      51.7,
+      10
+     ],
+     [
+      105,
+      51.7,
+      10
+     ]
+    ]
+   },
+   "south": {
+    "file": "armored_south.png",
+    "w": 64,
+    "h": 64
+   },
+   "west": {
+    "file": "armored_west.png",
+    "w": 128,
+    "h": 65,
+    "wheels": [
+     [
+      24,
+      51.7,
+      10
+     ],
+     [
+      98,
+      52,
+      10
+     ]
+    ]
+   },
+   "north": {
+    "file": "armored_north.png",
+    "w": 74,
+    "h": 64
+   }
+  },
+  "bike": {
+   "east": {
+    "file": "bike_east.png",
+    "w": 90,
+    "h": 68,
+    "wheels": [
+     [
+      20,
+      55,
+      13
+     ],
+     [
+      75,
+      55,
+      13
+     ]
+    ]
+   },
+   "south": {
+    "file": "bike_south.png",
+    "w": 42,
+    "h": 68
+   },
+   "west": {
+    "file": "bike_west.png",
+    "w": 88,
+    "h": 68,
+    "wheels": [
+     [
+      15,
+      55,
+      13
+     ],
+     [
+      73,
+      55,
+      13
+     ]
+    ]
+   },
+   "north": {
+    "file": "bike_north.png",
+    "w": 46,
+    "h": 68
+   }
+  }
+ },
+ "wheels": 6
+}
