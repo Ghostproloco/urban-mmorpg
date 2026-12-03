@@ -1,4 +1,4 @@
-import { HATS, STATUS_MAX, badgesOf, headOwned, type Appearance, type PlayerProfile } from "@urban/shared";
+import { HATS, WEAPONS, STATUS_MAX, badgesOf, headOwned, type Appearance, type PlayerProfile } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 
 /** Player card: avatar walking towards you, status, stats and actions; your own card lets you edit your look and status.
@@ -9,6 +9,8 @@ export class PlayerPanel {
   private title = document.createElement("h2");
   private profile: PlayerProfile | null = null;
   private editing = false;
+  private page = 0;
+  private buttonsHidden = false;
   private draft: Appearance = { head: "default", body: "default" };
   private stops: (() => void)[] = [];
   myId = "";
@@ -20,9 +22,10 @@ export class PlayerPanel {
   inv = (): Record<string,number> => ({});
   onLook: (look: Appearance) => void = () => {};
   onStatus: (text: string) => void = () => {};
+  onInventory: () => void = () => {};
 
   constructor() {
-    this.backdrop.className = "player-panel";
+    this.backdrop.className = "player-panel city-profile";
     this.backdrop.innerHTML = '<div class="player-card" role="dialog" aria-modal="true"><div class="player-card-top"></div><div class="player-card-content"></div></div>';
     const top = this.backdrop.querySelector(".player-card-top")!;
     const close = document.createElement("button"); close.textContent = "✕"; close.className = "player-close"; close.setAttribute("aria-label", "Close");
@@ -35,12 +38,13 @@ export class PlayerPanel {
   }
 
   isOpen() { return this.backdrop.classList.contains("open"); }
-  close() { this.stopAll(); this.editing = false; this.backdrop.classList.remove("open"); this.onOpenChange(false); }
+  close() { this.stopAll(); this.editing = false; this.buttonsHidden = false; document.body.classList.remove("profile-open", "profile-hide-buttons"); this.backdrop.classList.remove("open"); this.onOpenChange(false); }
   private stopAll() { for (const s of this.stops) s(); this.stops = []; }
   showProfile(p: PlayerProfile) {
     const wasOpen = this.isOpen();
+    if (!wasOpen || this.profile?.id !== p.id) this.page = 0;
     this.profile = p; if (!(wasOpen && this.editing && p.id === this.myId)) this.editing = false;
-    this.render(); this.backdrop.classList.add("open"); this.onOpenChange(true);
+    this.render(); this.backdrop.classList.add("open"); document.body.classList.add("profile-open"); this.onOpenChange(true);
   }
   /** the server accepted a new look for us: show it */
   updateLook(look: Appearance) { if (this.profile && this.profile.id === this.myId) { this.profile.look = { ...look }; if (this.isOpen() && !this.editing) this.render(); } }
@@ -51,14 +55,11 @@ export class PlayerPanel {
   private button(text: string, action: () => void, className = "") {
     const b = this.el("button", "panel-action " + className, text); b.addEventListener("click", action); return b;
   }
-  private stat(label: string, value: string) {
-    const box = this.el("div", "profile-stat"); box.append(this.el("strong", "", value), this.el("span", "", label)); return box;
-  }
   private preview(look: () => Appearance, cls = "profile-figure") {
     const wrap = this.el("div", cls);
-    const cv = this.el("canvas"); cv.width = 150; cv.height = 180;
+    const cv = this.el("canvas"); cv.width = 240; cv.height = 300;
     cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Player avatar");
-    this.stops.push(startPreview(cv, this.chars.meta, look, { scale: 2.5, southOnly: true }));
+    this.stops.push(startPreview(cv, this.chars.meta, look, { scale: 3.4, southOnly: true }));
     wrap.append(cv); return wrap;
   }
 
@@ -66,42 +67,82 @@ export class PlayerPanel {
     this.stopAll();
     this.content.replaceChildren();
     const p = this.profile; if (!p) return;
-    if (this.editing) return this.renderEdit();
+    this.backdrop.classList.toggle("profile-editing", this.editing);
+    this.backdrop.querySelector(".profile-footer")?.remove();
+    this.title.textContent = p.name + (p.tag ? ` [${p.tag}]` : "");
+    if (this.editing) { this.renderEdit(); return; }
     const mine = p.id === this.myId;
-    this.title.textContent = mine ? "MY PROFILE" : "CITIZEN CARD";
-    const hero = this.el("div", "profile-hero");
-    const left = this.el("div", "profile-left");
-    left.append(this.preview(() => p.look));
-    const badge = this.el("span", "profile-badge " + (p.online ? "on" : ""), p.online ? "● Online" : "○ Offline");
-    left.append(badge);
-
-    const info = this.el("div", "profile-main");
-    const head = this.el("div", "profile-name");
-    head.append(this.el("h3", "", p.name));
-    if (p.tag) head.append(this.el("span", "profile-tag", `[${p.tag}]`));
-    const sub = this.el("p", "profile-sub", `${p.guest ? "Guest" : "Citizen"} · joined ${new Date(p.joined).toLocaleDateString()}`);
-    const status = this.el("div", "profile-status");
-    status.append(this.el("span", "profile-status-label", "STATUS"), this.el("p", "", p.status || (mine ? "Tap ✎ to write a status…" : "No status yet.")));
-    if (mine && !p.guest) {
-      const edit = this.el("button", "status-edit", "✎"); edit.setAttribute("aria-label", "Edit status");
-      edit.addEventListener("click", () => this.editStatus(status, p));
-      status.append(edit);
+    const layout = this.el("div", "citizen-layout");
+    const info = this.el("section", "citizen-info");
+    info.setAttribute("aria-live", "polite");
+    info.append(this.el("h3", "citizen-page-title", ["Información", "Estadísticas", "Logros", "Estado"][this.page]));
+    const rows = this.el("dl", "citizen-rows");
+    const row = (label: string, value: string, cls = "") => {
+      rows.append(this.el("dt", "", label), this.el("dd", cls, value));
+    };
+    if (this.page === 0) {
+      row("Tiempo", `${Math.floor(p.playSeconds / 3600)} h ${Math.floor(p.playSeconds % 3600 / 60)} min`);
+      row("Conexión", p.online ? "En línea" : "Desconectado");
+      row("Cuenta", p.guest ? "Invitado" : "Ciudadano");
+      row("Pandilla", p.tag ? `[${p.tag}]` : "Sin pandilla");
+      if (mine && p.money !== undefined) row("Dinero", "$ " + p.money.toLocaleString("es-ES"), "citizen-cash");
+      if (p.hp !== undefined && p.maxHp !== undefined) row("Salud", `${Math.max(0, p.hp)}/${p.maxHp}`, p.hp < p.maxHp / 2 ? "citizen-danger" : "");
+      row("Desde", new Date(p.joined).toLocaleDateString("es-ES"));
+      info.append(rows);
+    } else if (this.page === 1) {
+      row("Bajas", p.kills.toLocaleString("es-ES"), "citizen-danger");
+      row("Bajas NPC", (p.npcKills ?? 0).toLocaleString("es-ES"), "citizen-danger");
+      row("Muertes", p.deaths.toLocaleString("es-ES"));
+      row("K / D", (p.kills / Math.max(1, p.deaths)).toFixed(2));
+      row("Tiempo", `${Math.floor(p.playSeconds / 3600)} h ${Math.floor(p.playSeconds % 3600 / 60)} min`);
+      info.append(rows);
+    } else if (this.page === 2) {
+      const list = this.el("div", "citizen-achievements");
+      for (const badge of badgesOf(p)) {
+        const card = this.el("div", "citizen-achievement" + (badge.have ? " earned" : ""));
+        const icon = this.el("img"); icon.src = "assets/ui/icon_trophy.png"; icon.alt = "";
+        card.append(icon, this.el("strong", "", badge.name), this.el("span", "", badge.text),
+          this.el("small", "", badge.have ? "Conseguido" : "Pendiente"));
+        list.append(card);
+      }
+      info.append(list);
+    } else {
+      const status = this.el("div", "citizen-status");
+      status.append(this.el("p", "", p.status || "Sin estado todavía."));
+      if (mine && !p.guest) status.append(this.button("Cambiar estado", () => this.editStatus(status, p)));
+      info.append(status);
     }
-    const stats = this.el("div", "profile-stats");
-    stats.append(this.stat("KILLS", p.kills.toLocaleString()), this.stat("NPC KILLS", (p.npcKills ?? 0).toLocaleString()), this.stat("DEATHS", p.deaths.toLocaleString()),
-      this.stat("K / D", (p.kills / Math.max(1, p.deaths)).toFixed(2)),
-      this.stat("PLAY TIME", `${Math.floor(p.playSeconds / 3600)}h ${Math.floor(p.playSeconds % 3600 / 60)}m`));
-    const hat = p.look.hat ? HATS[p.look.hat] : null;
-    const wear = this.el("p", "profile-wear", hat ? `Wearing: ${hat.name}` : "No hat");
-    const actions = this.el("div", "profile-actions");
-    if (mine) actions.append(this.button("✎ EDIT CHARACTER", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "primary"));
-    else actions.append(this.button("＋ Add friend", () => this.onFriend(p.name), "primary"), this.button("✉ Message", () => this.onMessage(p.name)));
-    actions.append(this.button("Close", () => this.close(), "ghost"));
-    const badges = this.el("div", "profile-badges");
-    for (const b of badgesOf(p)) { const e = this.el("span", "pbadge" + (b.have ? " have" : ""), b.icon); e.title = `${b.name}: ${b.text}`; e.setAttribute("aria-label", `${b.name}${b.have ? "" : " (locked)"}: ${b.text}`); badges.append(e); }
-    info.append(head, sub, status, stats, badges, wear, actions);
-    hero.append(left, info);
-    this.content.append(hero);
+    const pager = this.el("nav", "citizen-pager"); pager.setAttribute("aria-label", "Páginas del perfil");
+    const prev = this.button("Anterior", () => { this.page = (this.page + 3) % 4; this.render(); }, "page-prev");
+    const next = this.button("Siguiente", () => { this.page = (this.page + 1) % 4; this.render(); }, "page-next");
+    pager.append(prev, this.el("span", "", `${this.page + 1} / 4`), next);
+    info.append(pager);
+    const avatar = this.el("aside", "citizen-avatar");
+    avatar.append(this.preview(() => p.look, "citizen-figure"),
+      this.el("span", "citizen-presence", p.online ? "En línea" : "Desconectado"));
+    const equipment = this.el("div", "citizen-equipment");
+    const inventory = this.button("Inventario", () => { this.close(); this.onInventory(); }, "citizen-item");
+    const bag = this.el("img"); bag.src = "assets/ui/icon_bag.png"; bag.alt = ""; inventory.prepend(bag);
+    if (mine) equipment.append(inventory);
+    if (p.weapon && WEAPONS[p.weapon]) {
+      const weapon = this.el("div", "citizen-item citizen-weapon");
+      const icon = this.el("img"); icon.src = p.weapon === "fists" ? "assets/ui/btn_punch.png" : `assets/weapons/${p.weapon}_icon.png`; icon.alt = "";
+      weapon.append(icon, this.el("span", "", WEAPONS[p.weapon].name)); equipment.append(weapon);
+    }
+    const statusButton = this.button("Estado", () => { this.page = 3; this.render(); }, "citizen-status-button");
+    avatar.append(equipment, statusButton);
+    layout.append(info, avatar); this.content.append(layout);
+    const footer = this.el("footer", "profile-footer city-footer");
+    footer.append(this.button("Atrás", () => this.close(), "footer-back"),
+      this.button("Logros", () => { this.page = 2; this.render(); }, "footer-achievements"),
+      this.button(this.buttonsHidden ? "Mostrar botones" : "Ocultar botones", () => {
+        this.buttonsHidden = !this.buttonsHidden;
+        document.body.classList.toggle("profile-hide-buttons", this.buttonsHidden); this.render();
+      }, "footer-hide"));
+    if (mine) footer.append(this.button("Editar", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "footer-edit"));
+    else footer.append(this.button("Añadir amigo", () => this.onFriend(p.name), "footer-edit"),
+      this.button("Mensaje", () => this.onMessage(p.name), "footer-message"));
+    this.backdrop.querySelector(".player-card")!.append(footer);
   }
 
   private editStatus(box: HTMLElement, p: PlayerProfile) {
@@ -115,7 +156,7 @@ export class PlayerPanel {
   }
 
   private renderEdit() {
-    this.title.textContent = "EDIT CHARACTER";
+    this.title.textContent = "Editar personaje";
     const wrap = this.el("div", "profile-hero");
     const left = this.el("div", "profile-left");
     left.append(this.preview(() => this.draft));

@@ -645,3 +645,149 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 .news-card b{display:block;margin:2px 0 6px;font-size:15px}
 .news-card ul{margin:0;padding-left:18px}
 .news-card li{margin:3px 0;font-size:13px;line-height:1.35}
+
+/* Compact, world-first controls: two quick weapons and independent cardinal aim. */
+.hud-tools { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; gap: 8px; }
+.hud-tools button, .dock-equip { padding: 5px; width: 52px; height: 52px; border: 2px solid #222a30; border-radius: 12px; background: #394044a6; box-shadow: inset 0 0 0 2px #b6c1bd55, 0 2px 2px #0005; cursor: pointer; }
+.hud-tools img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.hud-tools button:active, .dock-equip:active { background-color: #69786dbb; }
+body.touch .hud-top { top: calc(max(10px, env(safe-area-inset-top)) + 62px); left: max(12px, env(safe-area-inset-left)); transform: scale(.85); transform-origin: top left; }
+body.touch .menu-btn { top: calc(max(10px, env(safe-area-inset-top)) + 62px); left: max(12px, env(safe-area-inset-left)); right: auto; width: 48px; height: 48px; margin-top: 30px; }
+body.touch .chat:not(.open) { top: calc(max(10px, env(safe-area-inset-top)) + 96px); left: calc(max(12px, env(safe-area-inset-left)) + 58px); width: min(320px, 42vw); }
+body.touch .chat.open { left: max(10px, env(safe-area-inset-left)); width: min(520px, calc(100vw - 24px)); }
+body.touch .chat.open .log { max-height: min(180px, 26dvh); }
+body.touch .chat-bar input { font-size: 16px; }
+body.touch .mini-wrap { width: 112px; height: 82px; opacity: .8; }
+body.touch .zoom { top: calc(max(10px, env(safe-area-inset-top)) + 84px); }
+.weapon-dock { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 126px); right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+.dock-slot { position: relative; }
+.dock-equip { display: grid; place-items: center; width: 58px; height: 58px; }
+.dock-equip img { width: 44px; height: 42px; object-fit: contain; image-rendering: pixelated; }
+.dock-equip.selected { border-color: #b7e5c4; background-color: #46735da6; }
+.dock-equip:disabled { opacity: .5; }
+.dock-edit { position: absolute; bottom: -3px; left: -12px; width: 30px; height: 27px; padding: 0; border: 1px solid #84968b; border-radius: 7px; background: #26332ee8; color: white; font: bold 20px/1 system-ui; }
+.dock-reload { width: 68px; min-height: 34px; margin-left: -10px; padding: 4px; background: #25322dd9; color: #fff; border: 1px solid #90ab98; border-radius: 8px; font: bold 14px system-ui; }
+.weapon-picker { position: absolute; z-index: 45; top: max(12px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 78px); width: min(300px, calc(100vw - 110px)); max-height: 70dvh; overflow-y: auto; touch-action: pan-y; padding: 12px; background: #1a2429f5; border: 2px solid #9bae9e; border-radius: 12px; box-shadow: 0 8px 30px #0009; }
+.weapon-picker[hidden], .dock-reload[hidden] { display: none; }
+.weapon-picker > strong { display: inline-block; margin: 0 10px 12px 0; font-size: 16px; }
+.weapon-picker button { min-height: 40px; padding: 6px 12px; background: #3a4b43; border: 1px solid #7f9b86; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.weapon-picker .weapon-choice { display: flex; gap: 10px; align-items: center; width: 100%; margin-top: 6px; text-align: left; }
+.weapon-choice img { width: 40px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+#joy { width: 164px; height: 164px; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); transform: none; opacity: .55; }
+#joy.on { opacity: .85; }
+#joy-knob { left: calc(50% - 23px); top: calc(50% - 23px); opacity: .6; }
+#btns { right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 238px; height: 180px; transform: none; }
+#btns #attack-pad { width: 164px; height: 164px; right: 0; bottom: 0; background: #454d4366; border: 3px solid #c8d0bf66; border-radius: 50%; box-shadow: inset 0 0 0 8px #1117; opacity: .7; }
+#btns #attack-pad.down { background: #66745c77; opacity: 1; }
+.attack-icon { position: absolute; inset: 30%; background: url(/assets/ui/btn_punch.png) center / contain no-repeat; pointer-events: none; image-rendering: pixelated; }
+.armed .attack-icon { background-image: var(--held-icon); }
+.pad-arrow { position: absolute; width: 16px; height: 16px; border-left: 4px solid #d5dacb99; border-top: 4px solid #d5dacb99; pointer-events: none; }
+.pad-arrow.north { top: 14px; left: calc(50% - 8px); transform: rotate(45deg); }
+.pad-arrow.south { bottom: 14px; left: calc(50% - 8px); transform: rotate(225deg); }
+.pad-arrow.west { left: 14px; top: calc(50% - 8px); transform: rotate(-45deg); }
+.pad-arrow.east { right: 14px; top: calc(50% - 8px); transform: rotate(135deg); }
+[data-dir="north"] .north, [data-dir="south"] .south, [data-dir="west"] .west, [data-dir="east"] .east { border-color: #fff7ab; filter: drop-shadow(0 0 5px #ffe573); }
+#btns .b-hand { right: 178px; bottom: 10px; width: 52px; height: 52px; }
+#btns .b-run { right: 178px; bottom: 74px; width: 48px; height: 48px; }
+body.typing .weapon-dock, body.chat-open .weapon-dock, body.editing .weapon-dock, body.admin-open .weapon-dock { display: none; }
+body.desktop .hud-tools { top: 50px; }
+@media (max-height: 540px) and (orientation: landscape) {
+  #joy { width: 146px; height: 146px; }
+  #btns { width: 210px; height: 146px; }
+  #btns #attack-pad { width: 146px; height: 146px; }
+  #btns .b-hand, #btns .b-run { right: 154px; }
+  .weapon-dock { top: max(10px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 132px); flex-direction: row; }
+  .dock-reload { margin: 12px 0 0; height: 34px; }
+  .weapon-picker { right: max(12px, env(safe-area-inset-right)); top: 78px; max-height: calc(100dvh - 100px); }
+}
+@media (max-width: 430px) and (orientation: portrait) {
+  #joy { width: 132px; height: 132px; left: max(10px, env(safe-area-inset-left)); }
+  #btns { width: 196px; height: 190px; right: max(10px, env(safe-area-inset-right)); }
+  #btns #attack-pad { width: 132px; height: 132px; }
+  #btns .b-hand { right: 4px; bottom: 146px; }
+  #btns .b-run { right: 64px; bottom: 148px; }
+}
+body.desktop .weapon-dock { top: 14px; right: 190px; flex-direction: row; }
+
+/* Full-screen city profile and phone: the live city remains visible behind them. */
+.city-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px max(18px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: #20232bd9; border-top: 1px solid #ffffff12; }
+.city-footer button { position: relative; min-height: 42px; margin: 0; padding: 6px 12px 6px 26px; border: 0; background: transparent; color: #fff; font: 700 clamp(14px, 2.7dvh, 24px)/1.2 system-ui; cursor: pointer; border-radius: 6px; }
+.city-footer button::before { content: ""; position: absolute; width: 10px; height: 15px; left: 7px; top: calc(50% - 7px); border-radius: 50%; background: #e66c6c; box-shadow: inset 1px 2px 3px #fff9, 0 0 3px #000; }
+.city-footer .footer-achievements::before { background: #8ed569; }
+.city-footer .footer-hide::before, .city-footer .footer-message::before { background: #80bdf2; }
+.city-footer .footer-edit::before { background: #f0c05e; }
+.city-footer button:focus-visible, .citizen-pager button:focus-visible, .phone-app:focus-visible { outline: 2px solid #fff3ad; outline-offset: 3px; }
+.city-profile.player-panel { padding: 0; background: #262a32c7; }
+.city-profile .player-card { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.city-profile .player-card-top { min-height: 70px; padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); background: #1b1e26b3; border: 0; }
+.city-profile .player-card h2 { color: #ff7778; font-size: clamp(22px, 4.8dvh, 46px); letter-spacing: 0; text-shadow: 0 2px 2px #160000; overflow-wrap: anywhere; }
+.city-profile .player-close { flex: none; width: 42px; height: 42px; color: white; background: #ffffff10; border: 1px solid #ffffff33; border-radius: 8px; cursor: pointer; }
+.city-profile .player-card-content { flex: 1; min-height: 0; padding: 16px max(22px, env(safe-area-inset-right)) 12px max(22px, env(safe-area-inset-left)); overflow-y: auto; }
+.citizen-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); align-items: stretch; gap: clamp(18px, 4vw, 80px); width: min(1250px, 100%); min-height: 100%; margin: auto; }
+.citizen-info { min-width: 0; display: flex; flex-direction: column; }
+.citizen-page-title { margin: 0 0 12px; color: #c1c6ce; font-size: 14px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+.citizen-rows { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(100px, 1.2fr); align-items: baseline; gap: clamp(8px, 2dvh, 20px) 20px; margin: auto 0; font-size: clamp(16px, 3.9dvh, 36px); line-height: 1.2; color: #fff; }
+.citizen-rows dt, .citizen-rows dd { margin: 0; overflow-wrap: anywhere; }
+.citizen-rows dd { text-align: right; font-weight: 600; }
+.citizen-rows .citizen-cash { color: #9ee78d; }
+.citizen-rows .citizen-danger { color: #ff575d; }
+.citizen-pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; margin-top: auto; color: #c4c8ce; }
+.citizen-pager button { min-width: 90px; min-height: 42px; margin: 0; background: #ffffff0d; border: 1px solid #ffffff24; color: #fff; border-radius: 7px; font-size: 14px; cursor: pointer; }
+.citizen-avatar { display: grid; grid-template-columns: minmax(120px, 1fr) 90px; grid-template-rows: 1fr auto; align-items: center; gap: 8px 18px; min-width: 0; }
+.citizen-figure { grid-row: 1; grid-column: 1; display: grid; place-items: center; background: transparent; border: 0; }
+.citizen-figure canvas { display: block; width: auto; max-width: 100%; height: min(46dvh, 340px); object-fit: contain; image-rendering: pixelated; }
+.citizen-presence { grid-row: 2; grid-column: 1; align-self: start; text-align: center; color: #c6dbcb; font-size: 14px; }
+.citizen-equipment { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: 14px; }
+.citizen-item { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 6px; width: 84px; min-height: 80px; padding: 8px; margin: 0; color: #fff; background: #24292c8c; border: 2px solid #121719; border-radius: 14px; box-shadow: inset 0 0 0 2px #ffffff20; font-size: 12px; }
+button.citizen-item { cursor: pointer; }
+.citizen-item img { width: 46px; height: 46px; object-fit: contain; image-rendering: pixelated; }
+.citizen-status-button { grid-column: 2; align-self: start; min-height: 40px; margin: 0; border: 1px solid #b1becd; border-radius: 7px; background: linear-gradient(#f6f8fb, #b4cbe0); color: #111823; font-size: 16px; cursor: pointer; }
+.citizen-status { flex: 1; color: #fff; font-size: clamp(18px, 3dvh, 28px); overflow-wrap: anywhere; }
+.citizen-status p { white-space: pre-wrap; }
+.citizen-status input { width: 100%; padding: 12px; font-size: 16px; color: #fff; background: #151b26; border: 1px solid #9faab8; border-radius: 8px; }
+.citizen-achievements { overflow-y: auto; max-height: 48dvh; touch-action: pan-y; display: grid; gap: 8px; }
+.citizen-achievement { display: grid; grid-template-columns: 34px 1fr; gap: 3px 12px; padding: 10px; background: #ffffff09; border-radius: 8px; color: #c0c6d0; }
+.citizen-achievement img { width: 32px; height: 32px; grid-row: span 3; object-fit: contain; filter: grayscale(1); opacity: .4; }
+.citizen-achievement.earned img { filter: none; opacity: 1; }
+.citizen-achievement strong { font-size: 16px; }
+.citizen-achievement span, .citizen-achievement small { font-size: 14px; }
+.citizen-achievement.earned { color: #e9f4d0; }
+.city-profile.profile-editing .player-card-content { width: min(850px, 100%); margin: auto; }
+body.profile-hide-buttons #touch, body.profile-hide-buttons #hud { visibility: hidden; }
+.menu { padding: 0; background: #262a32c7; }
+.menu.open { display: flex; }
+.menu .menu-win { display: flex; flex-direction: column; width: 100%; height: 100%; max-height: none; padding: 0; background: transparent; border: 0; border-image: none; box-shadow: none; }
+.menu .menu-title { position: static; flex: none; min-height: 70px; padding: max(12px, env(safe-area-inset-top)) 70px 12px max(22px, env(safe-area-inset-left)); justify-content: flex-start; gap: 16px; color: #fff; font-size: clamp(22px, 4.8dvh, 46px); letter-spacing: 0; background: #1b1e26b3; }
+.menu .menu-title .ic { width: clamp(34px, 6dvh, 62px); height: clamp(34px, 6dvh, 62px); object-fit: contain; }
+.menu .menu-close { top: max(14px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); width: 38px; height: 38px; }
+.menu .menu-tabs { display: none; }
+.menu .menu-body { flex: 1; min-height: 0; width: min(1400px, 100%); margin: 0 auto; padding: 16px max(22px, env(safe-area-inset-right)) 16px max(22px, env(safe-area-inset-left)); border-radius: 0; background: transparent; font-size: 16px; }
+.menu[data-tab="home"] .menu-body { display: flex; }
+.menu .phone-apps { width: 100%; min-height: 100%; margin: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: space-around; gap: 10px 12px; padding: 0; }
+.menu .phone-app { border: 0; border-radius: 8px; min-height: 0; padding: 2px; background: transparent; box-shadow: none; gap: 6px; font-size: clamp(14px, 2dvh, 24px); line-height: 1.25; text-shadow: 0 2px 2px #0009; }
+.menu .phone-app-icon { display: grid; place-items: center; width: clamp(44px, 12dvh, 112px); height: clamp(44px, 12dvh, 112px); padding: 9px; border: 2px solid #13181a; border-radius: 18%; background: #303638a8; box-shadow: inset 0 0 0 3px #b1b8ae2b, 0 3px 2px #0006; }
+.menu .phone-app .ic { width: 100%; height: 100%; object-fit: contain; }
+.menu .phone-app:hover, .menu .phone-app:focus-visible { background: #ffffff0a; }
+.menu .phone-app-label { max-width: 100%; overflow-wrap: anywhere; }
+body.phone-open #touch { opacity: .35; pointer-events: none; }
+body.phone-open #touch * { pointer-events: none; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .city-profile .player-card-top, .menu .menu-title { min-height: 56px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; }
+  .city-profile .player-card-content, .menu .menu-body { padding-top: 10px; padding-bottom: 10px; }
+  .city-footer { min-height: 50px; padding-top: 4px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .citizen-rows { gap: 7px 16px; }
+  .citizen-page-title { margin-bottom: 8px; }
+  .citizen-pager { padding-top: 10px; }
+  .citizen-item { min-height: 62px; width: 74px; padding: 5px; }
+  .citizen-item img { width: 34px; height: 34px; }
+  .citizen-avatar { grid-template-columns: minmax(100px, 1fr) 76px; }
+  .citizen-equipment { gap: 8px; }
+}
+@media (max-width: 650px) {
+  .menu .phone-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; }
+  .citizen-layout { grid-template-columns: 1fr; gap: 18px; }
+  .citizen-avatar { grid-row: 1; grid-template-columns: minmax(120px, 1fr) 90px; width: min(320px, 100%); margin: auto; }
+  .citizen-figure canvas { height: 240px; }
+  .city-footer { gap: 4px; flex-wrap: wrap; }
+  .city-footer button { padding-right: 5px; font-size: 14px; }
+}

@@ -9,6 +9,7 @@ import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
+import { WeaponDock } from "../ui/WeaponDock";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { GameAudio } from "../audio/GameAudio";
@@ -39,6 +40,7 @@ export class WorldScene extends Phaser.Scene {
   private player!: Character;
   private controls!: Controls;
   private hud!: Hud;
+  private weaponDock!: WeaponDock;
   private menu!: Menu;
   private panel!: PlayerPanel;
   private myArsenal = { owned: [] as string[], equipped: "fists" };
@@ -135,6 +137,10 @@ export class WorldScene extends Phaser.Scene {
     document.getElementById("hud")!.append(this.bagStatus);
     this.controls = new Controls(this);
     this.hud = new Hud();
+    this.weaponDock = new WeaponDock();
+    this.weaponDock.onEquip = id => this.net.send({ t: "weapon", op: "equip", id });
+    this.weaponDock.onReload = () => this.net.send({ t: "weapon", op: "reload" });
+    this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
     this.hud.onZoom = (d) => this.zoomBy(d);
@@ -143,10 +149,12 @@ export class WorldScene extends Phaser.Scene {
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.panel.inv=()=>this.inv;
+    this.panel.onInventory = () => this.menu.open("bag");
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
     this.panel.onStatus = (text) => this.net.send({ t: "status", text });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
+    this.menu.onChat = () => { this.hud.setChannel("pm"); this.hud.setChatOpen(true); };
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
     this.mobLayer = new MobLayer(this, this.chars);
     this.carLayer = new CarLayer(this);
@@ -270,7 +278,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud.setHp(100, 100);
     const touch = isTouchDevice();
     if (touch && !helpSeen()) setTimeout(showHelp, 1200);
-    this.hud.addChat("", touch ? "Welcome! Joystick to move, hand to interact, phone for friends and gang. Use the hand near a bench to sit." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
+    this.hud.addChat("", touch ? "Welcome! Left pad to move, right pad to attack in four directions. Tap a weapon to equip; tap its dots to choose. Hand to interact, phone for friends and gang. Use the hand near a bench to sit." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }
@@ -384,12 +392,7 @@ export class WorldScene extends Phaser.Scene {
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
-        const attack = document.querySelector<HTMLButtonElement>("#btns .b-punch");
-        if (attack) {
-          attack.classList.toggle("armed", m.equipped !== "fists");
-          attack.style.setProperty("--held-icon", `url("assets/weapons/${m.equipped === "fists" ? "bat" : m.equipped}_icon.png")`);
-          attack.setAttribute("aria-label", `Attack with ${WEAPONS[m.equipped]?.name ?? "fists"}`);
-        }
+        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil);
         break;
       }
       case "swing": {
@@ -672,6 +675,7 @@ export class WorldScene extends Phaser.Scene {
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
         else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
       } else if (this.sitting) anim = "sit";
+      dir = this.controls.attackFacing() ?? dir;
       const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
       if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
@@ -680,7 +684,7 @@ export class WorldScene extends Phaser.Scene {
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
-        if (this.net.online) this.net.send({ t: "attack" });
+        if (this.net.online) this.net.send({ t: "attack", dir });
         if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }
       }

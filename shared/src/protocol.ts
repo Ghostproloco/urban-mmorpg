@@ -8,6 +8,7 @@ import type { CarSnap } from "./vehicles";
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
   kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string; npcKills?: number;
+  hp?: number; maxHp?: number; money?: number; weapon?: string;
 }
 
 export type ClientMsg =
@@ -16,7 +17,7 @@ export type ClientMsg =
   | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
   | { t: "chat"; text: string }
-  | { t: "attack" }
+  | { t: "attack"; dir?: Dir }
   | { t: "market"; op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }

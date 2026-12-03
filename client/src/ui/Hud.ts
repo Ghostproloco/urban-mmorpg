@@ -31,6 +31,11 @@ export class Hud {
 
   constructor() {
     this.el.innerHTML = `
+      <div class="hud-tools">
+        <button class="hud-chat" aria-label="Open chat"><img src="assets/ui/btn_chat.png" alt="" /></button>
+        <button class="hud-friends" aria-label="Friends"><img src="assets/ui/iconf_friends.png" alt="" /></button>
+        <button class="hud-map" aria-label="Toggle minimap"><img src="assets/ui/btn_map.png" alt="" /></button>
+      </div>
       <div class="hud-top">
         <img class="hp-heart" src="assets/ui/heart.png" alt="" />
         <div class="hp"><div class="hp-fill"></div><span class="hp-text">100</span></div>
@@ -54,6 +59,9 @@ export class Hud {
         </div>
         <div class="emote-picker">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<button data-e="${i}" title="${i + 1}"><img src="assets/ui/emote_${i}.png" alt="" /></button>`).join("")}</div>
       </div>`;
+    this.el.querySelector(".hud-chat")!.addEventListener("click", () => this.setChatOpen(!this.chatEl.classList.contains("open")));
+    this.el.querySelector(".hud-friends")!.addEventListener("click", () => this.onFriendsTab());
+    this.el.querySelector(".hud-map")!.addEventListener("click", () => this.el.classList.toggle("no-minimap"));
     this.hp = this.el.querySelector(".hp-fill")!;
     this.hpText = this.el.querySelector(".hp-text")!;
     this.money = this.el.querySelector(".money span")!;
@@ -104,7 +112,7 @@ export class Hud {
       this.setChannel(b.dataset.tab as "global" | "gang" | "pm");
     }));
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && document.activeElement !== this.input) { e.preventDefault(); this.input.focus(); }
+      if (e.key === "Enter" && document.activeElement !== this.input) { e.preventDefault(); this.setChatOpen(true); }
     });
     this.el.querySelectorAll<HTMLButtonElement>(".zoom button").forEach((b) =>
       b.addEventListener("click", () => this.onZoom(Number(b.dataset.z))));

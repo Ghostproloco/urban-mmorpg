@@ -14,7 +14,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news";
+type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -33,6 +33,7 @@ export class Menu {
   onLogout: () => void = () => {};
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
+  onChat: () => void = () => {};
   /** garage: ask the server to take out / park / leave a car; state of my car */
   onCar: (op: "take" | "park" | "exit", id?: string) => void = () => {};
   carState: () => { active: string | null; role: "driver" | "passenger" | null } = () => ({ active: null, role: null });
@@ -115,31 +116,34 @@ export class Menu {
     const btn = document.createElement("button");
     btn.className = "menu-btn";
     btn.setAttribute("aria-label", "City phone"); btn.title = "City phone"; btn.textContent = "📱";
-    btn.addEventListener("click", () => this.toggle());
+    btn.addEventListener("click", () => this.isOpen() ? this.toggle(false) : this.open("home"));
     document.getElementById("hud")!.append(btn);
 
     this.root = document.createElement("div");
     this.root.className = "menu";
     this.root.innerHTML = `
-      <div class="menu-win">
+      <div class="menu-win" role="dialog" aria-modal="true" aria-label="Móvil de Urban City">
         <div class="menu-title"></div>
         <button class="menu-close" aria-label="Close"></button>
         <div class="menu-tabs">
           ${(["home", "bag", "fight", "people", "trophy", "gear"] as Tab[]).map((t) => `<button data-tab="${t}" class="wtab wtab-${t}" aria-label="${t}">${t === "home" ? "⌂" : ""}</button>`).join("")}
         </div>
         <div class="menu-body"></div>
+        <footer class="phone-footer city-footer"><button class="phone-back footer-back">Atrás</button><button class="phone-help footer-edit">Ayuda</button></footer>
       </div>`;
     document.body.append(this.root);   // above the touch controls layer
     this.body = this.root.querySelector(".menu-body")!;
+    this.root.querySelector(".phone-back")!.addEventListener("click", () => this.tab === "home" ? this.toggle(false) : this.show("home"));
+    this.root.querySelector(".phone-help")!.addEventListener("click", () => { this.toggle(false); showHelp(); });
     this.root.querySelector(".menu-close")!.addEventListener("click", () => this.toggle(false));
     this.root.addEventListener("click", (e) => { if (e.target === this.root) this.toggle(false); });
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) =>
       b.addEventListener("click", () => this.show(b.dataset.tab as Tab)));
     window.addEventListener("keydown", (e) => {
       const typing = document.activeElement instanceof HTMLInputElement;
-      if (typing) return;
+      if (typing || document.querySelector(".player-panel.open")) return;
       if (e.key === "Escape" && this.isOpen()) this.toggle(false);
-      else if (e.key.toLowerCase() === "i" || e.key === "Tab") { e.preventDefault(); this.toggle(); }
+      else if (e.key.toLowerCase() === "i" || (e.key === "Tab" && !this.isOpen())) { e.preventDefault(); this.isOpen() ? this.toggle(false) : this.open("home"); }
     });
   }
 
@@ -289,35 +293,59 @@ export class Menu {
 
   toggle(open = !this.isOpen()) {
     this.root.classList.toggle("open", open);
+    document.body.classList.toggle("phone-open", open);
     if (open) this.show(this.tab);
     this.onOpenChange(open);
   }
 
   private show(t: Tab) {
     this.tab = t;
+    this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", market: "Player market", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings", news: "What's new" }[t];
-    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", market: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "gift" }[t];
+    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "Urban City", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos" }[t];
+    const ticon = { contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
-      this.body.innerHTML = "";
+      this.body.replaceChildren();
       const grid = el("div", "phone-apps");
-      for (const [tab, icon, name] of [["people", "friends", "Friends"], ["fight", "gang", "Gang & base"], ["bag", "bag", "Backpack"], ["trophy", "trophy", "Rankings"], ["gear", "gear", "Settings"]] as const) {
-        const app = el("button", "phone-app"); app.innerHTML = `${ic(icon)}<span>${name}</span>`;
-        app.addEventListener("click", () => this.show(tab)); grid.append(app);
-      }
-      const contracts=el("button","phone-app","Daily contracts");contracts.onclick=()=>this.show("contracts");grid.append(contracts);
-      const prof=el("button","phone-app"); prof.innerHTML=`${ic("star")}<span>My profile</span>`; prof.onclick=()=>{ this.toggle(false); this.onProfile(); }; grid.insertBefore(prof, grid.firstChild);
-      const house=el("button","phone-app"); house.innerHTML=`${ic("house")}<span>My home</span>`; house.onclick=()=>this.show("house"); grid.append(house);
-      const garage=el("button","phone-app"); garage.innerHTML=`${ic("bag")}<span>Garage</span>`; garage.onclick=()=>this.show("garage"); grid.append(garage);
-      const mk=el("button","phone-app"); mk.innerHTML=`${ic("gift")}<span>Market</span>`; mk.onclick=()=>{ this.onMarket({ op: "refresh" }); this.show("market"); }; grid.append(mk);
-      const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
-      const nw=el("button","phone-app"); nw.innerHTML=`${ic("gift")}<span>News${this.newsSeen()===LATEST_NEWS?"":" · NEW"}</span>`; nw.onclick=()=>this.show("news"); grid.insertBefore(nw, grid.children[1] ?? null);
-      const daily=el("button","phone-app","Daily reward · streak"); daily.onclick=()=>this.onDaily(); grid.append(daily);
-      const out=el("button","phone-app logout-app"); out.innerHTML=`${ic("gear")}<span>Log out</span>`;
-      out.onclick=()=>{ if (confirm("Log out of this account on this device?")) this.onLogout(); }; grid.append(out);
-      this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+      const app = (id: string, icon: string, name: string, action: () => void) => {
+        const button = el("button", "phone-app"); button.dataset.app = id;
+        const frame = el("span", "phone-app-icon");
+        frame.innerHTML = ic(icon);
+        button.append(frame, el("span", "phone-app-label", name));
+        button.addEventListener("click", action); grid.append(button);
+      };
+      app("account", "lock", "Cuenta", () => this.show("account"));
+      app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
+      app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
+      app("daily", "gift", "Recompensa", () => this.onDaily());
+      app("bag", "bag", "Inventario", () => this.show("bag"));
+      app("guide", "cap", "Guía", () => { this.toggle(false); showHelp(); });
+      app("house", "house", "Vivienda", () => this.show("house"));
+      app("gear", "gear", "Configuración", () => this.show("gear"));
+      app("people", "friends", "Amigos", () => this.show("people"));
+      app("fight", "gang", "Pandillas", () => this.show("fight"));
+      app("trophy", "trophy", "Récords", () => this.show("trophy"));
+      app("pm", "user", "Mensajes", () => { this.toggle(false); this.onChat(); });
+      app("gps", "map", "Mapa", () => this.show("gps"));
+      app("about", "city", "Acerca de", () => this.show("about"));
+      app("profile", "shirt", "Mi perfil", () => { this.toggle(false); this.onProfile(); });
+      app("garage", "key", "Garaje", () => this.show("garage"));
+      app("contracts", "missions", "Misiones", () => this.show("contracts"));
+      app("nearby", "user", "Ciudadanos", () => this.show("nearby"));
+      this.body.append(grid);
+    } else if (t === "account") {
+      this.body.replaceChildren(el("h3", "", this.social?.account ? "Cuenta de ciudadano" : "Sesión de invitado"));
+      this.body.append(el("p", "", this.selfName?.() ?? ""),
+        el("p", "muted", this.social?.account ? "Tu progreso se guarda en tu cuenta." : "El progreso de invitado dura esta sesión. Sal y elige Register para crear una cuenta."));
+      const logout = el("button", "ui-btn", "Cerrar sesión");
+      logout.onclick = () => { if (confirm("¿Cerrar la sesión en este dispositivo?")) { this.toggle(false); this.onLogout(); } };
+      this.body.append(logout);
+    } else if (t === "about") {
+      this.body.replaceChildren(el("h3", "", "Urban City Online"),
+        el("p", "", "Explora la ciudad, conoce a otros jugadores, trabaja, equipa tus armas y conquista distritos con tu pandilla."),
+        el("p", "muted", `Versión ${__BUILD__}`));
     } else if (t === "news") {
       this.body.replaceChildren();
       try { localStorage.setItem("urban.news", LATEST_NEWS); } catch { /* ignore */ }

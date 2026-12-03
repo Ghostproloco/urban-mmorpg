@@ -33,3 +33,23 @@ describe('weapon projectiles',()=>{
   (g as any).explode(2,{x:650,y:300,weapon:'launcher'},p);expect(target.hp).toBe(100);
  });
 });
+
+describe('directional attack input', () => {
+ for (const [dir, x, y] of [['north',300,270], ['south',300,330], ['west',270,300], ['east',330,300]] as const) {
+  it(`turns and hits ${dir} without a preceding move packet`, () => {
+   const {g,p,target}=setup(); target.x=x; target.y=y; p.dir='east';
+   g.handle(p,{t:'attack',dir});
+   expect(p.dir).toBe(dir); expect(target.hp).toBe(88);
+  });
+ }
+ it('ignores malformed directions without damage or consuming cooldown', () => {
+  const {g,p,target}=setup(); target.x=330;
+  g.handle(p,{t:'attack',dir:'diagonal'} as any);
+  expect(target.hp).toBe(100); expect(p.lastPunch).toBe(0);
+ });
+ it('still enforces cooldown when the aim changes', () => {
+  const {g,p,target}=setup(); target.x=330;
+  g.handle(p,{t:'attack',dir:'east'}); g.handle(p,{t:'attack',dir:'west'});
+  expect(target.hp).toBe(88); expect(p.dir).toBe('east');
+ });
+});
