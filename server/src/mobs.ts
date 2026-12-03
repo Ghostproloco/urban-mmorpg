@@ -60,7 +60,7 @@ export class MobWorld {
   private freeSpot(zone: Mob["zone"]) {
     for (let i = 0; i < 120; i++) {
       const x = rand(zone.x + 40, zone.x + zone.w - 40), y = rand(zone.y + 40, zone.y + zone.h - 40);
-      if (!this.g.world.playerBlocked(x, y) && !this.g.inSafeZone(x, y)) return { x, y };
+      if (!this.g.world.playerBlocked(x, y) && !this.g.world.isWater(x, y) && !this.g.inSafeZone(x, y)) return { x, y };
     }
     return null;
   }
@@ -81,7 +81,7 @@ export class MobWorld {
   spawnCop(p: Player) {
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * Math.PI * 2, r = rand(400, 560), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
-      if (this.g.world.playerBlocked(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(this.g.map, x, y) >= 0) continue;
+      if (this.g.world.playerBlocked(x, y) || this.g.world.isWater(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(this.g.map, x, y) >= 0) continue;
       const look = this.g.looks, def = MOB_KINDS.cop;
       const body = look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
       const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp: def.hp, maxHp: def.hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
@@ -174,7 +174,7 @@ export class MobWorld {
         const dx = gx - m.x, dy = gy - m.y, len = Math.hypot(dx, dy) || 1;
         const step = Math.min(len, speed * dt);
         const n = this.g.world.move(m.x, m.y, (dx / len) * step, (dy / len) * step);
-        if (!this.g.inSafeZone(n.x, n.y)) { m.mv = Math.hypot(n.x - m.x, n.y - m.y) > 0.2; m.x = n.x; m.y = n.y; }
+        if (!this.g.inSafeZone(n.x, n.y) && !this.g.world.isWater(n.x, n.y)) { m.mv = Math.hypot(n.x - m.x, n.y - m.y) > 0.2; m.x = n.x; m.y = n.y; }
         if (Math.abs(dx) > Math.abs(dy) + 4) m.dir = dx < 0 ? "west" : "east"; else if (Math.abs(dy) > Math.abs(dx) + 4) m.dir = dy < 0 ? "north" : "south";
       }
     }

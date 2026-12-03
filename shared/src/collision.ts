@@ -5,13 +5,18 @@ import type { MapData, Rect, WorldMeta } from "./types";
 /** Player collision box, relative to the feet point. */
 export const PLAYER_BOX = { w: 20, h: 10 };
 
-const SOLID_PREFIX = ["water", "wall_", "roof_", "void"];
+const SOLID_PREFIX = ["wall_", "roof_", "void"];
+/** open water you can swim in (the foam strip "water_shore" is still walkable ground); cars and fighters stay out of it */
+const isWaterName = (n: string) => n.startsWith("water") && n !== "water_shore";
+/** how fast you move while swimming, relative to walking/running */
+export const SWIM_SPEED = 0.55;
 
 export class CollisionWorld {
   readonly tile: number;
   readonly cols: number;
   readonly rows: number;
   private solid: Uint8Array;
+  private water: Uint8Array;
   /** extra solid rectangles (objects), bucketed per tile for fast lookups */
   private buckets = new Map<number, Rect[]>();
 
@@ -20,8 +25,10 @@ export class CollisionWorld {
     this.cols = map.width;
     this.rows = map.height;
     this.solid = new Uint8Array(map.width * map.height);
+    this.water = new Uint8Array(map.width * map.height);
     map.ground.forEach((p, i) => {
       const name = map.palette[p] ?? "void";
+      if (isWaterName(name)) this.water[i] = 1;
       if (SOLID_PREFIX.some((s) => name.startsWith(s))) this.solid[i] = 1;
     });
     for (const b of map.buildings) {
@@ -43,6 +50,13 @@ export class CollisionWorld {
   isSolidTile(tx: number, ty: number): boolean {
     if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return true;
     return this.solid[ty * this.cols + tx] === 1;
+  }
+
+  /** is the feet point (px) over swimmable water? */
+  isWater(fx: number, fy: number): boolean {
+    const tx = Math.floor(fx / this.tile), ty = Math.floor(fy / this.tile);
+    if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return false;
+    return this.water[ty * this.cols + tx] === 1;
   }
 
   addRect(r: Rect) {

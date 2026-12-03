@@ -8,7 +8,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -292,7 +292,11 @@ export class Game {
       if (Math.hypot(m.x - p.x, m.y - p.y) > 3) p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
       p.lastMoveAt = now; return;
     }
-    const boost = role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv);
+    const swimming = !role && this.world.isWater(m.x, m.y);
+    if (role === "driver" && this.world.isWater(m.x, m.y)) {        // cars do not go into the sea
+      p.lastMoveAt = now; p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq }); return;
+    }
+    const boost = swimming ? SWIM_SPEED : role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv);
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
       : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
@@ -803,6 +807,7 @@ export class Game {
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
+    if (this.world.isWater(p.x, p.y)) return;          // no fighting while swimming
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     if (dir) p.dir = dir;
     p.lastPunch = now;

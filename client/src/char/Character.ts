@@ -45,6 +45,8 @@ export class Character extends Phaser.GameObjects.Container {
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
   private muzzle: [number, number] | null = null;
+  private waterFx!: Phaser.GameObjects.Graphics;
+  swimming = false;
   weapon = "fists";
   reloading = false;
   look: Appearance;
@@ -63,9 +65,11 @@ export class Character extends Phaser.GameObjects.Container {
     this.hat = scene.add.sprite(0, 0, look.hat ? `hat_${look.hat}` : "__MISSING", 0)
       .setOrigin((meta.head.chin[0] + HAT_PAD) / HAT_FRAME, (meta.head.chin[1] + HAT_PAD) / HAT_FRAME).setVisible(!!look.hat);
     this.add([this.shadow, this.body_, this.head, this.hat]);
+    this.waterFx = scene.add.graphics().setVisible(false);
     this.held = new Held(scene);
     this.add(this.held.objects);
     this.work=new WorkProps(scene);this.add(this.work.objects);
+    this.add(this.waterFx);
     // Keep a compact street scale while preserving the original sprite-frame anchors.
     this.setScale(0.72);
     this.label = scene.add.text(x, y, name, {
@@ -75,6 +79,20 @@ export class Character extends Phaser.GameObjects.Container {
     scene.add.existing(this);
     this.nextBlink = scene.time.now + 1500 + Math.random() * 3000;
     this.refresh(0);
+  }
+
+  /** in the water: the legs are hidden under a translucent pool with ripples */
+  setSwimming(on: boolean) {
+    if (on === this.swimming) return;
+    this.swimming = on; this.waterFx.setVisible(on); this.shadow.setVisible(!on);
+    if (!on) this.waterFx.clear();
+  }
+  private drawWater() {
+    const t = this.scene.time.now / 320, g = this.waterFx;
+    g.clear();
+    g.fillStyle(0x3b86c7, 0.66).fillEllipse(0, -6, 50, 24);
+    g.lineStyle(2, 0xffffff, 0.6).strokeEllipse(0, -6, 50 + Math.sin(t) * 4, 24 + Math.sin(t) * 2);
+    g.lineStyle(1.5, 0xffffff, 0.3).strokeEllipse(0, -6, 64 + Math.sin(t + 1.3) * 6, 31 + Math.sin(t + 1.3) * 3);
   }
 
   setDisplayName(name: string, tag?: string) {
@@ -141,6 +159,7 @@ export class Character extends Phaser.GameObjects.Container {
 
   /** Per-frame update: choose body and head frames, attach the head, y-sort. */
   refresh(dtMs: number) {
+    if (this.swimming) this.drawWater();
     const now = this.scene.time.now;
     this.animTime += dtMs;
     const d = DIRS.indexOf(this.dir);

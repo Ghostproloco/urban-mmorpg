@@ -314,6 +314,24 @@ describe("economy (server-authoritative)", () => {
     vi.setSystemTime(new Date("2026-12-08T12:00:00Z")); claim(); expect(p.money).toBe(75 + 100 + 125 + 75);   // missed days: back to day 1
   });
 
+  it("water can be swum but not fought in, and cars stay out of it", () => {
+    const { game, p } = make();
+    const T = game.map.tile, wx = 50 * T + 24, wy = 82 * T + 24;      // the sea south of the beach
+    expect(game.world.isWater(wx, wy)).toBe(true);
+    at(p, wx, wy - 3 * T); p.lastMoveAt = Date.now() - 1000;
+    game.handle(p, { t: "move", x: wx, y: wy - 3 * T + 20, dir: "south", anim: "walk", seq: 1 });
+    expect(p.y).toBe(wy - 3 * T + 20);                                   // walking along the shore is normal
+    at(p, wx, wy); p.weapons.push("pistol"); p.equipped = "pistol"; p.lastPunch = 0;
+    game.handle(p, { t: "attack" });
+    expect(p.lastPunch).toBe(0);                                         // no shooting from the water
+    p.lastMoveAt = Date.now() - 1000;
+    game.handle(p, { t: "move", x: wx, y: wy + 12, dir: "south", anim: "walk", seq: 2 });
+    expect(p.y).toBe(wy + 12);                                           // swimming moves
+    p.lastMoveAt = Date.now() - 100;
+    game.handle(p, { t: "move", x: wx, y: wy + 12 + 120, dir: "south", anim: "run", seq: 3 });
+    expect(p.y).toBe(wy + 12);                                           // but far too fast for swimming
+  });
+
   it("plants the shooter after a shot: no walking until the weapon's root time is over, turning is allowed", () => {
     const { game, p } = make();
     at(p, map.spawns[0].x, map.spawns[0].y);
@@ -371,7 +389,7 @@ describe("map editor (admins only)", () => {
     const { game, c, p, saved } = setup(true);
     game.handle(p, { t: "edit", ops: [{ k: "tile", x: tx, y: ty, name: "water1" }] });
     expect(game.map.palette[game.map.ground[ty * game.map.width + tx]]).toBe("water1");
-    expect(game.world.isSolidTile(tx, ty)).toBe(true);           // water is solid
+    expect(game.world.isWater(tx * game.map.tile + 24, ty * game.map.tile + 24)).toBe(true);   // water is swimmable (not solid)
     const n = game.map.objects.length;
     game.handle(p, { t: "edit", ops: [{ k: "obj+", layer: "objects", type: "fountain", x: 600, y: 300 }] });
     expect(game.map.objects.length).toBe(n + 1);
