@@ -56,6 +56,7 @@ export class WeaponDock {
     const changed=this.owned.join(",")!==owned.join(",");
     this.owned=owned.filter(id=>!!WEAPONS[id]);this.equipped=equipped;
     this.slots=this.slots.map((id,i)=>this.owned.includes(id)?id:this.owned[i]??this.owned[0]??"fists");
+    if (!this.slots.includes(equipped) && this.owned.includes(equipped)) this.slots[0] = equipped;
     this.paint();
     const w=WEAPONS[equipped]??WEAPONS.fists;
     this.reload.hidden=w.kind!=="gun";this.reload.disabled=reloadUntil>Date.now();

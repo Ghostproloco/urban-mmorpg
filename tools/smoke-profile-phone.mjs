@@ -24,6 +24,7 @@ async function assertHud(page,touch){
  const hpHeight=await page.locator('.hp-fill').evaluate(e=>e.getBoundingClientRect().height);assert(hpHeight>=10,'Health fill must be visibly tall');
  assert(!(await page.locator('.admin-toggle').isVisible()),'Admin must not float over the health bar');
  assert(!(await page.locator('.mini-wrap').isVisible()),'Map is folded by default');
+ assert((await page.locator('.dock-equip.selected').count())>=1,'Current weapon must be in a visible shortcut');
 }
 try{
  let ready=false;for(let i=0;i<120;i++){try{if((await fetch(origin+'/api/health')).ok){ready=true;break;}}catch{}await wait(250);}assert(ready,'server ready');
