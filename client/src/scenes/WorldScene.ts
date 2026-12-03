@@ -14,6 +14,7 @@ import { GameAudio } from "../audio/GameAudio";
 import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
+import { AdminPanel } from "../ui/AdminPanel";
 import { PlayerPanel } from "../ui/PlayerPanel";
 import { helpSeen, showHelp } from "../ui/Help";
 import { isTouchDevice } from "../device";
@@ -47,6 +48,8 @@ export class WorldScene extends Phaser.Scene {
   private bagStatus=document.createElement("button");
   private editor!: Editor;
   private admin = false;
+  private adminPanel: AdminPanel | null = null;
+  private timeMode: "auto" | "day" | "night" = "auto";
   private miniDirty = 0;
   private lastInviteFrom = "";
   private money = 0;
@@ -318,18 +321,18 @@ export class WorldScene extends Phaser.Scene {
         document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now();
         this.applySelf(m.you);
-        if (this.admin && !document.querySelector(".admin-tools")) {
-          const tools = document.createElement("div"); tools.className="admin-tools";
-          for (const [label, command] of [["Walls", "/noclip"],["Fast", "/speed 3"],["Small", "/size 0.45"],["Large", "/size 1.3"],["Heal", "/heal"],["Reset", "/normal"]]) {
-            const b=document.createElement("button"); b.textContent=label; b.onclick=()=>this.net.send({t:"chat",text:command}); tools.append(b);
-          }
-          document.getElementById("hud")!.append(tools);
+        if (this.admin && !this.adminPanel) {
+          this.adminPanel = new AdminPanel(document.getElementById("hud")!);
+          this.adminPanel.run = (cmd) => this.net.send({ t: "chat", text: cmd });
+          this.adminPanel.onTime = (mode) => { this.timeMode = mode; };
+          this.adminPanel.setZones(this.map.zones.filter((z) => !/^(safe)/i.test(z.name)).map((z) => z.name).slice(0, 16));
         }
         this.hud.addChat("", `Connected as ${m.you.name}.`, true);
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
-      case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); break;
+      case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); this.player.setAlpha(m.invisible ? 0.45 : 1); this.adminPanel?.setState(m); break;
+      case "adminplayers": this.adminPanel?.setPlayers(m.list); break;
       case "arsenal": {
         this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
@@ -467,7 +470,10 @@ export class WorldScene extends Phaser.Scene {
         this.hud.setHp(m.hp, this.player.maxHp);
       } break;
       case "notice": this.hud.addChat("", m.text, true); break;
-      case "error": this.hud.addChat("", m.text, true); break;
+      case "error":
+        this.hud.addChat("", m.text, true);
+        if (m.code === "kicked" || m.code === "auth") { this.net.close(); this.hud.addChat("", "Disconnected. Reload the page to come back.", true); }   // do not reconnect in a loop
+        break;
     }
   }
 
@@ -681,7 +687,8 @@ export class WorldScene extends Phaser.Scene {
   private updateDayNight() {
     const t = ((Date.now() + this.serverTimeOffset) % DAY_LENGTH_MS) / DAY_LENGTH_MS; // 0..1, 0 = midnight
     // night factor: 1 at midnight, 0 during the day, smooth dusk/dawn
-    const n = Phaser.Math.Clamp((Math.cos(t * Math.PI * 2) + 0.25) / 1.05, 0, 1);
+    let n = Phaser.Math.Clamp((Math.cos(t * Math.PI * 2) + 0.25) / 1.05, 0, 1);
+    if (this.timeMode === "day") n = 0; else if (this.timeMode === "night") n = 1;
     const interior = !!this.currentRoom;
     const night = interior || !this.menu.settings.night ? 0 : n;
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);

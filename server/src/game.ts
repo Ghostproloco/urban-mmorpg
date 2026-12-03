@@ -29,7 +29,7 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
-  noclip = false; adminSpeed = 1; adminScale = 0.72;
+  noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
   inv: Record<string, number> = {};
   tag?: string;
   gangId?: string;
@@ -206,9 +206,10 @@ export class Game {
   private onChat(p: Player, text: unknown) {
     if (typeof text !== "string") return;
     const now = Date.now();
-    if (now - p.lastChat < 800) return;
+    const isCmd = text.startsWith("/");
+    if (now - p.lastChat < (p.admin && isCmd ? 60 : 800)) return;     // admin panel buttons may be pressed quickly
     p.lastChat = now;
-    if (text.startsWith("/")) return this.command(p, text.slice(1).trim().split(/\s+/));
+    if (isCmd) return this.command(p, text.slice(1).trim().split(/\s+/));
     const clean = filterChat(text.slice(0, CHAT_MAX).replace(/[\u0000-\u001f]/g, "").trim());
     if (!clean) return;
     const msg: ServerMsg = { t: "chat", from: p.id, name: p.name, text: clean };
@@ -231,11 +232,15 @@ export class Game {
       p.x = x; p.y = y; p.lastMoveAt = Date.now();
       p.conn.send({ t: "teleport", x, y, dir: p.dir });
     };
+    const byName = (n?: string) => { const q = (n ?? "").toLowerCase(); return q ? [...this.players.values()].find((o) => o.name.toLowerCase() === q) : undefined; };
+    const state = () => p.conn.send({ t: "adminstate", noclip: p.noclip, speed: p.adminSpeed, scale: p.adminScale, god: p.god, invisible: p.invisible, infAmmo: p.infAmmo });
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    const free = (x: number, y: number) => { for (let r = 0; r < 120; r += 12) for (let k = 0; k < 12; k++) { const px = x + Math.cos(k / 12 * Math.PI * 2) * r, py = y + Math.sin(k / 12 * Math.PI * 2) * r; if (!this.world.playerBlocked(px, py)) return { x: px, y: py }; } return null; };
     switch (cmd) {
-      case "tp": if (Number.isFinite(+a) && Number.isFinite(+b) && !this.world.playerBlocked(+a, +b)) tp(+a, +b); else p.conn.send({ t: "notice", text: "Blocked or invalid position." }); break;
+      case "tp": if (Number.isFinite(+a) && Number.isFinite(+b) && !this.world.playerBlocked(+a, +b)) tp(+a, +b); else say("Blocked or invalid position."); break;
       case "goto": {
         const z = this.map.zones.find((z) => z.name.toLowerCase().startsWith(args.slice(1).join(" ").toLowerCase()));
-        if (!z) return p.conn.send({ t: "notice", text: "Zone not found." });
+        if (!z) return say("Zone not found.");
         // nearest free spot to the zone centre
         for (let r = 0; r < 400; r += 12) for (let k = 0; k < 16; k++) {
           const x = z.x + z.w / 2 + Math.cos(k / 16 * Math.PI * 2) * r, y = z.y + z.h / 2 + Math.sin(k / 16 * Math.PI * 2) * r;
@@ -243,21 +248,43 @@ export class Game {
         }
         break;
       }
+      case "spawn": { const s = this.spawnPoint(); tp(s.x, s.y); break; }
+      case "tpto": { const o = byName(a); if (!o) return say("Player not found."); const f = free(o.x, o.y + 30); if (f) tp(f.x, f.y); break; }
+      case "bring": {
+        const o = byName(a); if (!o || o === p) return say("Player not found.");
+        const f = free(p.x, p.y + 40); if (!f) return;
+        o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); break;
+      }
       case "noclip": case "speed": case "size": case "normal": {
         if (cmd === "noclip") {
           if (p.noclip && this.world.playerBlocked(p.x,p.y)) { const s=this.spawnPoint(); tp(s.x,s.y); }
           p.noclip = !p.noclip;
         }
         if (cmd === "speed" && Number.isFinite(+a)) p.adminSpeed = Math.max(1,Math.min(4,+a));
-        if (cmd === "size" && Number.isFinite(+a)) p.adminScale = Math.max(0.35,Math.min(1.8,+a));
-        if (cmd === "normal") { p.noclip=false; p.adminSpeed=1; p.adminScale=0.72; if(this.world.playerBlocked(p.x,p.y)){const s=this.spawnPoint();tp(s.x,s.y);} }
-        p.conn.send({ t:"adminstate", noclip:p.noclip, speed:p.adminSpeed, scale:p.adminScale });
+        if (cmd === "size" && Number.isFinite(+a)) p.adminScale = Math.max(0.35,Math.min(2.2,+a));
+        if (cmd === "normal") { p.noclip=false; p.adminSpeed=1; p.adminScale=0.72; p.god=false; p.invisible=false; p.infAmmo=false; if(this.world.playerBlocked(p.x,p.y)){const s=this.spawnPoint();tp(s.x,s.y);} }
+        state();
         break;
       }
-      case "where": p.conn.send({ t: "notice", text: `x=${Math.round(p.x)} y=${Math.round(p.y)}` }); break;
+      case "god": p.god = !p.god; state(); say(p.god ? "God mode ON" : "God mode OFF"); break;
+      case "invis": p.invisible = !p.invisible; state(); say(p.invisible ? "You are invisible to other players" : "You are visible again"); break;
+      case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
+      case "arms": p.weapons = Object.keys(WEAPONS); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
+      case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
       case "heal": p.hp = MAX_HP; p.conn.send({ t: "hp", hp: p.hp }); break;
-      case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 100000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
-      default: p.conn.send({ t: "notice", text: "Commands: /tp x y, /goto zone, /where, /heal, /money n" });
+      case "healall": for (const o of this.players.values()) if (!o.deadUntil) { o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); } say("Healed everyone."); break;
+      case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 1_000_000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
+      case "give": {
+        const o = byName(a), n = Number(b);
+        if (!o || !Number.isInteger(n) || Math.abs(n) > 1_000_000) return say("Usage: /give name amount");
+        o.money = Math.max(0, o.money + n); this.wallet(o); o.conn.send({ t: "notice", text: `An admin gave you $${n}.` }); break;
+      }
+      case "kill": { const o = byName(a); if (!o || o.deadUntil) return say("Player not found."); o.hp = 0; this.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: p.id, dmg: 100, hp: 0 }); this.kill(o); break; }
+      case "kick": { const o = byName(a); if (!o || o === p) return say("Player not found."); o.conn.send({ t: "error", code: "kicked", text: "You were removed by an admin." }); o.conn.close(4005, "kicked"); break; }
+      case "announce": { const text = args.slice(1).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 120); if (!text) return say("Usage: /announce text"); this.broadcast({ t: "notice", text: `📢 ${text}` }); break; }
+      case "trash": { const n = Math.min(40, Math.max(1, Number(a) || 10)); for (let i = 0; i < n; i++) this.spawnTrash(); say(`Spawned up to ${n} trash pickups.`); break; }
+      case "players": p.conn.send({ t: "adminplayers", list: [...this.players.values()].map((o) => ({ id: o.id, name: o.name, hp: o.hp, money: o.money, admin: o.admin, guest: !o.userId })) }); break;
+      default: say("Use the ADMIN button for the full list of powers.");
     }
   }
 
@@ -498,7 +525,7 @@ export class Game {
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     p.lastPunch = now;
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
-    if (w.kind === "gun") { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
+    if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     if (w.kind === "gun") {
@@ -522,6 +549,7 @@ export class Game {
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
       endX: best?.x ?? p.x + fx * reach, endY: best?.y ?? p.y + fy * reach });
     if (!best) return;
+    if (best.god) return;                                   // admin god mode
     const dmg = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage;
     best.hp = Math.max(0, best.hp - dmg);
     // knockback, validated against collision
@@ -541,7 +569,7 @@ export class Game {
         b.x+=b.fx*4.0625; b.y+=b.fy*4.0625; b.traveled+=4.0625;
         let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         if(!stop) for(const target of this.players.values()) {
-          if(target===shooter || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
+          if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
           if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
           const dmg=w.id==="shotgun" ? Math.max(12,Math.round(w.damage*(1-b.traveled/(w.range*1.4)))) : w.damage;
           target.hp=Math.max(0,target.hp-dmg);
@@ -620,7 +648,7 @@ export class Game {
     const time = Date.now();
     const all = [...this.players.values()];
     for (const p of all) {
-      const near = all.filter((o) => Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
+      const near = all.filter((o) => (o === p || !o.invisible) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
       p.conn.send({ t: "snap", time, players: near });
     }
   }

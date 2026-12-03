@@ -264,3 +264,10 @@
 - Armas dibujadas a escala 1,7 (`WEAPON_SCALE` en Held.ts).
 - Perfil (toque en el jugador o botón PROFILE): muestra cuerpo + cara animados; en el propio, botón EDIT LOOK (cara/cuerpo, gratis: `outfit` con shop "self"). La tienda de ropa sigue costando $100.
 - Probado: tsc, 32 tests, build, navegador (comprar/equipar en Gun Shop, perfil, editar y guardar, tamaño de espada/rifle). NO probado: iPhone real, PostgreSQL, tests de servidor para compra de armas.
+
+## Panel de administrador, coches y arreglos
+- Botón **ADMIN ▾** (solo admins, arriba a la izquierda) con 4 pestañas: *Me* (dios, atravesar paredes, invisible, munición infinita, velocidad ×1-4, 6 tamaños, curar, todas las armas, dinero), *Go* (teletransporte a cada zona, spawn, coordenadas), *Players* (lista online: ir, traer, +$1000, noquear, expulsar), *World* (anuncio global, curar a todos, basura, hora del día en tu pantalla, abrir editor). Todo son comandos `/…` que el servidor valida (`command()` en game.ts). Los botones no sufren el límite de 800 ms del chat.
+- Coches: las ruedas estaban 18 px por debajo de los arcos (y = -19); ahora en y = -39. Sombra ajustada.
+- Bugs: (1) expulsar o sesión caducada reconectaba en bucle: ahora el cliente se desconecta; (2) los botones de admin pulsados rápido se perdían por el límite del chat.
+- Tests nuevos (45 en total): poderes admin, compra de armas solo en la Gun Shop, look propio gratis.
+- NO probado: iPhone real, PostgreSQL. La hora del día solo cambia tu pantalla, no la de los demás.

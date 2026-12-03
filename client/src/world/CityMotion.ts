@@ -14,8 +14,8 @@ export class CityMotion {
       const y=Math.floor(lane/map.tile);
       if(Array.from({length:90},(_,i)=>map.palette[map.ground[y*map.width+i+4]]??"").some(name=>!/(asphalt|road|crosswalk)/.test(name)))continue;
       const body=scene.add.image(0,-29,"job_car").setOrigin(.5,1);
-      const rear=scene.add.image(-34,-19,"job_wheel"),front=scene.add.image(34,-19,"job_wheel");
-      const shadow=scene.add.ellipse(0,-9,109,14,0,0.28);
+      const rear=scene.add.image(-34,-39,"job_wheel"),front=scene.add.image(33,-39,"job_wheel");   // arch centres of the 108x52 car sprite
+      const shadow=scene.add.ellipse(0,-29,100,13,0,0.28);
       const node=scene.add.container(0,lane,[shadow,body,rear,front]);
       if(row%2)node.setScale(-1,1);
       this.cars.push({node,wheels:[rear,front],lane,offset:row*831,sign:row%2?-1:1});

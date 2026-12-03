@@ -46,7 +46,8 @@ export interface SnapPlayer {
 
 export type ServerMsg =
   | { t: "work"; from: string; until: number }
-  | { t: "adminstate"; noclip: boolean; speed: number; scale: number }
+  | { t: "adminstate"; noclip: boolean; speed: number; scale: number; god?: boolean; invisible?: boolean; infAmmo?: boolean }
+  | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }

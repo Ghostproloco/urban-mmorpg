@@ -437,6 +437,50 @@ describe("staff powers", () => {
   });
 });
 
+describe("admin panel powers and weapon shop", () => {
+  const mk = (admin: boolean, name: string, x?: number, y?: number) => {
+    const spawn = map.spawns[0], c = fakeConn();
+    const p = new Player(name, name, { head: "default", body: "default" }, c, x ?? spawn.x, y ?? spawn.y, null);
+    p.admin = admin; return { p, c };
+  };
+  const cmd = (g: Game, p: Player, text: string) => { p.lastChat = 0; g.handle(p, { t: "chat", text }); };
+
+  it("god mode, give, kick and quick-fire commands work for admins only", () => {
+    const g = new Game(map, meta, new FileStore("/tmp/urban-admin2.json"));
+    const A = mk(true, "Boss"), B = mk(false, "Victim");
+    g.join(A.p); g.join(B.p);
+    cmd(g, B.p, "/god"); expect(B.p.god).toBe(false);
+    cmd(g, A.p, "/god"); expect(A.p.god).toBe(true);
+    cmd(g, A.p, "/give Victim 500"); expect(B.p.money).toBeGreaterThanOrEqual(500);
+    A.p.lastChat = 0; g.handle(A.p, { t: "chat", text: "/speed 2" }); A.p.lastChat = Date.now() - 100; g.handle(A.p, { t: "chat", text: "/speed 3" });
+    expect(A.p.adminSpeed).toBe(3);                          // admin commands are not rate-limited like chat
+    cmd(g, A.p, "/players"); expect(A.c.got.some((m) => m.t === "adminplayers")).toBe(true);
+    cmd(g, B.p, "/kick Boss"); expect(A.c.got.some((m) => m.t === "error" && m.code === "kicked")).toBe(false);
+    cmd(g, A.p, "/kick Victim"); expect(B.c.got.some((m) => m.t === "error" && m.code === "kicked")).toBe(true);
+  });
+
+  it("buys weapons only next to the Gun Shop counter", () => {
+    const g = new Game(map, meta, new FileStore("/tmp/urban-weapons.json"));
+    const shop = map.shops!.find((s) => s.kind === "weapons")!;
+    const far = mk(false, "Far"), near = mk(false, "Near", shop.x, shop.y);
+    far.p.money = near.p.money = 1000; g.join(far.p); g.join(near.p);
+    g.handle(far.p, { t: "weapon", op: "buy", id: "bat" }); expect(far.p.weapons).not.toContain("bat");
+    g.handle(near.p, { t: "weapon", op: "buy", id: "bat" }); expect(near.p.weapons).toContain("bat"); expect(near.p.money).toBe(880);
+    g.handle(near.p, { t: "weapon", op: "equip", id: "bat" }); expect(near.p.equipped).toBe("bat");
+    g.handle(near.p, { t: "weapon", op: "equip", id: "rifle" }); expect(near.p.equipped).toBe("bat");   // not owned
+  });
+
+  it("editing your own look is free and validated", () => {
+    const g = new Game(map, meta, new FileStore("/tmp/urban-look.json"));
+    g.looks = { head: ["default", "braids"], body: ["default"] };
+    const A = mk(false, "Stylist"); A.p.money = 5; g.join(A.p);
+    g.handle(A.p, { t: "outfit", shop: "self", look: { head: "braids", body: "default" } });
+    expect(A.p.look.head).toBe("braids"); expect(A.p.money).toBe(5);
+    A.p.lastEcon = 0; g.handle(A.p, { t: "outfit", shop: "self", look: { head: "nope", body: "default" } });
+    expect(A.p.look.head).toBe("braids");
+  });
+});
+
 describe("travelling bullets", () => {
   const setup=()=>{
     const game=new Game(map,meta,new FileStore(`/tmp/urban-bullets-${Math.random()}.json`));
