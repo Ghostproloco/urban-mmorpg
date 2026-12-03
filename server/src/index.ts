@@ -48,6 +48,9 @@ game.onMapChanged = (m) => {
 const DEFAULT_LOOK: Appearance = { head: "default", body: "default" };
 const charMeta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/characters/characters.json"), "utf8")) as { body: { list: string[] }; head: { list: string[] } };
 /** Only accept appearances that exist on the server; anything else falls back to default. */
+/** extra admins by username, from the server environment: ADMIN_USERS=name1,name2 (no secrets, just names) */
+const ADMIN_NAMES = new Set((process.env.ADMIN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+
 export function cleanLook(l: unknown): Appearance {
   const o = (l ?? {}) as Partial<Appearance>;
   return {
@@ -150,7 +153,7 @@ wss.on("connection", (ws: WebSocket, req) => {
         if (!u) { conn.send({ t: "error", code: "auth", text: "Session expired, please log in again." }); return ws.close(4004, "auth"); }
         const s = u.x != null && u.y != null ? { x: u.x, y: u.y } : game.spawnPoint();
         player = new Player(`p_${u.id}`, u.name, u.look, conn, s.x, s.y, u.id);
-        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin"; player.inv = { ...(u.inv ?? {}) };
+        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin" || ADMIN_NAMES.has(u.name.toLowerCase()); player.inv = { ...(u.inv ?? {}) };
         player.kills = u.kills ?? 0; player.deaths = u.deaths ?? 0; player.playSeconds = u.playSeconds ?? 0;
         player.weapons = Array.isArray(u.weapons) ? u.weapons.filter((id) => typeof id === "string" && id in WEAPONS) : [...START_WEAPONS];
         for (const id of START_WEAPONS) if (!player.weapons.includes(id)) player.weapons.push(id);

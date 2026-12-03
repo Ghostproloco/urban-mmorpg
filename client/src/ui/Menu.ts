@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { CAR_MODELS, LATEST_NEWS, NEWS, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -14,7 +14,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby";
+type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -67,6 +67,24 @@ export class Menu {
       info.append(el("b", "", `${l.kind === "car" ? "🚗" : "🔫"} ${l.name}`), el("span", "muted", `by ${l.seller}`));
       const b = el("button", "ui-btn small " + (l.mine ? "" : "yellow"), l.mine ? "Take back" : "$" + l.price.toLocaleString("en-US"));
       b.onclick = () => this.onMarket({ op: l.mine ? "cancel" : "buy", id: l.id }); row.append(info, b); this.body.append(row);
+    }
+  }
+  /** level bar and the three skills; the server checks every point spent */
+  onSkill: (id: string) => void = () => {};
+  private renderSkills() {
+    const inv = this.inv(), lvl = levelOfInv(inv), xp = xpOf(inv), pts = skillPoints(inv);
+    const a = xpForLevel(lvl), b = lvl >= LEVEL_MAX ? a : xpForLevel(lvl + 1), pct = lvl >= LEVEL_MAX ? 100 : Math.round(((xp - a) / (b - a)) * 100);
+    this.body.replaceChildren();
+    const head = el("div", "skill-head");
+    head.innerHTML = `<b class="skill-level">Nivel ${lvl}</b><span class="muted">${lvl >= LEVEL_MAX ? "Nivel máximo" : `${xp - a} / ${b - a} XP para el nivel ${lvl + 1}`}</span><div class="skill-bar"><i style="width:${pct}%"></i></div>`;
+    this.body.append(head, el("p", pts ? "skill-points" : "muted", pts ? `Tienes ${pts} punto${pts > 1 ? "s" : ""} de habilidad` : "Subes de nivel luchando, conduciendo, haciendo misiones y ganando carreras. Cada nivel da un punto."));
+    for (const s of SKILLS) {
+      const l = skillLevel(inv, s.id), row = el("div", "skill-row"), info = el("div", "skill-info");
+      const pips = Array.from({ length: SKILL_MAX }, (_, i) => `<u class="${i < l ? "on" : ""}"></u>`).join("");
+      info.innerHTML = `<b>${s.name} <small>${l}/${SKILL_MAX}</small></b><span class="skill-pips">${pips}</span><span class="muted">${l ? s.desc(l) : s.per}</span>`;
+      const plus = el("button", "ui-btn small yellow", "+") as HTMLButtonElement; plus.setAttribute("aria-label", `Subir ${s.name}`);
+      plus.disabled = pts <= 0 || l >= SKILL_MAX; plus.onclick = () => this.onSkill(s.id);
+      row.append(info, plus); this.body.append(row);
     }
   }
   newsSeen() { try { return localStorage.getItem("urban.news"); } catch { return null; } }
@@ -285,7 +303,7 @@ export class Menu {
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
-  refresh() { if (this.isOpen() && (this.tab === "bag" || this.tab === "contracts")) this.show(this.tab); }
+  refresh() { if (this.isOpen() && (this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
   /** social data changed: re-render friends / gang tabs if visible */
   setSocial(s: SocialState) {
     this.social = s;
@@ -304,8 +322,8 @@ export class Menu {
     this.tab = t;
     this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos" }[t];
-    const ticon = { contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user" }[t];
+    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
+    const ticon = { contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -318,6 +336,7 @@ export class Menu {
         button.append(frame, el("span", "phone-app-label", name));
         button.addEventListener("click", action); grid.append(button);
       };
+      app("skills", "star", `Nivel ${levelOfInv(this.inv())}${skillPoints(this.inv()) ? " · +" + skillPoints(this.inv()) : ""}`, () => this.show("skills"));
       app("account", "lock", "Cuenta", () => this.show("account"));
       app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
       app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
@@ -348,6 +367,8 @@ export class Menu {
         const admin = el("button", "ui-btn account-admin", "Administración");
         admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
       }
+    } else if (t === "skills") {
+      this.renderSkills();
     } else if (t === "about") {
       this.body.replaceChildren(el("h3", "", "Urban City Online"),
         el("p", "", "Explora la ciudad, conoce a otros jugadores, trabaja, equipa tus armas y conquista distritos con tu pandilla."),

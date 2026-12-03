@@ -124,7 +124,7 @@ export class CarWorld {
       const drv = c.driver ? this.g.players.get(c.driver) : undefined;
       if (c.pax) { const q = this.g.players.get(c.pax); if (q) { q.x = c.x; q.y = c.y; q.lastMoveAt = now; } }
       const moved = Math.hypot(c.x - c.lx, c.y - c.ly), v = moved / dt; c.lx = c.x; c.ly = c.y;
-      if (drv?.userId && moved < 80) { drv.driveAcc += moved; while (drv.driveAcc >= 1500) { drv.driveAcc -= 1500; advanceContract(drv.inv, "driver"); } }
+      if (drv?.userId && moved < 80) { drv.driveAcc += moved; while (drv.driveAcc >= 1500) { drv.driveAcc -= 1500; advanceContract(drv.inv, "driver"); this.g.addXp(drv, 5); } }
       if (!drv || v < CAR_HIT_SPEED) continue;
       const dmg = Math.round(8 + v / 12);
       let crashed = 0;
@@ -135,7 +135,7 @@ export class CarWorld {
         c.hitAt.set(o.id, now + 700);
         o.hp = Math.max(0, o.hp - dmg); crashed++; this.g.addWanted(drv);
         this.g.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: drv.id, dmg, hp: o.hp });
-        if (o.hp <= 0) { drv.kills++; this.g.kill(o); }
+        if (o.hp <= 0) { drv.kills++; this.g.addXp(drv, 40); this.g.kill(o); }
       }
       for (const m of this.g.mobs.mobs.values()) {
         if (m.deadUntil || Math.hypot(m.x - c.x, m.y - c.y) > CAR_HIT_RADIUS) continue;

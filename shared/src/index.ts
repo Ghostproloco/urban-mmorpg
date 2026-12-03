@@ -16,3 +16,4 @@ export * from "./landscaping";
 export * from "./turf";
 export * from "./achievements";
 export * from "./news";
+export * from "./skills";

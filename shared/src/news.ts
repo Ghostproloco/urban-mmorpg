@@ -3,6 +3,13 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-04-skills", date: "4 Dec 2026", title: "Levels and skills, planted shooters, sharper guns", items: [
+    "NEW: level and skills (phone > Nivel). Earn XP by fighting, driving, finishing missions and winning races; every level gives a point for Aim (more gun damage, less plant time), Toughness (less damage taken) or Speed (faster on foot).",
+    "Shooting now PLANTS you: after every shot or swing you cannot walk for a moment (you can still turn). Heavy guns plant longer; automatic guns barely let go.",
+    "Every gun and melee weapon was redrawn at higher resolution.",
+    "12 new heads in the Clothing Store, your outfit comes back when you log in, and the daily reward grows with a login streak.",
+    "The ADMIN button is back at the top for admin accounts.",
+  ] },
   { id: "2026-12-03-urban-field", date: "3 Dec 2026", title: "Urban field interface and the special arsenal", items: [
     "New compact field interface: health at the top, two quick weapons below, and a folded map. Fits the visible Safari viewport when browser bars change.",
     "City Central and citizen dossiers use Urban City's own terminal design. Admin tools are inside Account instead of floating over the health bar.",

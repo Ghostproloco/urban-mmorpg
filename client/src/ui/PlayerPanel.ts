@@ -96,6 +96,7 @@ export class PlayerPanel {
       row("Desde", new Date(p.joined).toLocaleDateString("es-ES"));
       info.append(rows);
     } else if (this.page === 1) {
+      if (p.level) row("Nivel", String(p.level));
       row("Bajas", p.kills.toLocaleString("es-ES"), "citizen-danger");
       row("Bajas NPC", (p.npcKills ?? 0).toLocaleString("es-ES"), "citizen-danger");
       row("Muertes", p.deaths.toLocaleString("es-ES"));

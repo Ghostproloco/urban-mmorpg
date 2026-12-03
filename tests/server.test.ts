@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, levelOfInv, skillPoints, aimRoot, runSpeed, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -284,6 +284,23 @@ describe("economy (server-authoritative)", () => {
     expect(p.look.head).toBe("default");
     p.lastEcon = 0; game.handle(p, { t: "outfit", shop: clothes.id, look: { head: "braids", body: "red_jacket" } });
     expect(p.look).toEqual({ head: "braids", body: "red_jacket" }); expect(p.money).toBe(150);
+  });
+
+  it("levels and skills: XP from kills, one point per level, server-checked skills change damage, plant time and speed", () => {
+    const { game, p } = make();
+    expect(levelOfInv(p.inv)).toBe(1);
+    p.lastEcon = 0; game.handle(p, { t: "skill", id: "aim" }); expect(p.inv.sk_aim).toBeUndefined();   // no point yet
+    game.addXp(p, 60); expect(levelOfInv(p.inv)).toBe(2); expect(skillPoints(p.inv)).toBe(1);
+    game.handle(p, { t: "skill", id: "aim" }); expect(p.inv.sk_aim).toBe(1); expect(skillPoints(p.inv)).toBe(0);
+    game.handle(p, { t: "skill", id: "run" }); expect(p.inv.sk_run).toBeUndefined();                    // spent
+    game.handle(p, { t: "skill", id: "nope" as string }); expect(skillPoints(p.inv)).toBe(0);
+    p.inv.xp = 60 * 29 ** 2; expect(levelOfInv(p.inv)).toBe(30);
+    p.inv.sk_aim = 10; p.inv.sk_tough = 10;
+    const victim = new Player("v", "Victim", { head: "default", body: "default" }, fakeConn(), 0, 0, null);
+    expect(game.dmgTo(p, victim, 100, true)).toBe(130);                 // +30 % with 10 aim
+    victim.inv.sk_tough = 10; expect(game.dmgTo(p, victim, 100, true)).toBe(98);   // x1.3 x0.75
+    expect(game.dmgTo(null, victim, 100, false)).toBe(75);
+    expect(aimRoot(p.inv)).toBeCloseTo(0.5); expect(runSpeed({ sk_run: 10 })).toBeCloseTo(1.2);
   });
 
   it("daily reward grows with a login streak and resets after a missed day", () => {

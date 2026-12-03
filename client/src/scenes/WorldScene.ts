@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, rootMs,
+  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, rootMs, runSpeed, aimRoot,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -209,6 +209,7 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.onHat = (op, id) => this.net.send({ t: "hat", op, id });
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.shopWin.onCar = (op, id) => this.net.send({ t: "car", op, id });
+    this.menu.onSkill = (id) => this.net.send({ t: "skill", id });
     this.menu.onCar = (op, id) => this.net.send({ t: "car", op, id });
     this.menu.onMarket = (m) => this.net.send({ t: "market", ...m });
     this.menu.ownedWeapons = () => this.myArsenal?.owned ?? [];
@@ -512,6 +513,11 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
+      case "xp": {
+        this.inv = { ...this.inv, xp: m.xp };
+        this.floatText(this.player.x, this.player.y - 90, `+${m.gain} XP`, "#8fd0ff");
+        this.menu.refresh(); break;
+      }
       case "wallet": {
         this.money = m.money; this.inv = m.inv; if (typeof m.kills === "number") this.kills = m.kills;
         this.hud.setMoney(m.money);
@@ -673,7 +679,7 @@ export class WorldScene extends Phaser.Scene {
       } else if ((v.x || v.y) && this.carRole !== "passenger") {
         this.sitting = false;
         const run = this.controls.running();
-        const speed = this.carRole === "driver" ? this.carSpeed : (run ? RUN_SPEED : WALK_SPEED) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
+        const speed = this.carRole === "driver" ? this.carSpeed : (run ? RUN_SPEED : WALK_SPEED) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
         const next = this.admin && this.adminPowers.noclip
           ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
@@ -692,7 +698,7 @@ export class WorldScene extends Phaser.Scene {
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
-        if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
+        if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack", dir });
         if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }

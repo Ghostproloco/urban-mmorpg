@@ -56,7 +56,8 @@
 .urban .chat.open .log { max-height: min(110px, 28dvh); }
 .urban .chat input { font-size: 16px; }
 .urban.chat-open .weapon-dock, .urban.chat-open #touch { visibility: hidden; }
-.urban .admin-toggle, .urban .editor-btn { display: none !important; }
+.urban .editor-btn { display: none !important; }
+.urban.is-admin .admin-toggle { display: block; top: calc(max(8px, env(safe-area-inset-top)) + 2px); bottom: auto; left: 50%; transform: translateX(-50%); padding: 5px 12px; min-height: 30px; font-size: 11px; opacity: .9; }
 .urban .gps-status { top: 58px; left: 50%; transform: translateX(-50%); max-width: 220px; font-size: 11px; }
 .urban .work-bag-status { top: 84px; left: 50%; transform: translateX(-50%); max-width: 220px; font-size: 11px; }
 .urban #wanted { top: 58px; font-size: 11px; }

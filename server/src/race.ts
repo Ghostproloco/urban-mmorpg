@@ -47,7 +47,7 @@ export class RaceWorld {
     const n = this.racers.size;
     if (winner && n) {
       const prize = this.pool + (n > 1 ? 300 : 0);
-      winner.money += prize; this.g.wallet(winner, prize); this.g.save(winner);
+      winner.money += prize; this.g.wallet(winner, prize); this.g.save(winner); this.g.addXp(winner, 120);
       this.g.broadcast({ t: "notice", text: `🏆 ${winner.name} won the street race and $${prize}!` });
     } else this.g.broadcast({ t: "notice", text: "The street race ended with no winner." });
     for (const id of this.racers.keys()) { const q = this.g.players.get(id); q?.conn.send(this.message(q, 0)); }

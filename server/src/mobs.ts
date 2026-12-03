@@ -126,7 +126,7 @@ export class MobWorld {
     if (m.hp > 0) return;
     const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1])) * (m.raid ? RAID_REWARD_X : 1);
     m.deadUntil = Date.now() + MOB_RESPAWN_MS;
-    p.npcKills++; p.money += reward;
+    p.npcKills++; p.money += reward; this.g.addXp(p, Math.max(8, Math.round(reward / 3)));
     if (p.userId) { advanceContract(p.inv, "fighter"); if (m.raid) advanceContract(p.inv, "raid"); }
     this.g.wallet(p, reward);
     this.g.broadcastNear(m.x, m.y, { t: "mobdie", id: m.id, by: p.id, reward });
@@ -159,8 +159,9 @@ export class MobWorld {
           m.dir = Math.abs(target.x - m.x) > Math.abs(target.y - m.y) ? (target.x < m.x ? "west" : "east") : (target.y < m.y ? "north" : "south");
           if (now - m.lastAtk >= 900) {
             m.lastAtk = now; m.atk++;
-            target.hp = Math.max(0, target.hp - def.dmg);
-            this.g.broadcastNear(target.x, target.y, { t: "hit", target: target.id, from: `m${m.id}`, dmg: def.dmg, hp: target.hp });
+            const dmg = this.g.dmgTo(null, target, def.dmg, false);
+            target.hp = Math.max(0, target.hp - dmg);
+            this.g.broadcastNear(target.x, target.y, { t: "hit", target: target.id, from: `m${m.id}`, dmg, hp: target.hp });
             if (target.hp <= 0) this.g.kill(target);
           }
         }

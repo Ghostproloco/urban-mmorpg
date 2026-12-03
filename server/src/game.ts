@@ -8,7 +8,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -92,6 +92,30 @@ export class Game {
   race = new RaceWorld(this);
   market = new MarketWorld(this);
   baseOwnerId() { return this.baseOwner; }
+
+  /** XP for the one who earns it; announces level ups (a skill point per level) */
+  addXp(p: Player, n: number) {
+    if (n <= 0) return;
+    const before = levelOfInv(p.inv);
+    p.inv.xp = xpOf(p.inv) + Math.round(n);
+    const after = levelOfInv(p.inv);
+    p.conn.send({ t: "xp", xp: p.inv.xp, gain: Math.round(n) });
+    if (after > before) {
+      p.conn.send({ t: "notice", text: `LEVEL UP! You are level ${after}. Open the phone > Skills to spend your point.` });
+      this.wallet(p); this.save(p);
+    }
+  }
+  /** damage after the attacker's gun skill and the victim's toughness */
+  dmgTo(attacker: Player | null, victim: Player, dmg: number, gun: boolean) {
+    const k = (gun && attacker ? aimDamage(attacker.inv) : 1) * toughTaken(victim.inv);
+    return Math.max(1, Math.round(dmg * k));
+  }
+  private onSkill(p: Player, id: unknown) {
+    const s = SKILLS.find((x) => x.id === id);
+    if (!s || skillPoints(p.inv) <= 0 || skillLevel(p.inv, s.id) >= SKILL_MAX) return;
+    p.inv[`sk_${s.id}`] = skillLevel(p.inv, s.id) + 1;
+    this.wallet(p); this.save(p);
+  }
 
   /** a crime (killing or running over a player, fighting police): stars go up, officers start to come */
   addWanted(p: Player, n = 1) {
@@ -225,7 +249,7 @@ export class Game {
         if(!p.userId || this.econThrottle(p)) return;
         const reward=claimContract(p.inv,m.id);
         if(!reward) return p.conn.send({t:"notice",text:"Contract not complete, or already claimed today."});
-        p.money+=reward;this.wallet(p,reward);this.save(p);
+        p.money+=reward;this.wallet(p,reward);this.save(p);this.addXp(p, 60);
         return p.conn.send({t:"notice",text:`Contract complete! +$${reward}`});
       }
       case "selltrash": return this.sellTrash(p);
@@ -245,6 +269,7 @@ export class Game {
       case "collect": return this.onCollect(p, m.id);
       case "buy": return this.onBuy(p, m.shop, m.item, m.qty);
       case "outfit": return this.onOutfit(p, m.shop, m.look);
+      case "skill": return this.onSkill(p, m.id);
       case "use": return this.onUse(p, m.item);
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
@@ -267,7 +292,7 @@ export class Game {
       if (Math.hypot(m.x - p.x, m.y - p.y) > 3) p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
       p.lastMoveAt = now; return;
     }
-    const boost = role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1;
+    const boost = role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv);
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
       : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
@@ -306,7 +331,7 @@ export class Game {
       if ((p.inv.daily_claim ?? 0) >= day) return p.conn.send({t:"notice",text:"Today's reward has already been claimed."});
       p.inv.daily_streak = (p.inv.daily_claim ?? 0) === day - 1 ? Math.min(7, (p.inv.daily_streak ?? 0) + 1) : 1;   // claimed yesterday: the streak grows
       const reward = 75 + 25 * (p.inv.daily_streak - 1);                                                         // $75 on day 1 ... $225 on day 7
-      p.inv.daily_claim=day; p.money+=reward; this.wallet(p,reward); this.save(p);
+      p.inv.daily_claim=day; p.money+=reward; this.wallet(p,reward); this.save(p); this.addXp(p, 10);
       return p.conn.send({t:"notice",text:`Daily reward: +$${reward} (day ${p.inv.daily_streak} of your streak${p.inv.daily_streak >= 7 ? ", the maximum" : ""}). Come back tomorrow!`});
     }
     const allowed = p.admin;
@@ -371,6 +396,7 @@ export class Game {
       case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }
       case "setmoney": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.money = n; this.wallet(p); } break; }
       case "healall": for (const o of this.players.values()) if (!o.deadUntil) { o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); } say("Healed everyone."); break;
+      case "xp": { const n = Number(a); if (Number.isInteger(n) && n > 0 && n <= 1e6) this.addXp(p, n); break; }
       case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 1_000_000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
       case "give": {
         const o = byName(a), n = Number(b);
@@ -598,6 +624,7 @@ export class Game {
     this.pickups.delete(item.id);
     p.inv.trash_bag=(p.inv.trash_bag??0)+1;
     if(p.userId) advanceContract(p.inv,"cleanup");
+    this.addXp(p, 10);
     this.wallet(p);
     this.save(p);
     this.broadcast({ t: "pickup_gone", id: item.id, by: p.id });
@@ -701,6 +728,7 @@ export class Game {
     if (now - d.started < d.minMs) return p.conn.send({ t: "notice", text: "That was suspiciously fast..." });
     p.delivery = null;
     if(p.userId) advanceContract(p.inv,"courier");
+    this.addXp(p, 15);
     p.money += d.reward;
     this.wallet(p, d.reward);
     p.conn.send({ t: "job", target: null });
@@ -725,7 +753,7 @@ export class Game {
       viewer.conn.send({ t: "profile", profile: {
         id: target.id, name: target.name, look: target.look, tag: target.tag, online: true,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
-        joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
+        level: levelOfInv(target.inv), joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
         hp: target.hp, maxHp: MAX_HP, weapon: target.equipped,
         ...(target === viewer ? { money: target.money } : {}),
       } });
@@ -778,7 +806,7 @@ export class Game {
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     if (dir) p.dir = dir;
     p.lastPunch = now;
-    if (!this.cars.role(p)) p.rootUntil = now + rootMs(w.id);
+    if (!this.cars.role(p)) p.rootUntil = now + rootMs(w.id) * aimRoot(p.inv);
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
     if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
@@ -815,14 +843,14 @@ export class Game {
     if (useMob) { this.mobs.damage(p, mh!.mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - mh!.d / (w.range * 1.4)))) : w.damage); return; }
     if (!best) return;
     if (best.god) return;                                   // admin god mode
-    const dmg = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage;
+    const dmg = this.dmgTo(p, best, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage, false);
     best.hp = Math.max(0, best.hp - dmg);
     // knockback, validated against collision
     const kb = this.world.move(best.x, best.y, fx * 14, fy * 14);
     best.x = kb.x; best.y = kb.y; best.lastMoveAt = Date.now();
     best.conn.send({ t: "correct", x: best.x, y: best.y, seq: -1 });
     this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg, hp: best.hp });
-    if (best.hp <= 0) { p.kills++; this.addWanted(p); this.kill(best); }
+    if (best.hp <= 0) { p.kills++; this.addWanted(p); this.addXp(p, 40); this.kill(best); }
   }
 
   /** Small swept steps prevent bullets tunnelling through players or walls. */
@@ -839,14 +867,14 @@ export class Game {
         b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
         let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
-        if (mob) { this.mobs.damage(shooter, mob, Math.ceil(w.damage / (w.pellets ?? 1))); stop = true; }
+        if (mob) { this.mobs.damage(shooter, mob, Math.round(Math.ceil(w.damage / (w.pellets ?? 1)) * aimDamage(shooter.inv))); stop = true; }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
           if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
-          const dmg=Math.ceil(w.damage / (w.pellets ?? 1));
+          const dmg=this.dmgTo(shooter,target,Math.ceil(w.damage / (w.pellets ?? 1)),true);
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
-          if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.kill(target);}
+          if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
           stop=true; break;
         }
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});break;}
@@ -866,12 +894,13 @@ export class Game {
     };
     for(const target of this.players.values()) {
       if(target.deadUntil || target.god) continue;
-      const dmg=damageAt(target.x,target.y); if(!dmg) continue;
+      const raw=damageAt(target.x,target.y); if(!raw) continue;
+      const dmg=this.dmgTo(shooter,target,raw,true);
       target.hp=Math.max(0,target.hp-dmg);
       this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
-      if(!target.hp){if(target!==shooter){shooter.kills++;this.addWanted(shooter);}this.kill(target);}
+      if(!target.hp){if(target!==shooter){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);}this.kill(target);}
     }
-    for(const mob of this.mobs.mobs.values()) { if(mob.deadUntil)continue;const dmg=damageAt(mob.x,mob.y);if(dmg)this.mobs.damage(shooter,mob,dmg); }
+    for(const mob of this.mobs.mobs.values()) { if(mob.deadUntil)continue;const dmg=damageAt(mob.x,mob.y);if(dmg)this.mobs.damage(shooter,mob,Math.round(dmg*aimDamage(shooter.inv))); }
   }
 
   kill(p: Player) {
