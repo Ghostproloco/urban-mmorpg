@@ -217,3 +217,9 @@ Pixel-art game asset sheet, transparent background, original design (NO real bra
 ```
 Extra opcionales (después): una imagen de **llantas** (4 diseños, 24x24), **pinturas** (mismo coche en 8 colores) y **banderas de carrera** (meta, cuenta atrás 3-2-1).
 Cuando estén, construyo: sprites por dirección en `CarLayer` (hoy solo izquierda/derecha), ruedas que giran, y la tienda de pintura/llantas.
+
+## 21. Armory: interior y exterior (hojas que faltan)
+Hoy el Armory usa el interior genérico de tienda y un edificio de ladrillo oscuro. Con estas dos hojas tendría su propio aspecto.
+- **Interior → `raw/armory_interior.png`**: A) 10 tiles de 48x48 (suelo hormigón, chapa, madera, goma, alfombra, pared de ladrillo oscuro arriba/abajo, esquinas, pared gris, franja amarilla-negra); B) muebles: mostrador con vitrina, caja registradora, paneles de armas, armario de acero, cajas de munición, banco de trabajo, dianas, sacos de arena, cartel OPEN, lámparas, pósters, maniquíes con chaleco y casco.
+- **Exterior → `raw/armory_exterior.png`**: A) piezas de fachada (ladrillo oscuro, acero, tejado metálico, puerta doble de acero, persiana, ventanas con rejas, cartel "ARMORY", neón naranja, toldo, franja de peligro, cámara, foco); B) objetos de calle (sacos de arena, barreras, valla, bolardos, cajas, barriles, garita, furgón blindado, farolas, banco); C) 6 tiles de suelo 48x48 (asfalto manchado, hormigón agrietado, grava, acera oscura, bordillo amarillo, rejilla).
+- Textos exactos: están en el chat de la sesión del 3 dic 2026 (pedir a Claude que los repita). Siempre fondo transparente y objetos sin tocarse. Cuando estén, se integran con `tools/build_world_assets.py`.
