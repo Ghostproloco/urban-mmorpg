@@ -43,6 +43,7 @@ export class Held {
   private handH: Phaser.GameObjects.Sprite;
   private handS: Phaser.GameObjects.Sprite;
   private fx: Phaser.GameObjects.Graphics;
+  private arms: Phaser.GameObjects.Graphics;
   private current = "";
   private meta: Record<string, { w: number; h: number; grip: P }>;
   readonly objects: Phaser.GameObjects.GameObject[];
@@ -52,8 +53,9 @@ export class Held {
     this.weapon = scene.add.image(0, 0, "wp_bat").setVisible(false);
     this.handH = scene.add.sprite(0, 0, "hands", 0).setVisible(false);
     this.handS = scene.add.sprite(0, 0, "hands", 0).setVisible(false);
+    this.arms = scene.add.graphics();
     this.fx = scene.add.graphics();
-    this.objects = [this.weapon, this.handS, this.handH, this.fx];
+    this.objects = [this.arms, this.weapon, this.handS, this.handH, this.fx];
   }
 
   private setWeapon(id: string) {
@@ -71,6 +73,7 @@ export class Held {
   /** Update the pieces for this frame. Returns the weapon tip (container coordinates) while a shot or swing is on. */
   update(i: HeldInput): P | null {
     this.fx.clear();
+    this.arms.clear();
     const def = WEAPONS[i.weapon];
     const armed = !!def && i.weapon !== "fists";
     if (!i.visible || !def || (!armed && i.mode !== "thrust")) {
@@ -128,6 +131,17 @@ export class Held {
       this.weapon.setVisible(true).setScale(WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
         .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
     } else this.weapon.setVisible(false);
+    // Support hand follows the weapon transform, never a disconnected sleeve anchor.
+    if(gun && otherPose) {
+      const compact = ["pistol","revolver","laser"].includes(i.weapon);
+      const distance = compact ? 3 : Math.min(20, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65)*WEAPON_SCALE;
+      const r=Phaser.Math.DegToRad(screen);
+      other=[hand[0]+Math.cos(r)*distance,hand[1]+Math.sin(r)*distance+3];
+      otherPose="cup";
+      const sleeve=A(i.mode === "reload" ? "reload" : "aim").s;
+      this.arms.lineStyle(7,0x26373e).lineBetween(sleeve[0]-FEET[0],sleeve[1]-FEET[1],other[0]-FEET[0],other[1]-FEET[1]);
+      this.arms.lineStyle(4,0xc58a63).lineBetween(sleeve[0]-FEET[0],sleeve[1]-FEET[1],other[0]-FEET[0],other[1]-FEET[1]);
+    }
     this.hand(this.handH, pose, dir, hand);
     if (otherPose && i.mode !== "windup") this.hand(this.handS, otherPose, dir, other, dir === "south" || dir === "north");
     else this.handS.setVisible(false);

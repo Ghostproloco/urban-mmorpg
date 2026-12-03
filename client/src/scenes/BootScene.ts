@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { HAT_FRAME, HATS, WEAPONS } from "@urban/shared";
+import { HAT_FRAME, HATS, WEAPONS, tidyStreetTrees } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -46,8 +46,13 @@ export class BootScene extends Phaser.Scene {
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
+      const grenade=this.add.graphics();
+      grenade.fillStyle(0x172b24).fillRoundedRect(2,4,10,10,3).fillStyle(0x88aa60).fillRect(4,5,6,6).fillStyle(0xb9c4cb).fillRect(5,1,6,3);
+      grenade.generateTexture("grenade",16,16);grenade.destroy();
       this.makeGlowTexture();
-      this.scene.start("world", { map: (this.cache.json.get("map") ?? this.cache.json.get("mapFallback")) as MapData, world, chars });
+      const map=(this.cache.json.get("map") ?? this.cache.json.get("mapFallback")) as MapData;
+      if(!this.cache.json.get("map")) tidyStreetTrees(map,world);
+      this.scene.start("world", { map, world, chars });
     });
     this.load.start();
   }

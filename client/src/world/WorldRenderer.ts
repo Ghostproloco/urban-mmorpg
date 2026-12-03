@@ -45,18 +45,34 @@ export class WorldRenderer {
       if (!this.tileIndex.has(n)) { this.tileIndex.set(n, this.tileNames.length); this.tileNames.push(n); }
     }
     const names = this.tileNames;
+    const pad = 2, cell = T + pad * 2;
     const cols = 32, rows = Math.ceil(names.length / cols);
-    const tex = this.scene.textures.createCanvas("groundset", cols * T, rows * T)!;
+    const tex = this.scene.textures.createCanvas("groundset", cols * cell, rows * cell)!;
     const ctx = tex.getContext();
+    ctx.imageSmoothingEnabled = false;
     names.forEach((name, j) => {
-      const tx = (j % cols) * T, ty = Math.floor(j / cols) * T;
-      const key = this.keyFor(name);
+      const tx = (j % cols) * cell + pad, ty = Math.floor(j / cols) * cell + pad;
+      const road=["road_line_h","road_dash_v","crosswalk_v","parking","arrow_up"].includes(name);
+      const key = this.keyFor(road ? "asphalt" : name);
       if (key && this.scene.textures.exists(key)) {
         const src = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
         ctx.drawImage(src, 0, 0, src.width, src.height, tx, ty, T, T);
       } else {
         ctx.fillStyle = "#0b0d12"; ctx.fillRect(tx, ty, T, T);
       }
+      if(road) {
+        ctx.fillStyle="#e4e6df";
+        if(name==="road_line_h") {ctx.fillRect(tx,ty+3,T,2);ctx.fillRect(tx,ty+T-5,T,2);}
+        if(name==="road_dash_v") ctx.fillRect(tx+T/2-2,ty+12,4,24);
+        if(name==="crosswalk_v") for(let y=4;y<T;y+=12)ctx.fillRect(tx+3,ty+y,T-6,6);
+        if(name==="parking") {ctx.fillRect(tx,ty,2,T);ctx.fillRect(tx,ty,T,2);}
+        if(name==="arrow_up") {ctx.fillRect(tx+22,ty+14,4,25);ctx.beginPath();ctx.moveTo(tx+24,ty+6);ctx.lineTo(tx+14,ty+18);ctx.lineTo(tx+34,ty+18);ctx.fill();}
+      }
+      // Extruded gutters prevent neighbouring textures bleeding at fractional camera zoom.
+      ctx.drawImage(tex.getSourceImage() as HTMLCanvasElement, tx,ty,1,T,tx-pad,ty,pad,T);
+      ctx.drawImage(tex.getSourceImage() as HTMLCanvasElement, tx+T-1,ty,1,T,tx+T,ty,pad,T);
+      ctx.drawImage(tex.getSourceImage() as HTMLCanvasElement, tx-pad,ty,cell,1,tx-pad,ty-pad,cell,pad);
+      ctx.drawImage(tex.getSourceImage() as HTMLCanvasElement, tx-pad,ty+T-1,cell,1,tx-pad,ty+T,cell,pad);
       // average colour for the minimap
       const px = ctx.getImageData(tx, ty, T, T).data;
       let r = 0, g = 0, b = 0;
@@ -73,7 +89,7 @@ export class WorldRenderer {
       data.push(row);
     }
     const tm = this.scene.make.tilemap({ data, tileWidth: T, tileHeight: T });
-    const ts = tm.addTilesetImage("groundset", "groundset", T, T, 0, 0)!;
+    const ts = tm.addTilesetImage("groundset", "groundset", T, T, pad, pad * 2)!;
     const layer = tm.createLayer(0, ts, 0, 0)!.setDepth(-100);
     this.layer = layer;
     if (this.map.rot) {
