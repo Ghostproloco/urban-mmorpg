@@ -149,10 +149,12 @@ export class WorldScene extends Phaser.Scene {
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.panel.inv=()=>this.inv;
+    this.panel.onInventory = () => this.menu.open("bag");
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
     this.panel.onStatus = (text) => this.net.send({ t: "status", text });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
+    this.menu.onChat = () => { this.hud.setChannel("pm"); this.hud.setChatOpen(true); };
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
     this.mobLayer = new MobLayer(this, this.chars);
     this.carLayer = new CarLayer(this);
