@@ -10,6 +10,7 @@ import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
+import { GameAudio } from "../audio/GameAudio";
 import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
@@ -41,6 +42,7 @@ export class WorldScene extends Phaser.Scene {
   private lastAttack = 0;
   private predicted = false;
   private shopWin!: ShopWindow;
+  private audio!: GameAudio;
   private recycler!: Recycler;
   private bagStatus=document.createElement("button");
   private editor!: Editor;
@@ -78,6 +80,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create() {
+    this.audio=new GameAudio();this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.audio.destroy());
     this.world = new CollisionWorld(this.map, this.meta);
     this.renderer_ = new WorldRenderer(this, this.map, this.meta);
     this.renderer_.build();
@@ -344,6 +347,8 @@ export class WorldScene extends Phaser.Scene {
         const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
         if (!(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
+        const distance=Math.hypot(m.x-this.player.x,m.y-this.player.y);
+        if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance);
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
@@ -420,6 +425,7 @@ export class WorldScene extends Phaser.Scene {
       case "wallet": {
         this.money = m.money; this.inv = m.inv;
         this.hud.setMoney(m.money);
+        if (m.earned) this.audio.reward();
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
         this.menu.refresh(); this.shopWin.refresh();this.recycler.refresh();
         const bags=m.inv.trash_bag??0;this.bagStatus.hidden=!bags;
@@ -435,13 +441,14 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "pickup_gone": {
+        if(m.by===this.myId)this.audio.pickup();
         const collector=m.by===this.myId?this.player:this.remotes.get(m.by)?.ch;
         if(collector){collector.carry="trashpick";collector.playPickup(0);}
         const p = this.pickups.get(m.id);
         if (p) { this.tweens.add({ targets: p.img, y: p.img.y - 24, alpha: 0, duration: 250, onComplete: () => p.img.destroy() }); this.pickups.delete(m.id); }
         break;
       }
-      case "job": this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0 } : null); break;
+      case "job": if(m.target)this.audio.acceptJob();this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0 } : null); break;
       case "look": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
         ch?.setLook(m.look);
@@ -451,7 +458,7 @@ export class WorldScene extends Phaser.Scene {
       case "hit": {
         const ch = m.target === this.myId ? this.player : this.remotes.get(m.target)?.ch;
         if (ch) { ch.hp = m.hp; ch.flashHurt(); this.hitFx(ch.x, ch.y - 30, m.dmg); }
-        if (m.target === this.myId) { this.hud.setHp(m.hp, this.player.maxHp); this.cameras.main.shake(90, 0.004); }
+        if (m.target === this.myId) { this.audio.hit();this.hud.setHp(m.hp, this.player.maxHp); this.cameras.main.shake(90, 0.004); }
         break;
       }
       case "died": if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
@@ -520,6 +527,8 @@ export class WorldScene extends Phaser.Scene {
       this.gpsLabel.textContent=`GPS · ${this.gps.name} · ${Math.round(distance/this.map.tile)} m · ×`;
       if(distance<55){this.hud.addChat("",`Arrived: ${this.gps.name}`,true);this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;}
     }
+    const fountainDistance=Math.min(Infinity,...this.map.objects.filter(o=>o.type==="fountain").map(o=>Math.hypot(o.x-this.player.x,o.y-this.player.y)));
+    this.audio.update(this.player.x,this.player.y,this.player.anim,fountainDistance);
     this.cityMotion.update(Date.now()+this.serverTimeOffset);
     this.updateDayNight();
     this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
@@ -661,6 +670,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private applySettings(s: Settings) {
+    this.audio.setEnabled(s.sound);
     this.player.label.setVisible(s.names);
     for (const r of this.remotes.values()) r.ch.label.setVisible(s.names);
     const hud = document.getElementById("hud")!;
