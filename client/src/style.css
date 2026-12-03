@@ -426,3 +426,7 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 .gps-destination { display:block; width:100%; text-align:left; margin:6px 0; padding:10px 12px; background:#1c3547; color:#d5fff3; border:1px solid #5b998f; border-radius:6px; cursor:pointer; }
 .gps-status { position:absolute; top:82px; left:12px; max-width:42%; pointer-events:auto; background:#142c39ef; color:#9cffe2; border:1px solid #72c6b3; border-radius:6px; padding:8px; cursor:pointer; }
 .gps-status[hidden] { display:none; }
+.contract-card { border:1px solid #536e88; border-radius:8px; padding:12px; margin:9px 0; background:#1b2b40; }
+.contract-card b { color:#ffe1a0; }
+.contract-card p { margin:7px 0; }
+.contract-card button:disabled { opacity:.55; cursor:default; }

@@ -128,6 +128,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.destinations=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
     const base=cityBase(this.map,this.world);if(base)this.menu.destinations.unshift({name:"Industrial Base",...base});
     this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
+    this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;

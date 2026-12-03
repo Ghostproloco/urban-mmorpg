@@ -8,6 +8,7 @@ export interface PlayerProfile {
 }
 
 export type ClientMsg =
+  | { t: "contract"; id: string }
   | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
   | { t: "chat"; text: string }
