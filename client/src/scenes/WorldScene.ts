@@ -142,9 +142,11 @@ export class WorldScene extends Phaser.Scene {
     this.weaponDock.onReload = () => this.net.send({ t: "weapon", op: "reload" });
     this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
-    this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
+    this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing && !this.menu?.isOpen() && !this.panel?.isOpen() && !this.shopWin?.isOpen() && !this.weaponDock.isOpen(); };
     this.hud.onZoom = (d) => this.zoomBy(d);
     this.menu = new Menu();
+    this.menu.isAdmin = () => this.admin;
+    this.menu.onAdmin = () => this.adminPanel?.toggle(true);
     this.panel = new PlayerPanel();
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
@@ -242,7 +244,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
+    this.menu.onOpenChange = (open) => { if (open) this.weaponDock.close(); this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -278,7 +280,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud.setHp(100, 100);
     const touch = isTouchDevice();
     if (touch && !helpSeen()) setTimeout(showHelp, 1200);
-    this.hud.addChat("", touch ? "Welcome! Left pad to move, right pad to attack in four directions. Tap a weapon to equip; tap its dots to choose. Hand to interact, phone for friends and gang. Use the hand near a bench to sit." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
+    this.hud.addChat("", touch ? "Mueve a la izquierda; apunta a la derecha. CIUDAD abre tus opciones. + cambia tus armas." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }
@@ -406,21 +408,29 @@ export class WorldScene extends Phaser.Scene {
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
           const ex = m.endX, ey = m.endY - 22;
-          const bullet = this.add.image(sx, sy, w.blastRadius ? "grenade" : "bullet").setDisplaySize(w.blastRadius ? 14 : 16, w.blastRadius ? 14 : 6).setDepth(1_000_025)
+          const texture = w.element ? `fx_${w.id}_shot` : w.blastRadius ? "grenade" : "bullet";
+          const bullet = this.add.image(sx, sy, texture).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
+          const size = w.element ? 28 : w.blastRadius ? 14 : 16;
+          bullet.setDisplaySize(size, w.element ? size * bullet.height / bullet.width : w.blastRadius ? 14 : 6).setData("weapon", w.id);
+          if (w.element && !w.blastRadius) {
+            const trail = this.add.image(sx, sy, `fx_${w.id}_trail`).setDepth(1_000_023).setAlpha(.28).setDisplaySize(24, 16).setRotation(bullet.rotation);
+            this.tweens.add({ targets: trail, x: ex, y: ey, alpha: 0, duration: Math.max(100, Math.hypot(ex-sx,ey-sy)/(w.projectileSpeed ?? 650)*1000), onComplete: () => trail.destroy() });
+          }
           if(m.projectile !== undefined) this.projectiles.set(m.projectile,bullet);
           if(w.blastRadius) {
             this.tweens.addCounter({from:0,to:1,duration:m.flightMs ?? 850,onUpdate:t=>{const u=t.getValue() ?? 0;if(bullet.active)bullet.setPosition(sx+(ex-sx)*u,sy+(ey-sy)*u-Math.sin(Math.PI*u)*100).setRotation(u*8);},onComplete:()=>{if(bullet.active)bullet.setPosition(ex,ey);}});
             break;
           }
-          this.tweens.add({ targets: bullet, x: ex, y: ey, duration: Math.max(70, Math.hypot(ex - sx, ey - sy) / 650 * 1000),
-            onComplete: () => { if(m.projectile !== undefined) this.projectiles.delete(m.projectile); bullet.destroy(); const spark = this.add.circle(ex, ey, 3, 0xffd166).setDepth(1_000_025);
-              this.tweens.add({ targets: spark, alpha: 0, duration: 130, onComplete: () => spark.destroy() }); } });
+          this.tweens.add({ targets: bullet, x: ex, y: ey, duration: Math.max(70, Math.hypot(ex - sx, ey - sy) / (w.projectileSpeed ?? 650) * 1000),
+            onComplete: () => { if(m.projectile !== undefined) this.projectiles.delete(m.projectile); bullet.destroy(); this.weaponImpact(w.id, ex, ey); } });
         }
         break;
       }
       case "blast": {
         const grenade=this.projectiles.get(m.id);grenade?.destroy();this.projectiles.delete(m.id);
+        this.audio.explosion(Math.hypot(m.x-this.player.x,m.y-this.player.y));
+        if (m.weapon && WEAPONS[m.weapon]?.element) { this.weaponImpact(m.weapon, m.x, m.y-22, true); break; }
         const blast=this.add.circle(m.x,m.y-22,8,0xffb84d,.8).setDepth(1_000_025);
         this.tweens.add({targets:blast,radius:m.radius,alpha:0,duration:350,onComplete:()=>blast.destroy()});
         const ring=this.add.circle(m.x,m.y-22,m.radius).setStrokeStyle(3,0xffdf8d,.8).setDepth(1_000_024);
@@ -430,8 +440,7 @@ export class WorldScene extends Phaser.Scene {
       case "impact": {
         const bullet=this.projectiles.get(m.id);
         if(bullet){this.tweens.killTweensOf(bullet);bullet.destroy();this.projectiles.delete(m.id);}
-        const spark=this.add.circle(m.x,m.y-22,4,0xffd166).setDepth(1_000_025);
-        this.tweens.add({targets:spark,alpha:0,duration:140,onComplete:()=>spark.destroy()});
+        this.weaponImpact(m.weapon ?? "pistol", m.x, m.y - 22);
         break;
       }
       case "snap": {
@@ -783,6 +792,19 @@ export class WorldScene extends Phaser.Scene {
     const dist = Math.round(Math.hypot(this.job.x - this.player.x, this.job.y - this.player.y) / this.map.tile);
     this.hud.setJob(`Pizza delivery  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  ${dist} m  ·  $${this.job.reward}`);
     if (left <= 0) { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
+  }
+
+  private weaponImpact(weapon: string, x: number, y: number, large = false) {
+    const def = WEAPONS[weapon];
+    if (def?.element) {
+      const fx = this.add.image(x, y, `fx_${weapon}_impact`).setDepth(1_000_026);
+      const size = large ? 110 : def.element === "fire" ? 38 : 28;
+      fx.setDisplaySize(size, size * fx.height / fx.width);
+      this.tweens.add({ targets: fx, scaleX: fx.scaleX * 1.25, scaleY: fx.scaleY * 1.25, alpha: 0, duration: large ? 420 : 220, onComplete: () => fx.destroy() });
+    } else {
+      const spark = this.add.circle(x, y, 3, 0xffd166).setDepth(1_000_025);
+      this.tweens.add({ targets: spark, alpha: 0, duration: 130, onComplete: () => spark.destroy() });
+    }
   }
 
   private floatText(x: number, y: number, text: string, color: string) {

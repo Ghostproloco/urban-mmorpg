@@ -1,0 +1,155 @@
+/* URBAN CITY / field terminal. A single responsive layer owns every screen edge. */
+:root { --uc-vh: 100dvh; --uc-vw: 100vw; --uc-panel: #111d29ed; --uc-line: #455867; --uc-accent: #68e1cb; --pad-size: clamp(86px, calc(var(--uc-vh) * .28), 118px); --edge: 12px; }
+.urban #game, .urban #hud, .urban #touch { width: var(--uc-vw); height: var(--uc-vh); right: auto; bottom: auto; }
+.urban button { -webkit-tap-highlight-color: transparent; }
+.urban #hud .hud-top { top: max(10px, env(safe-area-inset-top)); left: max(var(--edge), env(safe-area-inset-left)); transform: none; gap: 7px; height: 40px; padding: 8px 10px; max-width: calc(100% - 216px); border: 1px solid var(--uc-line); background: var(--uc-panel); border-radius: 12px; box-shadow: 0 3px 12px #0004; }
+.urban .hud-top .hp-heart { width: 16px; height: 16px; object-fit: contain; }
+.urban .hud-top .hp { width: clamp(62px, 11vw, 128px); height: 14px; padding: 0; border: 0; border-image: none; border-radius: 4px; background: #070e17; }
+.urban .hud-top .hp-fill { background: #5ed3b5; border-radius: 4px; }
+.urban .hud-top .hp-text { font: 700 11px/14px ui-monospace, monospace; color: white; }
+.urban .hud-top .money { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; border-image: none; font: 700 13px/1 ui-monospace, monospace; color: #e5f4e9; }
+.urban .hud-top .money img { width: 18px; height: 18px; object-fit: contain; }
+.urban .hud-top .status { width: 16px; height: 16px; padding: 0; background: none; object-fit: contain; }
+.urban #hud .hud-tools { top: max(10px, env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); left: auto; gap: 8px; height: 40px; }
+.urban .hud-tools button { width: 40px; height: 40px; padding: 7px; background: var(--uc-panel); border: 1px solid var(--uc-line); border-radius: 10px; box-shadow: none; }
+.urban .hud-tools .hud-friends { display: none; }
+.urban .hud-tools img { object-fit: contain; }
+.urban #hud .menu-btn { top: max(10px, env(safe-area-inset-top)); right: calc(max(var(--edge), env(safe-area-inset-right)) + 96px); left: auto; margin: 0; width: 76px; height: 40px; padding: 4px; color: var(--uc-accent); font: 800 12px/1 ui-monospace, monospace; letter-spacing: .05em; background: var(--uc-panel); border: 1px solid #5b998f; border-radius: 10px; box-shadow: none; }
+.urban #hud .mini-wrap, .urban #hud .zoom { display: none; }
+.urban #hud.map-open:not(.no-minimap) .mini-wrap { display: block; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: max(var(--edge), env(safe-area-inset-right)); width: 112px; height: 68px; padding: 4px; opacity: 1; background: #111d29; border: 1px solid var(--uc-line); border-image: none; border-radius: 8px; }
+.urban .mini-compass { display: none; }
+.urban #hud.map-open:not(.no-minimap) .zoom { display: flex; flex-direction: column; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: calc(max(var(--edge), env(safe-area-inset-right)) + 120px); gap: 4px; }
+.urban .zoom button { width: 30px; height: 30px; border: 1px solid var(--uc-line); border-radius: 6px; background: var(--uc-panel); color: white; font: 700 20px/1 system-ui; }
+.urban #joy { left: max(var(--edge), env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: var(--pad-size); height: var(--pad-size); transform: none; opacity: .76; border: 1px solid #a3bcc366; border-radius: 26%; background: #0c18245e; box-shadow: inset 0 0 0 8px #111f2a4d; }
+.urban #joy.on { border-color: #7ee4d0; background: #173a3d70; }
+.urban #joy-knob { left: calc(50% - 19px); top: calc(50% - 19px); width: 38px; height: 38px; border-radius: 35%; border: 1px solid #a8c1c78f; background: #80999c70; opacity: 1; }
+.urban .pad-arrow { width: 10px; height: 10px; border-width: 2px; }
+.urban .pad-arrow.north { top: 10px; left: calc(50% - 5px); }
+.urban .pad-arrow.south { bottom: 10px; left: calc(50% - 5px); }
+.urban .pad-arrow.west { left: 10px; top: calc(50% - 5px); }
+.urban .pad-arrow.east { right: 10px; top: calc(50% - 5px); }
+.urban #btns { right: max(var(--edge), env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: calc(var(--pad-size) + 56px); height: var(--pad-size); transform: none; }
+.urban #btns #attack-pad { right: 0; bottom: 0; width: var(--pad-size); height: var(--pad-size); border-radius: 26%; border: 1px solid #b5cecc88; background: #142a326e; box-shadow: inset 0 0 0 8px #11232b50; opacity: .85; }
+.urban #btns #attack-pad.down { border-color: #ffcd7d; background: #473c2870; }
+.urban .attack-icon { inset: 30%; }
+.urban #btns .b-hand { right: calc(var(--pad-size) + 8px); bottom: 0; width: 44px; height: 44px; border: 1px solid var(--uc-line); border-radius: 12px; background: var(--uc-panel); color: #d3ebe6; font: 800 11px ui-monospace, monospace; }
+.urban #btns .b-run { display: none; }
+.urban #hud .weapon-dock { left: 50%; top: auto; right: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); flex-direction: row; align-items: center; gap: 6px; padding: 5px; background: var(--uc-panel); border: 1px solid var(--uc-line); border-radius: 12px; }
+.urban .dock-slot { display: flex; align-items: stretch; position: static; }
+.urban .dock-equip { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 1px; width: 62px; height: 48px; padding: 3px 4px; border: 1px solid #415464; border-radius: 7px 0 0 7px; background: #182b3a; box-shadow: none; }
+.urban .dock-equip.selected { background: #21483f; border-color: #6cd4bb; }
+.urban .dock-equip img { width: 34px; height: 27px; object-fit: contain; }
+.urban .dock-name { max-width: 54px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 9px ui-monospace, monospace; color: #d2e0e5; }
+.urban .dock-edit { position: static; width: 28px; height: 48px; padding: 0; border: 1px solid #415464; border-left: 0; border-radius: 0 7px 7px 0; background: #253b48; color: #a9ddd2; font: 600 18px system-ui; }
+.urban .dock-reload { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; width: 48px; height: 48px; min-height: 0; padding: 3px; margin: 0; border: 1px solid #4d656c; border-radius: 7px; background: #172f39; color: white; font: 700 11px ui-monospace, monospace; }
+.urban .dock-reload img { width: 20px; height: 21px; object-fit: contain; }
+.urban .dock-reload[hidden] { display: none; }
+.urban .weapon-picker { top: 58px; right: 12px; bottom: 76px; width: min(330px, calc(var(--uc-vw) - 24px)); max-height: none; border: 1px solid #6c9297; border-radius: 12px; background: #101e2bf7; font-size: 14px; }
+.urban .weapon-picker > button { border-color: #426270; background: #203744; }
+.urban .prompt { bottom: calc(var(--pad-size) + 28px); max-width: 45vw; padding: 5px 9px; font-size: 13px; border-radius: 6px; background: var(--uc-panel); }
+.urban .chat:not(.open) { top: 58px; bottom: auto; left: max(var(--edge), env(safe-area-inset-left)); width: min(300px, 40vw); pointer-events: none; }
+.urban .chat:not(.open) .chat-tabs, .urban .chat:not(.open) .chat-bar, .urban .chat:not(.open) .emote-picker { display: none; }
+.urban .chat:not(.open) .log { background: transparent; border-image: none; padding: 0; min-height: 0; max-height: 66px; overflow: hidden; font-size: 11px; }
+.urban .chat:not(.open) .log > div { display: none; }
+.urban .chat:not(.open) .log > div.fresh { display: block; color: #cbd9dc; background: #111e2a99; width: fit-content; padding: 2px 5px; border-radius: 4px; }
+.urban .chat.open { top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); bottom: auto; width: min(500px, calc(var(--uc-vw) - 24px)); padding: 12px; border-radius: 12px; border: 1px solid #5d8a91; background: #0f1e2af2; z-index: 45; }
+.urban .chat.open .log { max-height: min(110px, 28dvh); }
+.urban .chat input { font-size: 16px; }
+.urban.chat-open .weapon-dock, .urban.chat-open #touch { visibility: hidden; }
+.urban .admin-toggle, .urban .editor-btn { display: none !important; }
+.urban .gps-status { top: 58px; left: 50%; transform: translateX(-50%); max-width: 220px; font-size: 11px; }
+.urban .work-bag-status { top: 84px; left: 50%; transform: translateX(-50%); max-width: 220px; font-size: 11px; }
+.urban #wanted { top: 58px; font-size: 11px; }
+.urban #racehud { top: 82px; font-size: 11px; }
+.urban .menu, .urban .player-panel { width: var(--uc-vw); height: var(--uc-vh); padding: 12px; background: #060e18b3; backdrop-filter: blur(3px); }
+.urban .menu .menu-win, .urban .city-profile .player-card { width: min(1080px, 100%); height: 100%; max-height: 720px; margin: auto; border: 1px solid #425f70; border-radius: 16px; overflow: hidden; background: #101d2bf5; box-shadow: 0 12px 50px #0008; }
+.urban .menu .menu-title { min-height: 52px; padding: 10px 60px 10px 18px; color: #c9efeb; font: 800 19px/1.2 ui-monospace, monospace; background: #1b3040; letter-spacing: .05em; }
+.urban .menu .menu-title .ic { width: 27px; height: 27px; }
+.urban .menu .menu-close { top: 20px; right: max(20px, calc((var(--uc-vw) - 1080px)/2 + 8px)); width: 32px; height: 32px; }
+.urban .menu .menu-body { padding: 12px 16px; }
+.urban .menu .phone-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-height: 0; align-content: start; }
+.urban .menu[data-tab="home"] .menu-body { display: block; }
+.urban .menu .phone-app { min-height: 52px; display: flex; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid #334d5e; border-radius: 10px; background: #1b2e3f; font: 600 14px/1.2 system-ui; text-shadow: none; text-align: left; }
+.urban .menu .phone-app:hover { background: #264657; }
+.urban .menu .phone-app-icon { flex: 0 0 30px; width: 30px; height: 30px; padding: 2px; background: none; border: 0; box-shadow: none; }
+.urban .menu .phone-app-label { overflow-wrap: normal; }
+.urban .city-footer { min-height: 48px; padding: 5px 12px; gap: 8px; background: #172a39; border-top: 1px solid #334d5e; }
+.urban .city-footer button { min-height: 36px; padding: 7px 10px; font: 600 13px/1.1 system-ui; background: #243d4e; border: 1px solid #3b5868; border-radius: 7px; }
+.urban .city-footer button::before { display: none; }
+.urban .city-profile .player-card-top { min-height: 52px; padding: 8px 16px; gap: 16px; background: #1b3040; }
+.urban .city-profile .player-card h2 { font: 700 clamp(18px, 3dvh, 28px)/1.1 ui-monospace, monospace; color: #e6f4f3; text-shadow: none; }
+.urban .city-profile .player-card-top::before { content: "UC / ID"; flex: none; color: #6bd8c5; font: 700 11px ui-monospace, monospace; }
+.urban .city-profile .player-close { margin-left: auto; width: 34px; height: 34px; }
+.urban .city-profile .player-card-content { padding: 10px 16px; }
+.urban .profile-tabs { position: sticky; top: -10px; z-index: 1; display: flex; gap: 6px; margin-bottom: 12px; padding: 5px 0; background: #101d2b; }
+.urban .profile-tabs button { padding: 7px 12px; min-height: 34px; border-radius: 6px; border: 1px solid #3c596a; background: #1b3040; color: #c7dce3; font-size: 14px; cursor: pointer; }
+.urban .profile-tabs button.selected { background: #25504c; color: #a7f8e0; border-color: #68b7a3; }
+.urban .citizen-layout { min-height: 0; grid-template-columns: minmax(0, 1.6fr) minmax(170px, 1fr); gap: 20px; }
+.urban .citizen-page-title { display: none; }
+.urban .citizen-rows { gap: 9px 16px; font-size: clamp(16px, 2.8dvh, 22px); }
+.urban .citizen-avatar { grid-template-columns: minmax(90px, 1fr) 76px; grid-template-rows: 1fr auto; }
+.urban .citizen-figure canvas { height: clamp(115px, 38dvh, 250px); }
+.urban .citizen-item { width: 70px; min-height: 62px; padding: 6px; border: 1px solid #3e5b6d; border-radius: 10px; background: #213747; box-shadow: none; font-size: 11px; }
+.urban .citizen-item img { width: 32px; height: 32px; }
+.urban .citizen-status-button { min-height: 34px; border: 1px solid #4f746f; background: #25504c; color: #b7f5e1; font-size: 14px; }
+.urban .citizen-pager { display: none; }
+.urban .citizen-achievements { max-height: none; }
+.urban .citizen-presence { font-size: 12px; }
+.urban.compact-viewport .hud-top .hp-heart { display: none; }
+.urban.compact-viewport .menu, .urban.compact-viewport .player-panel { padding: 6px; }
+.urban.compact-viewport .menu .menu-title, .urban.compact-viewport .city-profile .player-card-top { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.urban.compact-viewport .menu .menu-close { top: 12px; right: 14px; }
+.urban.compact-viewport .menu .phone-app { min-height: 44px; padding: 5px 8px; }
+.urban.compact-viewport .city-footer { min-height: 42px; padding: 3px 8px; }
+.urban.compact-viewport .profile-tabs { margin-bottom: 8px; }
+.urban.compact-viewport .citizen-rows { gap: 6px 12px; }
+.urban.compact-viewport .citizen-equipment { gap: 6px; }
+.urban.compact-viewport .citizen-item { min-height: 52px; }
+.urban.compact-viewport .citizen-item img { width: 26px; height: 26px; }
+@media (max-width: 660px) {
+  .urban .hud-top .status { display: none; }
+  .urban .hud-top .money { font-size: 12px; }
+  .urban .menu .phone-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .urban .menu .phone-app { font-size: 12px; gap: 5px; }
+  .urban .menu .phone-app-icon { flex-basis: 25px; width: 25px; height: 25px; }
+  .urban .citizen-avatar { grid-row: auto; width: auto; margin: 0; }
+  .urban .citizen-layout { grid-template-columns: minmax(0, 1.4fr) minmax(150px, 1fr); gap: 12px; }
+  .urban .profile-tabs button { padding: 6px 10px; }
+  .urban .dock-equip { width: 50px; }
+  .urban .dock-name { max-width: 44px; }
+  .urban .dock-edit { width: 24px; }
+  .urban .dock-reload { width: 42px; }
+}
+
+.urban .shop .shop-money { position: static; flex: none; padding: 6px 16px; background: #142635; border: 0; font: 700 14px ui-monospace, monospace; }
+.urban .shop .shop-money .ic { width: 18px; height: 18px; }
+.urban .shop .shop-row { border-color: #314c5e; background: #192d3c; border-radius: 10px; padding: 10px; }
+.urban .shop .slot { border-image: none; background: #122330; border: 1px solid #3c596a; border-radius: 7px; }
+.urban .shop .ui-btn { min-height: 38px; background: #25504c; color: #d3fbed; border: 1px solid #5b998f; border-image: none; border-radius: 7px; }
+.urban .hud-top .hp { overflow: hidden; }
+.urban .hud-top .hp-fill { inset: 0; height: 100%; background-image: none; }
+.urban .hud-top .hp-fill[data-level="mid"] { background: #e8bb64; }
+.urban .hud-top .hp-fill[data-level="low"] { background: #f37478; }
+.urban .hud-top .hp-text { left: 0; }
+.urban .hud-top .hp-heart { margin: 0; filter: none; }
+body.urban.touch .chat:not(.open) { top: 58px; left: max(var(--edge), env(safe-area-inset-left)); width: min(280px, 36vw); }
+body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }
+.urban .zone { top: 60px; padding: 5px 12px; font-size: 14px; letter-spacing: .03em; border-image: none; border: 1px solid #5b998f; border-radius: 8px; background: #152b36eb; text-shadow: none; }
+.urban .zone small { font-size: 10px; }
+.urban .city-profile .player-card-content { display: flex; flex-direction: column; overflow: hidden; }
+.urban .profile-tabs { flex: none; }
+.urban .citizen-layout { flex: 1; min-height: 0; }
+.urban .citizen-info { overflow-y: auto; min-height: 0; touch-action: pan-y; overscroll-behavior: contain; }
+.urban .citizen-rows { flex: none; margin: 0; }
+.urban .citizen-avatar { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
+.urban.compact-viewport .city-profile .player-card-top { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+.urban.compact-viewport .city-profile .player-close { width: 28px; height: 28px; }
+.urban.compact-viewport .profile-tabs { padding: 0; margin-bottom: 6px; }
+.urban.compact-viewport .profile-tabs button { min-height: 28px; padding: 4px 10px; }
+.urban.compact-viewport .citizen-avatar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.urban.compact-viewport .citizen-figure { flex: none; height: clamp(48px, calc(var(--uc-vh) * .22), 80px); }
+.urban.compact-viewport .citizen-figure canvas { height: clamp(48px, calc(var(--uc-vh) * .22), 80px); width: auto; }
+.urban.compact-viewport .citizen-equipment { flex-direction: row; gap: 6px; }
+.urban.compact-viewport .citizen-item { width: 65px; min-height: 40px; padding: 3px; gap: 2px; font-size: 10px; }
+.urban.compact-viewport .citizen-item img { width: 22px; height: 22px; }
+.urban.compact-viewport .citizen-presence, .urban.compact-viewport .citizen-status-button { display: none; }

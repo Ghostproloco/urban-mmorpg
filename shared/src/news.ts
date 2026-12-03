@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-03-urban-field", date: "3 Dec 2026", title: "Urban field interface and the special arsenal", items: [
+    "New compact field interface: health at the top, two quick weapons below, and a folded map. Fits the visible Safari viewport when browser bars change.",
+    "City Central and citizen dossiers use Urban City's own terminal design. Admin tools are inside Account instead of floating over the health bar.",
+    "Five new Armory weapons: BRASA F-40, VÍBORA A-12, ARCO T-24, MGL-6 and CERO K-20. Each has cardinal sprites, its own projectiles, impact art, ammunition indicator and original sound.",
+    "Conventional guns now have familiar model-style names. Weapon shortcuts keep their buttons stable while ammunition updates.",
+  ] },
   { id: "2026-12-03-profile-phone", date: "3 Dec 2026", title: "Full-screen profiles and city phone", items: [
     "Open the phone to see a full-screen grid of city apps with the streets visible behind it.",
     "Player profiles now have a larger animated character and four pages: information, combat stats, achievements and status.",
