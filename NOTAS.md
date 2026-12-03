@@ -371,3 +371,11 @@
 - Al abrir un menú, perder foco o salir de la pestaña se liberan joystick, pulsaciones y ataque táctil. Enter abre el chat completo, también en móvil.
 - Verificación: typecheck cliente/servidor, 97 tests pasados y 1 PostgreSQL omitido sin configuración; build de producción correcto. Pruebas nuevas: cuatro direcciones sin paquete de movimiento previo, dirección malformada, cadencia al cambiar de dirección y conversión del gesto a eje cardinal.
 - NO probado: navegador ni iPhone real. La previsualización gestionada no arrancó: el proceso `tsx` fue rechazado al crear su socket IPC (`EPERM`). Pendiente revisar visualmente en dispositivo real y probar dos dedos, teclado iOS, recarga y cambio de arma durante combate.
+
+## Perfil y móvil a pantalla completa (3 dic 2026)
+- Perfil translúcido sobre la ciudad, nombre arriba, personaje animado grande a la derecha y datos a la izquierda; cuatro páginas: Información, Estadísticas, Logros, Estado. Botones inferiores Atrás, Logros, Ocultar/Mostrar botones y Editar (en perfiles ajenos: añadir amigo/mensaje).
+- Datos reales del servidor: horas/minutos, conexión, cuenta, pandilla, fecha de alta, salud y arma equipada; dinero solo en el perfil propio. No se inventan contadores de modos que Urban City no implementa ni datos personales de relación/idioma.
+- Acceso al inventario desde el perfil propio; mantiene edición de aspecto, permisos de propiedad y estado. Ocultar botones afecta al HUD detrás del perfil y se restablece al cerrarlo.
+- Móvil a pantalla completa: 18 accesos con iconos propios existentes, cuadrícula 6 × 3 en horizontal y adaptable a pantallas estrechas. Cuenta, Noticias, Mercado, Recompensa, Inventario, Guía, Vivienda, Configuración, Amigos, Pandillas, Récords, Mensajes, Mapa, Acerca de, Mi perfil, Garaje, Misiones, Ciudadanos. Sin botones de funciones inexistentes. Al pulsar el móvil siempre abre el inicio; Atrás vuelve al inicio desde las aplicaciones.
+- CI: comprobación de tipos, pruebas de servidor, build y prueba Chromium de móvil horizontal/escritorio; capturas en el artefacto profile-phone-screenshots. Prueba de servidor adicional: dinero propio y ausencia de cartera ajena en el perfil.
+- El ejecutor local no estaba disponible en esta continuación; validación y capturas se ejecutan mediante GitHub Actions. NO se ha probado en iPhone físico.

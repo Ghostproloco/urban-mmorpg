@@ -708,3 +708,86 @@ body.desktop .hud-tools { top: 50px; }
   #btns .b-run { right: 64px; bottom: 148px; }
 }
 body.desktop .weapon-dock { top: 14px; right: 190px; flex-direction: row; }
+
+/* Full-screen city profile and phone: the live city remains visible behind them. */
+.city-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px max(18px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: #20232bd9; border-top: 1px solid #ffffff12; }
+.city-footer button { position: relative; min-height: 42px; margin: 0; padding: 6px 12px 6px 26px; border: 0; background: transparent; color: #fff; font: 700 clamp(14px, 2.7dvh, 24px)/1.2 system-ui; cursor: pointer; border-radius: 6px; }
+.city-footer button::before { content: ""; position: absolute; width: 10px; height: 15px; left: 7px; top: calc(50% - 7px); border-radius: 50%; background: #e66c6c; box-shadow: inset 1px 2px 3px #fff9, 0 0 3px #000; }
+.city-footer .footer-achievements::before { background: #8ed569; }
+.city-footer .footer-hide::before, .city-footer .footer-message::before { background: #80bdf2; }
+.city-footer .footer-edit::before { background: #f0c05e; }
+.city-footer button:focus-visible, .citizen-pager button:focus-visible, .phone-app:focus-visible { outline: 2px solid #fff3ad; outline-offset: 3px; }
+.city-profile.player-panel { padding: 0; background: #262a32c7; }
+.city-profile .player-card { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.city-profile .player-card-top { min-height: 70px; padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); background: #1b1e26b3; border: 0; }
+.city-profile .player-card h2 { color: #ff7778; font-size: clamp(22px, 4.8dvh, 46px); letter-spacing: 0; text-shadow: 0 2px 2px #160000; overflow-wrap: anywhere; }
+.city-profile .player-close { flex: none; width: 42px; height: 42px; color: white; background: #ffffff10; border: 1px solid #ffffff33; border-radius: 8px; cursor: pointer; }
+.city-profile .player-card-content { flex: 1; min-height: 0; padding: 16px max(22px, env(safe-area-inset-right)) 12px max(22px, env(safe-area-inset-left)); overflow-y: auto; }
+.citizen-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); align-items: stretch; gap: clamp(18px, 4vw, 80px); width: min(1250px, 100%); min-height: 100%; margin: auto; }
+.citizen-info { min-width: 0; display: flex; flex-direction: column; }
+.citizen-page-title { margin: 0 0 12px; color: #c1c6ce; font-size: 14px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+.citizen-rows { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(100px, 1.2fr); align-items: baseline; gap: clamp(8px, 2dvh, 20px) 20px; margin: auto 0; font-size: clamp(16px, 3.9dvh, 36px); line-height: 1.2; color: #fff; }
+.citizen-rows dt, .citizen-rows dd { margin: 0; overflow-wrap: anywhere; }
+.citizen-rows dd { text-align: right; font-weight: 600; }
+.citizen-rows .citizen-cash { color: #9ee78d; }
+.citizen-rows .citizen-danger { color: #ff575d; }
+.citizen-pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; margin-top: auto; color: #c4c8ce; }
+.citizen-pager button { min-width: 90px; min-height: 42px; margin: 0; background: #ffffff0d; border: 1px solid #ffffff24; color: #fff; border-radius: 7px; font-size: 14px; cursor: pointer; }
+.citizen-avatar { display: grid; grid-template-columns: minmax(120px, 1fr) 90px; grid-template-rows: 1fr auto; align-items: center; gap: 8px 18px; min-width: 0; }
+.citizen-figure { grid-row: 1; grid-column: 1; display: grid; place-items: center; background: transparent; border: 0; }
+.citizen-figure canvas { display: block; width: auto; max-width: 100%; height: min(46dvh, 340px); object-fit: contain; image-rendering: pixelated; }
+.citizen-presence { grid-row: 2; grid-column: 1; align-self: start; text-align: center; color: #c6dbcb; font-size: 14px; }
+.citizen-equipment { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: 14px; }
+.citizen-item { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 6px; width: 84px; min-height: 80px; padding: 8px; margin: 0; color: #fff; background: #24292c8c; border: 2px solid #121719; border-radius: 14px; box-shadow: inset 0 0 0 2px #ffffff20; font-size: 12px; }
+button.citizen-item { cursor: pointer; }
+.citizen-item img { width: 46px; height: 46px; object-fit: contain; image-rendering: pixelated; }
+.citizen-status-button { grid-column: 2; align-self: start; min-height: 40px; margin: 0; border: 1px solid #b1becd; border-radius: 7px; background: linear-gradient(#f6f8fb, #b4cbe0); color: #111823; font-size: 16px; cursor: pointer; }
+.citizen-status { flex: 1; color: #fff; font-size: clamp(18px, 3dvh, 28px); overflow-wrap: anywhere; }
+.citizen-status p { white-space: pre-wrap; }
+.citizen-status input { width: 100%; padding: 12px; font-size: 16px; color: #fff; background: #151b26; border: 1px solid #9faab8; border-radius: 8px; }
+.citizen-achievements { overflow-y: auto; max-height: 48dvh; touch-action: pan-y; display: grid; gap: 8px; }
+.citizen-achievement { display: grid; grid-template-columns: 34px 1fr; gap: 3px 12px; padding: 10px; background: #ffffff09; border-radius: 8px; color: #c0c6d0; }
+.citizen-achievement img { width: 32px; height: 32px; grid-row: span 3; object-fit: contain; filter: grayscale(1); opacity: .4; }
+.citizen-achievement.earned img { filter: none; opacity: 1; }
+.citizen-achievement strong { font-size: 16px; }
+.citizen-achievement span, .citizen-achievement small { font-size: 14px; }
+.citizen-achievement.earned { color: #e9f4d0; }
+.city-profile.profile-editing .player-card-content { width: min(850px, 100%); margin: auto; }
+body.profile-hide-buttons #touch, body.profile-hide-buttons #hud { visibility: hidden; }
+.menu { padding: 0; background: #262a32c7; }
+.menu.open { display: flex; }
+.menu .menu-win { display: flex; flex-direction: column; width: 100%; height: 100%; max-height: none; padding: 0; background: transparent; border: 0; border-image: none; box-shadow: none; }
+.menu .menu-title { position: static; flex: none; min-height: 70px; padding: max(12px, env(safe-area-inset-top)) 70px 12px max(22px, env(safe-area-inset-left)); justify-content: flex-start; gap: 16px; color: #fff; font-size: clamp(22px, 4.8dvh, 46px); letter-spacing: 0; background: #1b1e26b3; }
+.menu .menu-title .ic { width: clamp(34px, 6dvh, 62px); height: clamp(34px, 6dvh, 62px); object-fit: contain; }
+.menu .menu-close { top: max(14px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); width: 38px; height: 38px; }
+.menu .menu-tabs { display: none; }
+.menu .menu-body { flex: 1; min-height: 0; width: min(1400px, 100%); margin: 0 auto; padding: 16px max(22px, env(safe-area-inset-right)) 16px max(22px, env(safe-area-inset-left)); border-radius: 0; background: transparent; font-size: 16px; }
+.menu[data-tab="home"] .menu-body { display: flex; }
+.menu .phone-apps { width: 100%; min-height: 100%; margin: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: space-around; gap: 10px 12px; padding: 0; }
+.menu .phone-app { border: 0; border-radius: 8px; min-height: 0; padding: 2px; background: transparent; box-shadow: none; gap: 6px; font-size: clamp(14px, 2dvh, 24px); line-height: 1.25; text-shadow: 0 2px 2px #0009; }
+.menu .phone-app-icon { display: grid; place-items: center; width: clamp(44px, 12dvh, 112px); height: clamp(44px, 12dvh, 112px); padding: 9px; border: 2px solid #13181a; border-radius: 18%; background: #303638a8; box-shadow: inset 0 0 0 3px #b1b8ae2b, 0 3px 2px #0006; }
+.menu .phone-app .ic { width: 100%; height: 100%; object-fit: contain; }
+.menu .phone-app:hover, .menu .phone-app:focus-visible { background: #ffffff0a; }
+.menu .phone-app-label { max-width: 100%; overflow-wrap: anywhere; }
+body.phone-open #touch { opacity: .35; pointer-events: none; }
+body.phone-open #touch * { pointer-events: none; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .city-profile .player-card-top, .menu .menu-title { min-height: 56px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; }
+  .city-profile .player-card-content, .menu .menu-body { padding-top: 10px; padding-bottom: 10px; }
+  .city-footer { min-height: 50px; padding-top: 4px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .citizen-rows { gap: 7px 16px; }
+  .citizen-page-title { margin-bottom: 8px; }
+  .citizen-pager { padding-top: 10px; }
+  .citizen-item { min-height: 62px; width: 74px; padding: 5px; }
+  .citizen-item img { width: 34px; height: 34px; }
+  .citizen-avatar { grid-template-columns: minmax(100px, 1fr) 76px; }
+  .citizen-equipment { gap: 8px; }
+}
+@media (max-width: 650px) {
+  .menu .phone-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; }
+  .citizen-layout { grid-template-columns: 1fr; gap: 18px; }
+  .citizen-avatar { grid-row: 1; grid-template-columns: minmax(120px, 1fr) 90px; width: min(320px, 100%); margin: auto; }
+  .citizen-figure canvas { height: 240px; }
+  .city-footer { gap: 4px; flex-wrap: wrap; }
+  .city-footer button { padding-right: 5px; font-size: 14px; }
+}

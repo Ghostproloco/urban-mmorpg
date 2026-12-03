@@ -49,8 +49,20 @@ describe("profiles", () => {
     b.kills = 7; game.handle(b, { t: "profile", id: "pa" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const profile = c.got.find((m) => m.t === "profile");
-    expect(profile).toMatchObject({ t: "profile", profile: { name: "Aaaa", kills: 0, guest: true } });
+    expect(profile).toMatchObject({ t: "profile", profile: { name: "Aaaa", kills: 0, guest: true, hp: a.hp, maxHp: a.state().maxHp, weapon: a.equipped } });
+    expect(profile && profile.t === "profile" && "money" in profile.profile).toBe(false);
     game.leave(a.id); game.leave(b.id);
+  });
+
+  it("includes the server wallet only in the player's own profile", async () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-own-profile-${Date.now()}.json`));
+    const c = fakeConn();
+    const p = new Player("self", "Self", { head: "default", body: "default" }, c, map.spawns[0].x, map.spawns[0].y, null);
+    game.join(p); p.money = 1824; p.hp = 25;
+    game.handle(p, { t: "profile", id: p.id });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(c.got.find(m => m.t === "profile")).toMatchObject({ t: "profile", profile: { money: 1824, hp: 25, maxHp: p.state().maxHp, weapon: p.equipped } });
+    game.leave(p.id);
   });
 });
 

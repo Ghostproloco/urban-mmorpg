@@ -8,6 +8,7 @@ import type { CarSnap } from "./vehicles";
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
   kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string; npcKills?: number;
+  hp?: number; maxHp?: number; money?: number; weapon?: string;
 }
 
 export type ClientMsg =

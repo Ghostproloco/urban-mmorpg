@@ -726,6 +726,8 @@ export class Game {
         id: target.id, name: target.name, look: target.look, tag: target.tag, online: true,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
         joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
+        hp: target.hp, maxHp: MAX_HP, weapon: target.equipped,
+        ...(target === viewer ? { money: target.money } : {}),
       } });
     } catch (e) { console.error("profile", e); }
   }
