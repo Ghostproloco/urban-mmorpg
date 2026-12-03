@@ -3,6 +3,7 @@
 // modular pieces (wall patch, roof patch, windows, door, cornice, roof props).
 import type { Building, Dir, MapData, Placed, WorldMeta, Zone } from "./types";
 import { ensureHousing } from "./housing";
+import { ensureCombatZone } from "./combat";
 
 const T = 48;
 const M = 3;           // outer margin (tiles)
@@ -564,5 +565,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     decals, objects, buildings, doors, spawns, zones, labels, rooms, shops,
   };
   ensureHousing(map);          // player-home plots on the far side of the map
+  ensureCombatZone(map);       // the walled wasteland where the street fighters live
   return map;
 }

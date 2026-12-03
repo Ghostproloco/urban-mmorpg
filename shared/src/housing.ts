@@ -63,7 +63,7 @@ export interface Housing { x0: number; y0: number; cols: number; rows: number; p
 export const houseType = (id: unknown) => HOUSE_TYPES.find((t) => t.id === id);
 export const interiorStyle = (id: unknown) => INTERIOR_STYLES.find((s) => s.id === id);
 
-function growMap(map: MapData, newW: number, newH: number) {
+export function growMap(map: MapData, newW: number, newH: number) {
   const oldW = map.width;
   let voidIdx = map.palette.indexOf("void");
   if (voidIdx < 0) { voidIdx = map.palette.length; map.palette.push("void"); }

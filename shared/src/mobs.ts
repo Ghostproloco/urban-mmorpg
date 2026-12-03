@@ -9,14 +9,9 @@ export const MOB_KINDS: Record<string, MobKind> = {
   boss:     { id: "boss",     name: "Big Tony",    hp: 450, dmg: 16, speed: 90,  reward: [180, 300], aggro: 340, size: 1.0,  weapon: "sword" },
 };
 /** which districts have a gang, and who is in it */
+/** the street fighters live ONLY in the Combat Zone (a walled wasteland at the far east, gate in the Industrial Zone) */
 export const MOB_CAMPS: { zone: string; kinds: string[] }[] = [
-  { zone: "Industrial Zone", kinds: ["thug", "thug", "thug", "thug", "enforcer"] },
-  { zone: "Eastside", kinds: ["thug", "thug", "thug", "thug"] },
-  { zone: "Skatepark", kinds: ["thug", "thug", "thug"] },
-  { zone: "Nightlife", kinds: ["thug", "thug", "enforcer", "enforcer"] },
-  { zone: "Harbor Front", kinds: ["thug", "thug", "enforcer", "boss"] },
-  { zone: "Docklands", kinds: ["thug", "thug", "thug", "enforcer", "enforcer", "boss"] },
-  { zone: "Scrapyard", kinds: ["thug", "thug", "enforcer"] },
+  { zone: "Combat Zone", kinds: [...Array(12).fill("thug"), ...Array(6).fill("enforcer"), "boss", "boss"] },
 ];
 /** wanted level: stars (0-5), how long a crime stays on your record, how many officers per star */
 export const WANTED_MAX = 5, WANTED_DECAY_MS = 75_000, COPS_PER_STAR = 2;

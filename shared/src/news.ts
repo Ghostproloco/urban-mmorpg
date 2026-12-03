@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-combat-zone", date: "5 Dec 2026", title: "Combat Zone and swimming", items: [
+    "The street fighters (thugs, enforcers, bosses) no longer roam the city. They live in the new COMBAT ZONE, a walled wasteland at the far east of the map. The gate is on the Industrial Zone road (press the hand button at 'Enter the Combat Zone'); just inside there is a safe rest area.",
+    "You can SWIM now: walk into the sea. You move slower, you cannot fight from the water, and cars and fighters stay out of it. Handy for escaping the police.",
+  ] },
   { id: "2026-12-04-skills", date: "4 Dec 2026", title: "Levels and skills, planted shooters, sharper guns", items: [
     "NEW: level and skills (phone > Nivel). Earn XP by fighting, driving, finishing missions and winning races; every level gives a point for Aim (more gun damage, less plant time), Toughness (less damage taken) or Speed (faster on foot).",
     "Shooting now PLANTS you: after every shot or swing you cannot walk for a moment (you can still turn). Heavy guns plant longer; automatic guns barely let go.",

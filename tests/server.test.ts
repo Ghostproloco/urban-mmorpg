@@ -778,7 +778,7 @@ describe("fighting NPCs and admin powers", () => {
     const { game, p, c } = mk();
     expect(game.mobs.count()).toBeGreaterThan(10);
     const m = [...game.mobs.mobs.values()][0];
-    const before = p.money;
+    const before = p.money; p.x = m.x; p.y = m.y;      // the fighters live in the Combat Zone, far from the city
     game.mobs.damage(p, m, 9999);
     expect(p.npcKills).toBe(1);
     expect(p.money).toBeGreaterThan(before);
@@ -790,6 +790,16 @@ describe("fighting NPCs and admin powers", () => {
       const pr = c.got.find((x) => x.t === "profile") as Extract<ServerMsg, { t: "profile" }> | undefined;
       expect(pr?.profile.npcKills).toBe(1); game.leave(p.id); done();
     }, 0));
+  });
+  it("the street fighters live only in the Combat Zone, not in the city", () => {
+    const { game } = mk();
+    const z = game.map.zones.find((q) => q.name === "Combat Zone")!;
+    expect(z).toBeTruthy();
+    expect(game.mobs.count()).toBeGreaterThan(10);
+    for (const m of game.mobs.mobs.values()) expect(m.x >= z.x && m.x <= z.x + z.w && m.y >= z.y && m.y <= z.y + z.h).toBe(true);
+    const inn = game.map.doors.find((d) => d.id === "combat_in")!, out = game.map.doors.find((d) => d.id === "combat_out")!;
+    expect(inn.to.x).toBeGreaterThan(z.x); expect(out.to.x).toBeLessThan(z.x);          // in and back out
+    expect(game.world.playerBlocked(inn.to.x, inn.to.y)).toBe(false); expect(game.world.playerBlocked(out.to.x, out.to.y)).toBe(false);
   });
   it("admin commands for fighters work and normal players cannot use them", () => {
     const { game, p } = mk();
