@@ -3,6 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
+  CAR_RANGE,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -16,6 +17,7 @@ import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
 import { MobLayer } from "../char/MobLayer";
+import { CarLayer } from "../char/CarLayer";
 import { DecorPanel } from "../ui/DecorPanel";
 import { PlayerPanel } from "../ui/PlayerPanel";
 import { helpSeen, showHelp } from "../ui/Help";
@@ -53,6 +55,11 @@ export class WorldScene extends Phaser.Scene {
   private adminPanel: AdminPanel | null = null;
   private kills = 0;
   private mobLayer!: MobLayer;
+  private carLayer!: CarLayer;
+  private carId: string | null = null;
+  private carRole: "driver" | "passenger" | null = null;
+  private carSpeed = 0;
+  private activeCar: string | null = null;
   private home: HomeInfo | null = null;
   private decor!: DecorPanel;
   private ghost: Phaser.GameObjects.Image | null = null;
@@ -134,6 +141,7 @@ export class WorldScene extends Phaser.Scene {
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
     this.mobLayer = new MobLayer(this, this.chars);
+    this.carLayer = new CarLayer(this);
     this.decor = new DecorPanel(this.meta);
     this.decor.onChange = () => this.refreshDecor();
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => this.moveGhost(pointer));
@@ -181,6 +189,9 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.look_ = () => session.look;
     this.shopWin.onHat = (op, id) => this.net.send({ t: "hat", op, id });
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
+    this.shopWin.onCar = (op, id) => this.net.send({ t: "car", op, id });
+    this.menu.onCar = (op, id) => this.net.send({ t: "car", op, id });
+    this.menu.carState = () => ({ active: this.activeCar, role: this.carRole });
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
     this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
     this.shopWin.onWeapon = (op, id) => this.net.send({ t: "weapon", op, id });
@@ -320,7 +331,7 @@ export class WorldScene extends Phaser.Scene {
     const names: Record<string, [string, string]> = {
       cafe: ["Mara", "Fresh coffee is on the menu!"], food: ["Toni", "Hungry? Take a look at today's food."],
       clothes: ["Nia", "New looks are waiting for you."], pharmacy: ["Dr. Sol", "Take care of yourself out there."],
-      weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."],
+      weapons: ["Rex", "Need new equipment? Check the counter."], bait: ["Kai", "The harbor's got plenty of surprises."], cars: ["Dante", "Pick a ride. Keys are on the house — the car is not."],
       hats: ["Lou", "A good cap finishes any look."], pk: ["Vex", "Only real legends leave here with a reward."],
     };
     for (const [i, shop] of (this.map.shops ?? []).entries()) {
@@ -484,6 +495,14 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "mobs": this.mobLayer.apply(m.list); break;
+      case "cars": this.carLayer.apply(m.list); break;
+      case "carseat": {
+        const was = this.carRole;
+        this.carId = m.car; this.carRole = m.role; this.carSpeed = m.speed; this.activeCar = m.active;
+        if (was && !m.role) this.cameras.main.flash(120, 0, 0, 0);
+        this.menu.refreshGarage();
+        break;
+      }
       case "mobhit": { const pos = this.mobLayer.hit(m.id, m.hp); if (pos) this.hitFx(pos.x, pos.y - 30, m.dmg); break; }
       case "mobdie": {
         const pos = this.mobLayer.die(m.id);
@@ -562,6 +581,10 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const n of this.npcs) n.ch.refresh(dtMs);
     this.mobLayer.update(dt, dtMs);
+    this.carLayer.update(dt, this.carId, this.player);
+    if (this.carRole === "passenger") { const c = this.carLayer.pos(this.carId); if (c) this.player.setPosition(c.x, c.y); }
+    for (const [id, r] of this.remotes) { const hide = this.carLayer.inside.has(id); r.ch.setVisible(!hide); r.ch.label.setVisible(!hide && this.menu.settings.names); }
+    { const hide = !!this.carRole; this.player.setVisible(!hide); this.player.label.setVisible(!hide && this.menu.settings.names); }
     if(this.gps){
       const distance=Math.hypot(this.gps.x-this.player.x,this.gps.y-this.player.y);
       this.gpsLabel.textContent=`GPS · ${this.gps.name} · ${Math.round(distance/this.map.tile)} m · ×`;
@@ -589,10 +612,10 @@ export class WorldScene extends Phaser.Scene {
     let dir = p.dir;
     if (this.dead) anim = "dead";
     else {
-      if (v.x || v.y) {
+      if ((v.x || v.y) && this.carRole !== "passenger") {
         this.sitting = false;
         const run = this.controls.running();
-        const speed = (run ? RUN_SPEED : WALK_SPEED) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
+        const speed = this.carRole === "driver" ? this.carSpeed : (run ? RUN_SPEED : WALK_SPEED) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
         const next = this.admin && this.adminPowers.noclip
           ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
@@ -605,7 +628,7 @@ export class WorldScene extends Phaser.Scene {
       } else if (this.sitting) anim = "sit";
       const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
-      if ((tapped || burst) && !this.sitting && !p.carry) {
+      if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
@@ -628,10 +651,12 @@ export class WorldScene extends Phaser.Scene {
     const npc = this.npcs.find((n) => Math.hypot(n.x - p.x, n.y - p.y) < SHOP_RANGE) ?? null;
     const depot=recyclingPoint(this.map);
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
-    const prompt = atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
+    const prompt = this.carRole ? "Get out of the car" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("interact") && !this.dead) {
-      if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
+      if (this.carRole) this.net.send({ t: "car", op: "exit" });
+      else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });
       else if (door) {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
@@ -641,7 +666,8 @@ export class WorldScene extends Phaser.Scene {
         npc?.ch.say(npc.line);
         if (this.net.online) this.shopWin.open(shop, session.look);
         else this.hud.addChat("", "Shops need a connection to the server.", true);
-      } else if (bench) this.sitting = !this.sitting;
+      } else if (nearCar) this.net.send({ t: "car", op: "enter" });
+      else if (bench) this.sitting = !this.sitting;
     }
     this.updateJobHud();
     if (this.decor.active && !this.insideHome()) this.decor.toggle(false);        // left the house: stop decorating

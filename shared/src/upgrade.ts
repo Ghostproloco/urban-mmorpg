@@ -8,6 +8,11 @@ const inside = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y
 export function graftNewShops(saved: MapData, gen: MapData): string[] {
   if (saved.width !== gen.width || saved.height !== gen.height || saved.tile !== gen.tile) return [];
   const have = new Set((saved.shops ?? []).map((s) => s.id));
+  // a shop that changed kind (e.g. the old Bait Shop became the Car Dealership) is replaced
+  for (const g of gen.shops ?? []) {
+    const old = (saved.shops ?? []).find((s) => s.id === g.id);
+    if (old && old.kind !== g.kind) { saved.shops = saved.shops!.filter((s) => s !== old); have.delete(g.id); }
+  }
   const added: string[] = [];
   for (const shop of gen.shops ?? []) {
     if (have.has(shop.id)) continue;

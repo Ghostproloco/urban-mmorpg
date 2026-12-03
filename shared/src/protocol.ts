@@ -3,6 +3,7 @@ import type { Anim, Appearance, Dir, MapData, PlayerState } from "./types";
 import type { EditOp } from "./edit";
 import type { HomeInfo } from "./housing";
 import type { MobSnap } from "./mobs";
+import type { CarSnap } from "./vehicles";
 
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
@@ -16,6 +17,7 @@ export type ClientMsg =
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
   | { t: "chat"; text: string }
   | { t: "attack" }
+  | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
@@ -58,6 +60,8 @@ export type ServerMsg =
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "mobs"; list: MobSnap[] }
+  | { t: "cars"; list: CarSnap[] }
+  | { t: "carseat"; car: string | null; role: "driver" | "passenger" | null; speed: number; active: string | null }
   | { t: "mobhit"; id: number; dmg: number; hp: number; from: string }
   | { t: "mobdie"; id: number; by: string; reward: number }
   | { t: "home"; home: HomeInfo | null }

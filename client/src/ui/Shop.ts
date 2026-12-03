@@ -1,6 +1,7 @@
 // Shop window (same skin as the game menu). Purchases are requests: the server decides.
-import { HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, HATS, ITEMS, OUTFIT_PRICE, SHOP_STOCK, WEAPONS, type Appearance, type MapData, type ServerMsg } from "@urban/shared";
 import { startPreview } from "./CharPreview";
+import { carArt } from "../char/CarArt";
 
 type ShopDef = NonNullable<MapData["shops"]>[number];
 
@@ -10,6 +11,7 @@ export class ShopWindow {
   private shop: ShopDef | null = null;
   private look: Appearance = { head: "default", body: "default" };
   onBuy: (shop: string, item: string) => void = () => {};
+  onCar: (op: "buy", id: string) => void = () => {};
   onOutfit: (shop: string, look: Appearance) => void = () => {};
   onJob: (shop: string) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
@@ -48,7 +50,7 @@ export class ShopWindow {
     this.shop = shop;
     this.look = { ...currentLook };
     this.root.classList.add("open");
-    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
+    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
     this.root.querySelector(".menu-title")!.innerHTML = `<img class="ic" src="assets/ui/icon_${icon}.png" alt="" /><span></span>`;
     this.root.querySelector(".menu-title span")!.textContent = shop.title;
     this.render();
@@ -56,7 +58,7 @@ export class ShopWindow {
   }
 
   /** refresh money / buttons after a server update */
-  refresh() { if (this.isOpen()) { if (this.shop && ["clothes", "hats", "pk"].includes(this.shop.kind)) this.render(); else this.updateMoney(); } }
+  refresh() { if (this.isOpen()) { if (this.shop && ["clothes", "hats", "pk", "cars"].includes(this.shop.kind)) this.render(); else this.updateMoney(); } }
 
   private updateMoney() {
     this.root.querySelector(".shop-money b")!.textContent = this.money().toLocaleString("en-US");
@@ -68,6 +70,7 @@ export class ShopWindow {
     this.stopPreview();
     if (s.kind === "clothes") return this.renderClothes();
     if (s.kind === "weapons") return this.renderWeapons();
+    if (s.kind === "cars") return this.renderCars();
     if (s.kind === "hats" || s.kind === "pk") return this.renderHats(s.kind);
     const rows = SHOP_STOCK[s.kind].map((id) => {
       const it = ITEMS[id];
@@ -153,6 +156,25 @@ export class ShopWindow {
     this.body.querySelectorAll<HTMLButtonElement>("[data-hbuy]").forEach((b) => b.addEventListener("click", () => this.onHat("buy", b.dataset.hbuy!)));
     this.body.querySelectorAll<HTMLButtonElement>("[data-hclaim]").forEach((b) => b.addEventListener("click", () => this.onHat("claim", b.dataset.hclaim!)));
     this.body.querySelectorAll<HTMLButtonElement>("[data-hwear]").forEach((b) => b.addEventListener("click", () => this.onHat("wear", b.dataset.hwear!)));
+    this.updateMoney();
+  }
+
+  /** Car Dealership: six models; bought cars go to the garage (phone > Garage). */
+  private renderCars() {
+    const inv = this.inv();
+    this.body.innerHTML = `<div class="pk-intro"><b>CAR DEALERSHIP</b><span>Buy once, keep forever. Take your car out from the phone (Garage) and drive it around the city. Run people over and the car takes damage too.</span></div>`;
+    for (const m of CAR_MODELS) {
+      const owned = (inv[`car_${m.id}`] ?? 0) > 0;
+      const row = document.createElement("div"); row.className = "shop-row car-row";
+      const pic = document.createElement("div"); pic.className = "car-pic";
+      void carArt(m.id).then((c) => { const cc = document.createElement("canvas"); cc.width = c.width; cc.height = c.height; cc.getContext("2d")!.drawImage(c, 0, 0); pic.append(cc); });
+      const info = document.createElement("div"); info.className = "shop-info";
+      info.innerHTML = `<b>${m.name}</b><span class="muted">${m.blurb}</span><div class="car-stats"><i style="width:${Math.round(m.speed / 5.4)}%"></i><em>SPEED</em></div><div class="car-stats hp"><i style="width:${Math.round(m.hp / 2.8)}%"></i><em>TOUGH</em></div>`;
+      const b = document.createElement("button");
+      if (owned) { b.className = "ui-btn small"; b.textContent = "Owned"; b.disabled = true; }
+      else { b.className = "ui-btn small yellow"; b.textContent = "$" + m.price.toLocaleString("en-US"); b.dataset.price = String(m.price); b.addEventListener("click", () => this.onCar("buy", m.id)); }
+      row.append(pic, info, b); this.body.append(row);
+    }
     this.updateMoney();
   }
 

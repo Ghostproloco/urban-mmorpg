@@ -1,7 +1,8 @@
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { MobWorld } from "./mobs";
+import { CarWorld } from "./cars";
 import {
-  BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
+  CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
@@ -34,7 +35,10 @@ export class Player {
   admin = false;
   status = "";
   npcKills = 0;
+  /** owner id of the car this player is sitting in */
+  carOf: string | null = null;
   sawMobs = false;
+  sawCars = false;
   home: HomeInfo | null = null; homeReturn: { x: number; y: number; dir: Dir } | null = null;
   noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
   inv: Record<string, number> = {};
@@ -74,6 +78,7 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
+  cars = new CarWorld(this);
 
   readonly social: Social;
 
@@ -112,6 +117,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBullets(), 25));
     this.mobs.spawnAll();
     this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
+    this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
   }
   stop() { this.timers.forEach(clearInterval); }
 
@@ -137,6 +143,7 @@ export class Game {
     if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
+    this.cars.seat(p);
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     this.arsenal(p);
     p.conn.send({ t: "home", home: p.home });
@@ -150,6 +157,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     this.cancelCollection(p);
+    this.cars.onLeave(p);
     this.players.delete(id);
     for(const [bulletId,bullet] of this.bullets) if(bullet.from===id){this.bullets.delete(bulletId);this.broadcast({t:"impact",id:bulletId,x:bullet.x,y:bullet.y});}
     this.save(p);
@@ -157,7 +165,7 @@ export class Game {
     this.broadcast({ t: "left", id });
   }
 
-  private save(p: Player) {
+  save(p: Player) {
     if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look,
       kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped, status: p.status, npcKills: p.npcKills }).catch(() => {});
   }
@@ -165,6 +173,7 @@ export class Game {
 
   handle(p: Player, m: ClientMsg) {
     if (--p.tokens < 0) { if (p.tokens < -40) p.conn.close(4001, "rate limit"); return; }
+    if (p.carOf && !["move", "chat", "car", "ping", "emote", "profile", "status"].includes(m.t)) return p.conn.send({ t: "notice", text: "Get out of the car first (hand button)." });
     switch (m.t) {
       case "contract": {
         if(!p.userId || this.econThrottle(p)) return;
@@ -177,6 +186,7 @@ export class Game {
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
+      case "car": return this.cars.handle(p, m.op, m.id);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
       case "home": return this.onHome(p, m);
@@ -203,7 +213,9 @@ export class Game {
     if (p.deadUntil) return;
     const now = Date.now();
     const dt = now - p.lastMoveAt;
-    const boost = p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1;
+    const role = this.cars.role(p);
+    if (role === "passenger") return;                       // passengers just ride along
+    const boost = role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1;
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
       : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
@@ -214,6 +226,7 @@ export class Game {
       return;
     }
     p.x = m.x; p.y = m.y;
+    if (role === "driver") this.cars.follow(p);
     if(p.picking){const bag=this.pickups.get(p.picking.id);if(!bag || Math.hypot(bag.x-p.x,bag.y-p.y)>PICKUP_RANGE)this.cancelCollection(p);}
     if (DIRS.includes(m.dir)) p.dir = m.dir;
     if (ANIMS.includes(m.anim) && m.anim !== "dead" && (m.anim !== "sit" ||
@@ -288,6 +301,7 @@ export class Game {
       case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
       case "arms": p.weapons = Object.keys(WEAPONS); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
       case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
+      case "givecar": { const id = a ?? "hatch"; if (!carModel(id)) return say("Models: " + CAR_MODELS.map((c) => c.id).join(", ")); p.inv[`car_${id}`] = 1; this.wallet(p); this.save(p); this.cars.seat(p); say(`You own the ${id} now.`); break; }
       case "heal": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); if (o !== p) say(`Healed ${o.name}.`); break; }
       case "revive": { const o = byName(a) ?? p; if (!o.deadUntil) return say("Not knocked out."); o.deadUntil = 0; o.hp = MAX_HP; const s = this.spawnPoint(); o.x = s.x; o.y = s.y; this.broadcastNear(o.x, o.y, { t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); break; }
       case "bringall": { let n = 0; for (const o of this.players.values()) { if (o === p || o.deadUntil) continue; const f = free(p.x + (Math.random() - .5) * 120, p.y + 40 + Math.random() * 60); if (!f) continue; o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); n++; } say(`Brought ${n} players.`); break; }
@@ -764,6 +778,7 @@ export class Game {
 
   kill(p: Player) {
     this.cancelCollection(p);
+    this.cars.leaveCar(p);
     for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});}
     p.deaths++;
     p.anim = "dead";
@@ -838,6 +853,8 @@ export class Game {
       const near = all.filter((o) => (o === p || !o.invisible) && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
       p.conn.send({ t: "snap", time, players: near });
       const mobs = this.mobs.snapFor(p);
+      const cars = this.cars.snapFor(p);
+      if (cars.length || p.sawCars) { p.conn.send({ t: "cars", list: cars }); p.sawCars = cars.length > 0; }
       if (mobs.length || p.sawMobs) { p.conn.send({ t: "mobs", list: mobs }); p.sawMobs = mobs.length > 0; }
     }
   }

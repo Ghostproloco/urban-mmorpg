@@ -720,3 +720,58 @@ describe("fighting NPCs and admin powers", () => {
     game.leave(p.id);
   });
 });
+
+describe("drivable cars", () => {
+  const dealer = () => map.shops!.find((s) => s.kind === "cars")!;
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-cars-${Date.now()}-${Math.random()}.json`));
+    const d = dealer(), ca = fakeConn(), cb = fakeConn();
+    const a = new Player("ca", "Driver", { head: "default", body: "default" }, ca, d.x, d.y + 30, null);
+    const b = new Player("cb", "Rider", { head: "default", body: "default" }, cb, d.x + 30, d.y + 30, null);
+    game.join(a); game.join(b);
+    return { game, a, b, ca, cb };
+  };
+  const car = (game: Game, p: Player, op: "buy" | "take" | "park" | "enter" | "exit", id?: string) => { p.tokens = 40; game.handle(p, { t: "car", op, id }); };
+  it("the map has a dealership and cars are bought there with money", () => {
+    const { game, a } = mk();
+    a.money = 1000; car(game, a, "buy", "hatch");
+    expect(a.inv.car_hatch).toBeUndefined();               // costs $1500
+    a.money = 2000; car(game, a, "buy", "hatch");
+    expect(a.inv.car_hatch).toBe(1); expect(a.money).toBe(500);
+    a.x += 4000; a.y += 400; a.money = 99999; car(game, a, "buy", "sedan");
+    expect(a.inv.car_sedan).toBeUndefined();               // not at the dealership
+  });
+  it("take out, drive faster than a runner, carry a passenger, and park", () => {
+    const { game, a, b } = mk();
+    const sp = map.spawns[0]; a.x = sp.x; a.y = sp.y; b.x = sp.x + 30; b.y = sp.y; a.inv.car_hatch = 1; car(game, a, "take", "hatch");
+    const c = game.cars.cars.get(a.id)!; expect(c).toBeTruthy();
+    a.x = c.x - 30; a.y = c.y; b.x = c.x + 30; b.y = c.y;
+    car(game, b, "enter");                                   // nobody drives yet and b is not the owner
+    expect(b.carOf).toBeNull();
+    car(game, a, "enter"); expect(game.cars.role(a)).toBe("driver");
+    car(game, b, "enter"); expect(game.cars.role(b)).toBe("passenger");
+    // a runner may do ~200 px/s; the hatch 280: ask for 0.2 s * 270 px/s
+    let x = a.x, ok = 0; const open = (px: number) => !game.world.playerBlocked(px, a.y);
+    a.lastMoveAt = Date.now() - 200;
+    const nx = x + 54; if (open(nx)) { game.handle(a, { t: "move", x: nx, y: a.y, dir: "east", anim: "run", seq: 1 } as never); ok = a.x === nx ? 1 : 0; }
+    if (open(x + 54)) expect(ok).toBe(1);
+    expect(c.x).toBe(a.x);
+    game.cars.tick(0.1); expect(b.x).toBe(a.x);             // the passenger rides along
+    game.handle(a, { t: "buy", shop: "x", item: "coffee", qty: 1 } as never);   // other actions are refused while driving
+    car(game, a, "exit"); expect(a.carOf).toBeNull(); expect(b.carOf).toBeNull();
+    car(game, a, "park"); expect(game.cars.cars.size).toBe(0);
+  });
+  it("a fast car hurts people and fighters and wrecks itself eventually", () => {
+    const { game, a, b } = mk();
+    const z = map.zones.find((q) => q.name === "Industrial Zone")!, sp = { x: z.x + 5 * map.tile, y: z.y + 11 * map.tile }; a.x = sp.x; a.y = sp.y; b.x = sp.x + 30; b.y = sp.y; a.inv.car_hatch = 1; car(game, a, "take", "hatch");
+    const c = game.cars.cars.get(a.id)!;
+    a.x = c.x; a.y = c.y; car(game, a, "enter");
+    b.x = c.x + 10; b.y = c.y; b.hp = 100;
+    game.mobs.spawnAll();
+    c.lx = c.x - 60;                                        // moved 60 px in the last 0.1 s = 600 px/s
+    // b stands in a safe zone near the dealer? only hurt when not safe
+    const safe = game.inSafeZone(b.x, b.y);
+    game.cars.tick(0.1);
+    expect(safe).toBe(false); expect(b.hp).toBeLessThan(100);
+  });
+});

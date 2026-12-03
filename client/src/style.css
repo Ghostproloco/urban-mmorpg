@@ -619,3 +619,12 @@ body.decorating .chat, body.decorating #chat { opacity: .35; }
 .admin-phead small { color: #cdb2e6; }
 .admin-toggle { padding: 9px 14px; min-height: 40px; }
 body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px; } .admin-rail { gap: 4px; }
+
+/* cars */
+.car-row { align-items: center; }
+.car-pic { flex: none; width: 92px; height: 48px; display: flex; align-items: center; justify-content: center; background: #1a2536; border: 2px solid #34485f; border-radius: 8px; }
+.car-pic canvas { width: 84px; height: auto; image-rendering: pixelated; }
+.car-stats { position: relative; height: 9px; margin-top: 4px; background: #0d1522; border-radius: 5px; overflow: hidden; }
+.car-stats i { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #ff8a3d); }
+.car-stats.hp i { background: linear-gradient(90deg, #6be4c4, #3a9bff); }
+.car-stats em { position: absolute; left: 5px; top: -2px; font-size: 8px; font-style: normal; font-weight: 900; letter-spacing: .1em; color: #fff; text-shadow: 0 1px 2px #000; }

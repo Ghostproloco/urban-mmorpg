@@ -1,9 +1,10 @@
 import { showHelp } from "./Help";
-import { CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
 import { renderHome, type HomeCtx } from "./HomeUi";
+import { carArt } from "../char/CarArt";
 function el(tag: string, cls = "", text = ""): HTMLElement {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -13,7 +14,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "contracts" | "gps" | "garage" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -32,6 +33,10 @@ export class Menu {
   onLogout: () => void = () => {};
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
+  /** garage: ask the server to take out / park / leave a car; state of my car */
+  onCar: (op: "take" | "park" | "exit", id?: string) => void = () => {};
+  carState: () => { active: string | null; role: "driver" | "passenger" | null } = () => ({ active: null, role: null });
+  refreshGarage() { if (this.isOpen() && this.tab === "garage") this.show("garage"); }
   /** state for the "My home" app, filled by the game scene */
   homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, outside: false, send: () => {}, decorate: () => {}, close: () => {}, exterior: () => null, piece: () => ({ url: "", w: 0, h: 0 }) });
   refreshHome() { if (this.isOpen() && this.tab === "house") this.show("house"); }
@@ -237,8 +242,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Daily contracts", gps: "City GPS", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { contracts: "trophy", gps: "friends", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -251,11 +256,28 @@ export class Menu {
       const contracts=el("button","phone-app","Daily contracts");contracts.onclick=()=>this.show("contracts");grid.append(contracts);
       const prof=el("button","phone-app"); prof.innerHTML=`${ic("star")}<span>My profile</span>`; prof.onclick=()=>{ this.toggle(false); this.onProfile(); }; grid.insertBefore(prof, grid.firstChild);
       const house=el("button","phone-app"); house.innerHTML=`${ic("house")}<span>My home</span>`; house.onclick=()=>this.show("house"); grid.append(house);
+      const garage=el("button","phone-app"); garage.innerHTML=`${ic("bag")}<span>Garage</span>`; garage.onclick=()=>this.show("garage"); grid.append(garage);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       const out=el("button","phone-app logout-app"); out.innerHTML=`${ic("gear")}<span>Log out</span>`;
       out.onclick=()=>{ if (confirm("Log out of this account on this device?")) this.onLogout(); }; grid.append(out);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "garage") {
+      this.body.replaceChildren();
+      const st = this.carState(), inv = this.inv();
+      const owned = CAR_MODELS.filter((m) => (inv[`car_${m.id}`] ?? 0) > 0);
+      this.body.append(el("p", "muted", "Your cars live in the garage. Take one out on the street, walk up to it and press the hand button to get in. Friends can ride along as passengers."));
+      if (st.role) { const x = el("button", "ui-btn red", "Get out of the car"); x.onclick = () => { this.onCar("exit"); this.toggle(false); }; this.body.append(x); }
+      if (!owned.length) this.body.append(el("p", "house-intro", "You have no cars yet. Visit the Car Dealership (harbor front)."));
+      for (const m of owned) {
+        const row = el("div", "shop-row car-row"), pic = el("div", "car-pic");
+        void carArt(m.id).then((c) => { c.className = "car-canvas"; pic.append(c.cloneNode(false) as HTMLCanvasElement); const cc = pic.lastChild as HTMLCanvasElement; cc.getContext("2d")!.drawImage(c, 0, 0); });
+        const info = el("div", "shop-info"); info.append(el("b", "", m.name), el("span", "muted", `Top speed ${Math.round(m.speed / 4)} km/h · ${m.hp} HP`));
+        const out = st.active === m.id;
+        const b = el("button", "ui-btn small " + (out ? "" : "yellow"), out ? "Park it" : "Take out");
+        b.onclick = () => { this.onCar(out ? "park" : "take", m.id); if (!out) this.toggle(false); };
+        row.append(pic, info, b); this.body.append(row);
+      }
     } else if (t === "house") {
       renderHome(this.body, this.homeCtx());
     } else if(t === "contracts") {

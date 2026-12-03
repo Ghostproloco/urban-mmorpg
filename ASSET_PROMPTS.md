@@ -209,3 +209,11 @@ La primera vez ChatGPT repitió las poses de andar (adjuntar la hoja anterior ha
 - **2B** → `raw/parts_body_combat_b.png`: golpe, estocada, apuntar, recargar.
 Los textos exactos están en el historial de la conversación; la idea: describir la ropa con palabras, numerar las filas y decir "DO NOT copy its poses".
 Comprobación rápida de que salió bien: figuras sentadas ≈100 px de alto y tumbadas más anchas que altas (en una hoja de 887x1774), no todas ≈170.
+
+## 20. Coches conducibles (imágenes que faltan)
+Ahora mismo **todos los coches reutilizan el sprite del tráfico** (`assets/jobs/car.png`, vista lateral) recoloreado por código (`client/src/char/CarArt.ts`). Para que se vean de verdad distintos y giren hacia arriba/abajo, pide esto a ChatGPT (una imagen por modelo, 6 en total; después me las subes):
+```
+Pixel-art game asset sheet, transparent background, original design (NO real brands, logos, badges or license plates). One car model drawn in a 3/4 top-down city-game view, 4 directions in a single row: facing right, facing down (towards the camera), facing left, facing up (away). Each frame 160x100 px, same scale and ground line in every frame, soft contact shadow under the car, 1px dark outline, flat cartoon shading, headlights and brake lights visible. Wheels as SEPARATE small round sprites below the sheet (one wheel, 24x24) so they can spin. Car model: [CITY HATCH: small white 3-door hatchback | FAMILY SEDAN: red four-door sedan | WORK PICKUP: green pickup with an open bed | STREET SPORT: yellow low two-door sport car | NIGHT MUSCLE: matte black wide muscle coupe with a hood scoop | NEON SUPER: purple low supercar with glowing neon underlights]. Same pixel density as the rest of the city art.
+```
+Extra opcionales (después): una imagen de **llantas** (4 diseños, 24x24), **pinturas** (mismo coche en 8 colores) y **banderas de carrera** (meta, cuenta atrás 3-2-1).
+Cuando estén, construyo: sprites por dirección en `CarLayer` (hoy solo izquierda/derecha), ruedas que giran, y la tienda de pintura/llantas.
