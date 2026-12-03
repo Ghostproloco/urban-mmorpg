@@ -89,13 +89,13 @@ triggers), spawns, zones (safe zones) and interior rooms. Edit `shared/src/city.
 `npm run map`; a test fails if the committed map is out of date.
 
 ## Map editor (admins)
-Press **F2** (or the gear button) as an admin. Paint ground tiles, place and erase objects, undo/redo, export/import JSON.
+Press **F2** (or open City > Account > Administration > World) as an admin. Paint ground tiles, place and erase objects, undo/redo, export/import JSON.
 Every operation is validated by the server and broadcast to all players. Edited maps are saved to `server/data/maps/city.json`
 (`MAP_FILE`) and served at `/api/map`. Delete that file to go back to the generated map.
 
 ## Player profiles
 
-Tap your own character, another visible character, or **PROFILE** to see a player's kills, deaths,
+Tap your own character, another visible character, or **City > My profile** to see a player's kills, deaths,
 time played, gang tag and join date. Registered accounts keep their statistics in PostgreSQL or
 the development JSON store; guest statistics last until disconnect. The server supplies all
 statistics and only answers requests for players in your vicinity.
@@ -108,3 +108,20 @@ statistics and only answers requests for players in your vicinity.
 ## Status
 
 See `NOTAS.md` for what is implemented, how it was tested, and what is pending.
+
+
+## Urban Field interface and special arsenal
+
+Safari's visible viewport controls the game canvas and HUD, including when browser bars resize.
+Health and city tools stay at the top; two weapon shortcuts, reload, movement and directional attack
+stay at the bottom. The map opens on demand. Administration is available in **City > Account**.
+The citizen dossier uses tabs and keeps the character visible while its information column scrolls.
+
+The Southside Armory now sells **BRASA F-40**, **VÍBORA A-12**, **ARCO T-24**,
+**MGL-6** and **CERO K-20**. These use the owner's artwork, four directional weapon views,
+special projectile/impact art, ammunition indicators and original synthesized sounds.
+Damage, firing rate, ammunition and reloads remain server-authoritative. Reloading uses the existing
+magazine system; separate reserve-ammunition purchases are not implemented.
+
+`python3 tools/import_special_weapons.py` rebuilds their transparent sprites from the two
+`raw/special_*.jpg` sheets. It also runs at the end of `npm run assets`.
