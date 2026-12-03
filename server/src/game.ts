@@ -3,7 +3,7 @@ import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
-  pointInRect, validateMove, cityBase, advanceContract, claimContract,
+  pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
@@ -34,13 +34,15 @@ export class Player {
   tag?: string;
   gangId?: string;
   delivery: { x: number; y: number; label: string; until: number; started: number; minMs: number; reward: number } | null = null;
+  cleanup = false;
+  lastCollect = 0;
   lastEcon = 0;
   constructor(public id: string, public name: string, public look: Appearance, public conn: Conn, x: number, y: number, public userId: string | null) {
     this.x = x; this.y = y;
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    scale: this.adminScale, weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -154,6 +156,7 @@ export class Game {
         p.money+=reward;this.wallet(p,reward);this.save(p);
         return p.conn.send({t:"notice",text:`Contract complete! +$${reward}`});
       }
+      case "selltrash": return this.sellTrash(p);
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
@@ -290,13 +293,30 @@ export class Game {
   private onCollect(p: Player, id: unknown) {
     const item = typeof id === "number" ? this.pickups.get(id) : undefined;
     if (!item || p.deadUntil || Math.hypot(item.x - p.x, item.y - p.y) > PICKUP_RANGE) return;
+    if(p.delivery && p.delivery.until>Date.now()) return p.conn.send({t:"notice",text:"Finish your pizza delivery first."});
+    if(p.delivery) p.delivery=null;
+    if(Date.now()-p.lastCollect<450) return;
+    if((p.inv.trash_bag??0)>=TRASH_CAPACITY) return p.conn.send({t:"notice",text:"Trash bag full! Sell it at the Recycling Depot."});
+    if(!p.inv.trash_bag && invCount(p.inv)>=BAG_SLOTS) return p.conn.send({t:"notice",text:"Your backpack is full."});
+    p.lastCollect=Date.now();p.cleanup=true;
     this.pickups.delete(item.id);
+    p.inv.trash_bag=(p.inv.trash_bag??0)+1;
     if(p.userId) advanceContract(p.inv,"cleanup");
-    p.money += TRASH_REWARD;
-    this.wallet(p, TRASH_REWARD);
+    this.wallet(p);
+    this.save(p);
     this.broadcast({ t: "pickup_gone", id: item.id, by: p.id });
     const t = setTimeout(() => this.spawnTrash(), TRASH_RESPAWN_MS);
     this.timers.push(t);
+  }
+
+  private sellTrash(p: Player) {
+    const depot=recyclingPoint(this.map);
+    if(!depot || p.deadUntil || Math.hypot(p.x-depot.x,p.y-depot.y)>100 || this.econThrottle(p)) return;
+    const count=Math.max(0,Math.floor(p.inv.trash_bag??0));
+    if(!count) return p.conn.send({t:"notice",text:"Collect street trash with your trash picker, then bring it here."});
+    delete p.inv.trash_bag;p.cleanup=false;p.money+=count*TRASH_REWARD;
+    this.wallet(p,count*TRASH_REWARD);this.save(p);
+    p.conn.send({t:"notice",text:`Recycled ${count} bags: +$${count*TRASH_REWARD}`});
   }
 
   private onBuy(p: Player, shopId: unknown, itemId: unknown, qty: unknown) {
@@ -337,7 +357,7 @@ export class Game {
   private onUse(p: Player, itemId: unknown) {
     if (this.econThrottle(p)) return;
     const def = typeof itemId === "string" ? ITEMS[itemId] : undefined;
-    if (!def || !(p.inv[def.id] > 0) || p.deadUntil) return;
+    if (!def || !def.heal || !(p.inv[def.id] > 0) || p.deadUntil) return;
     if (def.heal && p.hp >= MAX_HP) return p.conn.send({ t: "notice", text: "You are already at full health." });
     p.inv[def.id]--;
     if (!p.inv[def.id]) delete p.inv[def.id];
@@ -348,7 +368,7 @@ export class Game {
 
   private onJob(p: Player, shopId: unknown) {
     const shop = this.nearShop(p, shopId);
-    if (!shop || shop.kind !== "food") return;
+    if (!shop || shop.kind !== "food" || p.deadUntil) return;
     if (p.delivery && p.delivery.until > Date.now()) return p.conn.send({ t: "notice", text: "Finish your current delivery first." });
     const homes = this.map.doors.filter((d) => d.id.startsWith("door_") && (d.label === "House" || d.label === "Apartments"));
     const cands = homes.filter((d) => Math.hypot(d.rect.x - p.x, d.rect.y - p.y) > 600);
@@ -361,6 +381,7 @@ export class Game {
     const tiles = Math.hypot(x - fx, y - fy) / this.map.tile;
     const reward = Math.round(DELIVERY_BASE + tiles * DELIVERY_PER_TILE);
     const now = Date.now();
+    p.cleanup=false;
     p.delivery = { x, y, label: "Pizza delivery", until: now + DELIVERY_TIME_MS, started: now,
       minMs: (tiles * this.map.tile / RUN_SPEED) * 1000 * 0.6, reward };
     p.conn.send({ t: "job", target: { x, y, label: "Deliver the pizza" }, until: p.delivery.until, reward });
@@ -432,7 +453,8 @@ export class Game {
       if (p.weapons.includes(w.id) || p.money < w.price) return;
       p.money -= w.price; p.weapons.push(w.id);
       this.wallet(p); this.arsenal(p); this.save(p);
-    } else if (op === "equip" && p.weapons.includes(w.id) && p.equipped !== w.id) {
+    } else if (op === "equip" && p.weapons.includes(w.id) ) {
+      p.cleanup=false;
       p.equipped = w.id; p.reloadUntil = 0;        // switching cancels a reload; each gun keeps its own ammo
       this.arsenal(p); this.save(p);
     }
@@ -441,6 +463,8 @@ export class Game {
   private onAttack(p: Player) {
     const now = Date.now();
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
+    if(p.delivery && p.delivery.until<=now) p.delivery=null;
+    if (p.delivery || p.cleanup) return;
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     p.lastPunch = now;

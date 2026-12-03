@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, applyOps, WEAPONS, cityBase,
+  type Pickup, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
+import { CityMotion } from "../world/CityMotion";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { Hud } from "../ui/Hud";
@@ -27,6 +28,7 @@ export class WorldScene extends Phaser.Scene {
   private chars!: CharMeta;
   private world!: CollisionWorld;
   private renderer_!: WorldRenderer;
+  private cityMotion!: CityMotion;
   private player!: Character;
   private controls!: Controls;
   private hud!: Hud;
@@ -76,6 +78,7 @@ export class WorldScene extends Phaser.Scene {
     this.world = new CollisionWorld(this.map, this.meta);
     this.renderer_ = new WorldRenderer(this, this.map, this.meta);
     this.renderer_.build();
+    this.cityMotion=new CityMotion(this,this.map);
 
     const spawn = this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)];
     this.player = new Character(this, spawn.x, spawn.y, session.name, session.look, this.chars, true);
@@ -127,6 +130,7 @@ export class WorldScene extends Phaser.Scene {
     document.getElementById("hud")!.append(this.gpsLabel);
     this.menu.destinations=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
     const base=cityBase(this.map,this.world);if(base)this.menu.destinations.unshift({name:"Industrial Base",...base});
+    const depot=recyclingPoint(this.map);if(depot)this.menu.destinations.unshift({name:"Recycling Depot",...depot});
     this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
@@ -260,6 +264,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildCityLife() {
+    const depot=recyclingPoint(this.map);
+    if(depot){
+      this.add.text(depot.x,depot.y-112,"RECYCLING DEPOT\n$15 / bag",{fontSize:"12px",color:"#b7ffe0",backgroundColor:"#15372b",align:"center",padding:{x:6,y:4}}).setOrigin(.5).setDepth(depot.y+1);
+    }
     const point = cityBase(this.map, this.world);
     if (point) {
       const pad = this.add.ellipse(0, 0, 106, 50, 0x1b2f3e, 0.65).setStrokeStyle(3, 0x70deba);
@@ -408,6 +416,8 @@ export class WorldScene extends Phaser.Scene {
       case "pickups": for (const p of this.pickups.values()) p.img.destroy(); this.pickups.clear(); for (const it of m.items) this.addPickup(it); break;
       case "pickup_new": this.addPickup(m.item); break;
       case "pickup_gone": {
+        const collector=m.by===this.myId?this.player:this.remotes.get(m.by)?.ch;
+        if(collector){collector.carry="trashpick";collector.playAttack("thrust");}
         const p = this.pickups.get(m.id);
         if (p) { this.tweens.add({ targets: p.img, y: p.img.y - 24, alpha: 0, duration: 250, onComplete: () => p.img.destroy() }); this.pickups.delete(m.id); }
         break;
@@ -445,6 +455,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private syncSelf(p: SnapPlayer) {
+    this.player.carry=p.carry;
     this.player.hp = p.hp;
     if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
   }
@@ -457,6 +468,7 @@ export class WorldScene extends Phaser.Scene {
       this.remotes.set(p.id, r);
     }
     r.tx = p.x; r.ty = p.y;
+    r.ch.carry=p.carry;
     r.ch.hp = p.hp; r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists");
     r.ch.reloading = !!p.reloading;
@@ -489,6 +501,7 @@ export class WorldScene extends Phaser.Scene {
       this.gpsLabel.textContent=`GPS · ${this.gps.name} · ${Math.round(distance/this.map.tile)} m · ×`;
       if(distance<55){this.hud.addChat("",`Arrived: ${this.gps.name}`,true);this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;}
     }
+    this.cityMotion.update(Date.now()+this.serverTimeOffset);
     this.updateDayNight();
     this.hud.drawMinimap(this.player.x, this.player.y, [...this.remotes.values()].map((r) => r.ch));
   }
@@ -522,7 +535,7 @@ export class WorldScene extends Phaser.Scene {
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
         else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
       } else if (this.sitting) anim = "sit";
-      if (this.controls.consume("attack") && !this.sitting) {
+      if (this.controls.consume("attack") && !this.sitting && !p.carry) {
         const w = WEAPONS[p.weapon] ?? WEAPONS.fists, now = Date.now();
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z));
@@ -541,10 +554,13 @@ export class WorldScene extends Phaser.Scene {
     const shop = this.map.shops?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < SHOP_RANGE) ?? null;
     const bench = this.nearestBench(p.x, p.y, 56);
     const npc = this.npcs.find((n) => Math.hypot(n.x - p.x, n.y - p.y) < SHOP_RANGE) ?? null;
-    const prompt = deliver ? "Deliver the pizza" : door ? door.label : pick ? `Pick up trash +$${TRASH_REWARD}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const depot=recyclingPoint(this.map);
+    const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
+    const prompt = atDepot ? `Recycling Depot · sell ${this.inv.trash_bag??0} bags · $${(this.inv.trash_bag??0)*TRASH_REWARD}` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("interact") && !this.dead) {
-      if (deliver) this.net.send({ t: "deliver" });
+      if (atDepot) this.net.send({t:"selltrash"});
+      else if (deliver) this.net.send({ t: "deliver" });
       else if (door) {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
         else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
@@ -598,6 +614,7 @@ export class WorldScene extends Phaser.Scene {
     this.job?.marker.destroy();
     this.job = null;
     this.hud.jobTarget = null;
+    this.player.carry=j?"pizza":undefined;
     if (!j) { this.hud.setJob(null); return; }
     const ring = this.add.ellipse(0, 0, 54, 20, 0xffd166, 0.25).setStrokeStyle(2, 0xffd166);
     const pin = this.add.image(0, -70, "item_icon_pizza").setScale(0.9);

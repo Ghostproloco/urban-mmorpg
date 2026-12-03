@@ -28,7 +28,7 @@ describe("daily contracts",()=>{
     const p=new Player("contract",user.name,user.look,{send:m=>messages.push(m),close:()=>{}},map.spawns[0].x,map.spawns[0].y,user.id);
     game.join(p);
     game.handle(p,{t:"collect",id:-1});expect(contractStatus(p.inv,"cleanup").progress).toBe(0);
-    for(let i=0;i<5;i++){game.pickups.set(10000+i,{id:10000+i,x:p.x,y:p.y});game.handle(p,{t:"collect",id:10000+i});}
+    for(let i=0;i<5;i++){p.lastCollect=0;game.pickups.set(10000+i,{id:10000+i,x:p.x,y:p.y});game.handle(p,{t:"collect",id:10000+i});}
     expect(contractStatus(p.inv,"cleanup").progress).toBe(5);
     const balance=p.money;
     game.handle(p,{t:"contract",id:"cleanup"});expect(p.money).toBe(balance+100);

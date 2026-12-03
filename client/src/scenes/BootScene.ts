@@ -37,6 +37,7 @@ export class BootScene extends Phaser.Scene {
       { frameWidth: chars.body.frameWidth, frameHeight: chars.body.frameHeight });
     for (const h of chars.head.list) this.load.spritesheet(`head_${h}`, BASE + `characters/head_${h}.png`,
       { frameWidth: chars.head.frameWidth, frameHeight: chars.head.frameHeight });
+    for(const id of ["pizza_box","trashpick","car","wheel"]) this.load.image(`job_${id}`,`assets/jobs/${id}.png`);
     this.load.image("bullet", "assets/weapons/bullet.png");
     this.load.image("ui_bubble", "assets/ui/bubble.png");
     for (const id of Object.keys(WEAPONS).filter((k) => k !== "fists")) this.load.image(`wp_${id}`, `assets/weapons/${id}.png`);
