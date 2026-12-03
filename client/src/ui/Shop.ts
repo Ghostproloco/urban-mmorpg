@@ -94,7 +94,7 @@ export class ShopWindow {
         <div class="outfit-pick">
           <div class="picker"><button data-p="head" data-s="-1">‹</button><span>Head <b data-l="head"></b></span><button data-p="head" data-s="1">›</button></div>
           <div class="picker"><button data-p="body" data-s="-1">‹</button><span>Outfit <b data-l="body"></b></span><button data-p="body" data-s="1">›</button></div>
-          <button class="ui-btn yellow" data-outfit data-price="${OUTFIT_PRICE}">Buy look · $${OUTFIT_PRICE}</button>
+          <button class="ui-btn yellow" data-outfit data-price="${OUTFIT_PRICE}">Buy / equip · $${OUTFIT_PRICE} new</button>
         </div>
       </div>`;
     const lab = () => {
@@ -107,6 +107,12 @@ export class ShopWindow {
       lab();
     }));
     this.body.querySelector("[data-outfit]")!.addEventListener("click", () => this.onOutfit(s.id, this.look));
+    const catalog=document.createElement("div"); catalog.className="outfit-catalog";
+    for (const body of this.chars.body) {
+      const button=document.createElement("button"); button.textContent=body.replaceAll("_", " ");
+      button.onclick=()=>{this.look={...this.look,body};lab();}; catalog.append(button);
+    }
+    this.body.querySelector(".outfit-pick")!.append(catalog);
     lab();
     this.updateMoney();
     const cv = this.body.querySelector("canvas")!;

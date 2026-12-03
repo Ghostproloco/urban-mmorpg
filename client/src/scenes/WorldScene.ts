@@ -58,6 +58,7 @@ export class WorldScene extends Phaser.Scene {
   private serverTimeOffset = 0;
   private dead = false;
   private sitting = false;
+  private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
   private baseTitle?: Phaser.GameObjects.Text;
   private baseRing?: Phaser.GameObjects.Arc;
   private npcs: { ch: Character; x: number; y: number; line: string }[] = [];
@@ -117,6 +118,7 @@ export class WorldScene extends Phaser.Scene {
         .sort((a, b) => Math.abs(a.ch.x - pt.x) - Math.abs(b.ch.x - pt.x))[0];
       if (hit?.id && this.net.online) this.net.send({ t: "profile", id: hit.id });
     });
+    this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;
     this.menu.weapons = () => this.myArsenal;
@@ -281,10 +283,18 @@ export class WorldScene extends Phaser.Scene {
         document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now();
         this.applySelf(m.you);
+        if (this.admin && !document.querySelector(".admin-tools")) {
+          const tools = document.createElement("div"); tools.className="admin-tools";
+          for (const [label, command] of [["Walls", "/noclip"],["Fast", "/speed 3"],["Small", "/size 0.45"],["Large", "/size 1.3"],["Heal", "/heal"],["Reset", "/normal"]]) {
+            const b=document.createElement("button"); b.textContent=label; b.onclick=()=>this.net.send({t:"chat",text:command}); tools.append(b);
+          }
+          document.getElementById("hud")!.append(tools);
+        }
         this.hud.addChat("", `Connected as ${m.you.name}.`, true);
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
+      case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); break;
       case "arsenal": {
         this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
@@ -305,9 +315,12 @@ export class WorldScene extends Phaser.Scene {
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
-          const g = this.add.graphics().setDepth(1_000_025);
-          g.lineStyle(m.weapon === "laser" ? 3 : 2, m.weapon === "laser" ? 0x7dffe8 : 0xffe6a1, 0.9).lineBetween(sx, sy, m.endX, m.endY - 22);
-          this.tweens.add({ targets: g, alpha: 0, duration: m.weapon === "laser" ? 160 : 90, onComplete: () => g.destroy() });
+          const ex = m.endX, ey = m.endY - 22;
+          const bullet = this.add.image(sx, sy, "bullet").setDisplaySize(16, 6).setDepth(1_000_025)
+            .setRotation(Math.atan2(ey - sy, ex - sx));
+          this.tweens.add({ targets: bullet, x: ex, y: ey, duration: Math.max(70, Math.hypot(ex - sx, ey - sy) / 650 * 1000),
+            onComplete: () => { bullet.destroy(); const spark = this.add.circle(ex, ey, 3, 0xffd166).setDepth(1_000_025);
+              this.tweens.add({ targets: spark, alpha: 0, duration: 130, onComplete: () => spark.destroy() }); } });
         }
         break;
       }
@@ -424,7 +437,7 @@ export class WorldScene extends Phaser.Scene {
       this.remotes.set(p.id, r);
     }
     r.tx = p.x; r.ty = p.y;
-    r.ch.hp = p.hp;
+    r.ch.hp = p.hp; r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists");
     r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
@@ -473,8 +486,10 @@ export class WorldScene extends Phaser.Scene {
       if (v.x || v.y) {
         this.sitting = false;
         const run = this.controls.running();
-        const speed = run ? RUN_SPEED : WALK_SPEED;
-        const next = this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
+        const speed = (run ? RUN_SPEED : WALK_SPEED) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
+        const next = this.admin && this.adminPowers.noclip
+          ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
+          : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
         p.setPosition(next.x, next.y);
         anim = run ? "run" : "walk";
         // pick the facing from the dominant axis; keep current facing on exact diagonals

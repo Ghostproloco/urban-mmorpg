@@ -39,10 +39,11 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
-  tag?: string; weapon?: string; reloading?: boolean;
+  tag?: string; weapon?: string; reloading?: boolean; scale?: number;
 }
 
 export type ServerMsg =
+  | { t: "adminstate"; noclip: boolean; speed: number; scale: number }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }

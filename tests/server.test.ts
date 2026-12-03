@@ -387,3 +387,20 @@ describe("friends, blocks, PMs and gangs", () => {
     expect(c.got.some((m) => m.t === "notice" && /account/.test(m.text))).toBe(true);
   });
 });
+
+
+describe("staff powers", () => {
+  it("rejects staff commands from players and clamps admin changes", () => {
+    const game=new Game(map,meta,new FileStore("/tmp/urban-admin-test.json"));
+    const c=fakeConn(), spawn=map.spawns[0];
+    const p=new Player("stafftest","StaffTest",{head:"default",body:"default"},c,spawn.x,spawn.y,null);
+    game.join(p); game.handle(p,{t:"chat",text:"/noclip"});
+    expect(p.noclip).toBe(false);
+    p.admin=true; p.lastChat=0; game.handle(p,{t:"chat",text:"/noclip"});
+    expect(p.noclip).toBe(true);
+    p.lastChat=0; game.handle(p,{t:"chat",text:"/speed 999"}); expect(p.adminSpeed).toBe(4);
+    p.lastChat=0; game.handle(p,{t:"chat",text:"/size 0.01"}); expect(p.adminScale).toBe(0.35);
+    p.lastChat=0; game.handle(p,{t:"chat",text:"/normal"});
+    expect(p.noclip).toBe(false); expect(p.adminSpeed).toBe(1); expect(p.adminScale).toBe(0.72);
+  });
+});

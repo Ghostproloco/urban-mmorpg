@@ -114,8 +114,8 @@ export class Held {
         pose = "grip_h"; otherPose = "cup"; break;
       }
       default: {                                               // hold: follows the body bob
-        const h = A("idle").h;
-        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A("idle").s;
+        const h = A(gun ? "aim" : "idle").h;
+        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(gun ? "aim" : "idle").s; otherPose = gun ? "cup" : null;
         angle = (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"];
       }
     }
@@ -123,6 +123,8 @@ export class Held {
     // weapon sprite: for west the sprite is mirrored and the angle reflected
     const screen = mirror ? 180 - angle : angle;
     if (armed) {
+      const meta = this.meta[i.weapon];
+      this.weapon.setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
       this.weapon.setVisible(true).setScale(WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
         .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
     } else this.weapon.setVisible(false);

@@ -144,6 +144,7 @@ export class Character extends Phaser.GameObjects.Container {
     } else if (this.reloading && this.weapon !== "fists" && this.anim === "idle") { a = "reload"; mode = "reload"; }
     else if (now < this.hurtUntil && (this.anim === "idle" || this.anim === "walk" || this.anim === "run")) a = "hit";
     else a = this.anim;
+    if (this.anim === "idle" && WEAPONS[this.weapon]?.kind === "gun" && a === "idle") a = "aim";
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;

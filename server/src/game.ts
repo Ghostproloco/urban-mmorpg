@@ -29,6 +29,7 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
+  noclip = false; adminSpeed = 1; adminScale = 0.72;
   inv: Record<string, number> = {};
   tag?: string;
   gangId?: string;
@@ -39,7 +40,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
+    scale: this.adminScale, weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -166,7 +167,10 @@ export class Game {
     if (p.deadUntil) return;
     const now = Date.now();
     const dt = now - p.lastMoveAt;
-    const check = validateMove(this.world, p.x, p.y, m.x, m.y, dt);
+    const boost = p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1;
+    const check = p.admin && p.noclip
+      ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
+      : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
     p.lastMoveAt = now;
     if (!check.ok) {
       p.strikes++;
@@ -193,6 +197,13 @@ export class Game {
 
   /** Admin commands. Permission is checked on the server, never trusted from the client. */
   private command(p: Player, args: string[]) {
+    if (args[0] === "daily") {
+      if (!p.userId) return p.conn.send({t:"notice",text:"Register an account to collect daily rewards."});
+      const day=Math.floor(Date.now()/86400000);
+      if ((p.inv.daily_claim ?? 0) >= day) return p.conn.send({t:"notice",text:"Today's reward has already been claimed."});
+      p.inv.daily_claim=day; p.money+=75; this.wallet(p,75); this.save(p);
+      return p.conn.send({t:"notice",text:"Daily reward: +$75. Come back tomorrow!"});
+    }
     const allowed = p.admin;
     if (!allowed) return p.conn.send({ t: "notice", text: "Unknown command." });
     const [cmd, a, b] = args;
@@ -210,6 +221,17 @@ export class Game {
           const x = z.x + z.w / 2 + Math.cos(k / 16 * Math.PI * 2) * r, y = z.y + z.h / 2 + Math.sin(k / 16 * Math.PI * 2) * r;
           if (!this.world.playerBlocked(x, y)) return tp(x, y);
         }
+        break;
+      }
+      case "noclip": case "speed": case "size": case "normal": {
+        if (cmd === "noclip") {
+          if (p.noclip && this.world.playerBlocked(p.x,p.y)) { const s=this.spawnPoint(); tp(s.x,s.y); }
+          p.noclip = !p.noclip;
+        }
+        if (cmd === "speed" && Number.isFinite(+a)) p.adminSpeed = Math.max(1,Math.min(4,+a));
+        if (cmd === "size" && Number.isFinite(+a)) p.adminScale = Math.max(0.35,Math.min(1.8,+a));
+        if (cmd === "normal") { p.noclip=false; p.adminSpeed=1; p.adminScale=0.72; if(this.world.playerBlocked(p.x,p.y)){const s=this.spawnPoint();tp(s.x,s.y);} }
+        p.conn.send({ t:"adminstate", noclip:p.noclip, speed:p.adminSpeed, scale:p.adminScale });
         break;
       }
       case "where": p.conn.send({ t: "notice", text: `x=${Math.round(p.x)} y=${Math.round(p.y)}` }); break;
@@ -289,8 +311,10 @@ export class Game {
     if ((!free && (!shop || shop.kind !== "clothes")) || typeof l.head !== "string" || typeof l.body !== "string"
       || !this.looks.head.includes(l.head) || !this.looks.body.includes(l.body)) return;
     if (l.head === p.look.head && l.body === p.look.body) return;
-    if (!free && p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
-    if (!free) p.money -= OUTFIT_PRICE;
+    const owned = l.body === "default" || (p.inv[`outfit_${l.body}`] ?? 0) > 0;
+    if (free && !owned && !p.admin) return p.conn.send({t:"notice",text:"Buy this outfit at the Clothing Store first."});
+    if (!free && !owned && p.money < OUTFIT_PRICE) return p.conn.send({ t: "notice", text: `A new look costs $${OUTFIT_PRICE}.` });
+    if (!free && !owned) { p.money -= OUTFIT_PRICE; p.inv[`outfit_${l.body}`] = 1; }
     p.look = { head: l.head, body: l.body };
     this.wallet(p);
     this.broadcastNear(p.x, p.y, { t: "look", id: p.id, look: p.look });

@@ -29,6 +29,7 @@ export class Menu {
   onSettings: (s: Settings) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   onLogout: () => void = () => {};
+  onDaily: () => void = () => {};
   /** data providers filled by the game scene */
   money = () => 0;
   inv = (): Record<string, number> => ({});
@@ -239,6 +240,7 @@ export class Menu {
         const app = el("button", "phone-app"); app.innerHTML = `${ic(icon)}<span>${name}</span>`;
         app.addEventListener("click", () => this.show(tab)); grid.append(app);
       }
+      const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
     } else if (t === "bag") {
       this.body.innerHTML = `
