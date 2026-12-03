@@ -3,7 +3,7 @@ import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
-  pointInRect, validateMove, cityBase,
+  pointInRect, validateMove, cityBase, advanceContract, claimContract,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
@@ -147,6 +147,13 @@ export class Game {
   handle(p: Player, m: ClientMsg) {
     if (--p.tokens < 0) { if (p.tokens < -40) p.conn.close(4001, "rate limit"); return; }
     switch (m.t) {
+      case "contract": {
+        if(!p.userId || this.econThrottle(p)) return;
+        const reward=claimContract(p.inv,m.id);
+        if(!reward) return p.conn.send({t:"notice",text:"Contract not complete, or already claimed today."});
+        p.money+=reward;this.wallet(p,reward);this.save(p);
+        return p.conn.send({t:"notice",text:`Contract complete! +$${reward}`});
+      }
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
@@ -284,6 +291,7 @@ export class Game {
     const item = typeof id === "number" ? this.pickups.get(id) : undefined;
     if (!item || p.deadUntil || Math.hypot(item.x - p.x, item.y - p.y) > PICKUP_RANGE) return;
     this.pickups.delete(item.id);
+    if(p.userId) advanceContract(p.inv,"cleanup");
     p.money += TRASH_REWARD;
     this.wallet(p, TRASH_REWARD);
     this.broadcast({ t: "pickup_gone", id: item.id, by: p.id });
@@ -366,6 +374,7 @@ export class Game {
     if (Math.hypot(d.x - p.x, d.y - p.y) > DELIVERY_RANGE) return;
     if (now - d.started < d.minMs) return p.conn.send({ t: "notice", text: "That was suspiciously fast..." });
     p.delivery = null;
+    if(p.userId) advanceContract(p.inv,"courier");
     p.money += d.reward;
     this.wallet(p, d.reward);
     p.conn.send({ t: "job", target: null });
@@ -537,6 +546,7 @@ export class Game {
       this.baseProgress = challenger === this.baseChallenger ? this.baseProgress + 1 : 1;
       this.baseChallenger = challenger;
       if (this.baseProgress >= this.baseRequired) {
+        for(const member of present) if(member.userId && member.gangId===challenger){advanceContract(member.inv,"territory");this.wallet(member);this.save(member);}
         this.baseOwner = challenger;
         this.baseTag = present[0].tag ?? null;
         void this.store.saveBase({ gangId: challenger, tag: this.baseTag ?? "Gang" }).catch((e) => console.error("save base", e));

@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -12,7 +12,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
-type Tab = "gps" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "contracts" | "gps" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true };
@@ -30,6 +30,7 @@ export class Menu {
   onOpenChange: (open: boolean) => void = () => {};
   onLogout: () => void = () => {};
   onDaily: () => void = () => {};
+  onContract: (id:string) => void = () => {};
   /** data providers filled by the game scene */
   money = () => 0;
   inv = (): Record<string, number> => ({});
@@ -214,7 +215,7 @@ export class Menu {
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
-  refresh() { if (this.isOpen() && this.tab === "bag") this.show("bag"); }
+  refresh() { if (this.isOpen() && (this.tab === "bag" || this.tab === "contracts")) this.show(this.tab); }
   /** social data changed: re-render friends / gang tabs if visible */
   setSocial(s: SocialState) {
     this.social = s;
@@ -231,8 +232,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { gps: "City GPS", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { gps: "friends", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { contracts: "Daily contracts", gps: "City GPS", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { contracts: "trophy", gps: "friends", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -242,9 +243,20 @@ export class Menu {
         const app = el("button", "phone-app"); app.innerHTML = `${ic(icon)}<span>${name}</span>`;
         app.addEventListener("click", () => this.show(tab)); grid.append(app);
       }
+      const contracts=el("button","phone-app","Daily contracts");contracts.onclick=()=>this.show("contracts");grid.append(contracts);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if(t === "contracts") {
+      this.body.replaceChildren(el("p","muted","Progress is saved on your account. Resets daily at 00:00 UTC."));
+      if(!this.social?.account){this.body.append(el("p","muted","Register an account to earn and keep contract rewards."));return;}
+      for(const contract of CONTRACTS){
+        const status=contractStatus(this.inv(),contract.id);
+        const card=el("div","contract-card");
+        card.append(el("b","",contract.title),el("p","muted",contract.description),el("p","",`${status.progress}/${contract.target} · $${contract.reward}`));
+        const claim=el("button","ui-btn",status.claimed?"Claimed":status.progress>=contract.target?"Claim reward":"In progress") as HTMLButtonElement;
+        claim.disabled=status.claimed || status.progress<contract.target;claim.onclick=()=>this.onContract(contract.id);card.append(claim);this.body.append(card);
+      }
     } else if (t === "gps") {
       this.body.replaceChildren(el("p","muted","Choose a destination. The minimap marks its entrance."));
       for(const point of this.destinations){
