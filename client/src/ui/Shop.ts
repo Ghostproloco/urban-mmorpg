@@ -14,6 +14,7 @@ export class ShopWindow {
   onJob: (shop: string) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   money = () => 0;
+  inv = (): Record<string,number> => ({});
   onWeapon: (op: "buy" | "equip", id: string) => void = () => {};
   private arsenal: Extract<ServerMsg, { t: "arsenal" }> | null = null;
   setArsenal(a: Extract<ServerMsg, { t: "arsenal" }>) { this.arsenal = a; if (this.isOpen() && this.shop?.kind === "weapons") this.render(); }
@@ -52,7 +53,7 @@ export class ShopWindow {
   }
 
   /** refresh money / buttons after a server update */
-  refresh() { if (this.isOpen()) this.updateMoney(); }
+  refresh() { if (this.isOpen()) { if(this.shop?.kind==="clothes") this.render(); else this.updateMoney(); } }
 
   private updateMoney() {
     this.root.querySelector(".shop-money b")!.textContent = this.money().toLocaleString("en-US");
@@ -97,7 +98,12 @@ export class ShopWindow {
           <button class="ui-btn yellow" data-outfit data-price="${OUTFIT_PRICE}">Buy / equip · $${OUTFIT_PRICE} new</button>
         </div>
       </div>`;
+    const owned=(body:string)=>body==="default" || (this.inv()[`outfit_${body}`]??0)>0;
     const lab = () => {
+      const buy=this.body.querySelector<HTMLButtonElement>("[data-outfit]")!;
+      buy.textContent=owned(this.look.body)?"Equip owned outfit":`Buy outfit · $${OUTFIT_PRICE}`;
+      buy.dataset.price=String(owned(this.look.body)?0:OUTFIT_PRICE);
+      this.updateMoney();
       for (const k of ["head", "body"] as const) this.body.querySelector(`[data-l="${k}"]`)!.textContent =
         `${this.chars[k].indexOf(this.look[k]) + 1}/${this.chars[k].length}`;
     };
@@ -109,7 +115,7 @@ export class ShopWindow {
     this.body.querySelector("[data-outfit]")!.addEventListener("click", () => this.onOutfit(s.id, this.look));
     const catalog=document.createElement("div"); catalog.className="outfit-catalog";
     for (const body of this.chars.body) {
-      const button=document.createElement("button"); button.textContent=body.replaceAll("_", " ");
+      const button=document.createElement("button"); button.textContent=body.replaceAll("_", " ") + (owned(body)?" · Owned":` · $${OUTFIT_PRICE}`);
       button.onclick=()=>{this.look={...this.look,body};lab();}; catalog.append(button);
     }
     this.body.querySelector(".outfit-pick")!.append(catalog);

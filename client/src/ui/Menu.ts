@@ -12,7 +12,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
-type Tab = "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "gps" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true };
@@ -44,6 +44,8 @@ export class Menu {
   onPm: (name: string) => void = () => {};
   nearby = (): string[] => [];
   onlineUrl = "";
+  destinations: { name: string; x: number; y: number }[] = [];
+  onNavigate: (point: {name:string;x:number;y:number} | null) => void = () => {};
 
   constructor() {
     const btn = document.createElement("button");
@@ -229,8 +231,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { gps: "City GPS", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { gps: "friends", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -240,8 +242,16 @@ export class Menu {
         const app = el("button", "phone-app"); app.innerHTML = `${ic(icon)}<span>${name}</span>`;
         app.addEventListener("click", () => this.show(tab)); grid.append(app);
       }
+      const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "gps") {
+      this.body.replaceChildren(el("p","muted","Choose a destination. The minimap marks its entrance."));
+      for(const point of this.destinations){
+        const b=el("button","gps-destination",point.name);
+        b.onclick=()=>{this.onNavigate(point);this.toggle(false);};this.body.append(b);
+      }
+      const clear=el("button","gps-destination","Clear destination");clear.onclick=()=>{this.onNavigate(null);this.toggle(false);};this.body.append(clear);
     } else if (t === "bag") {
       this.body.innerHTML = `
         <div class="bag-money">${ic("cash")} $ <b></b></div>

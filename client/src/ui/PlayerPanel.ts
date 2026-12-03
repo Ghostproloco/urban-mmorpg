@@ -16,6 +16,7 @@ export class PlayerPanel {
   onOpenChange: (open: boolean) => void = () => {};
   onFriend: (name: string) => void = () => {};
   onMessage: (name: string) => void = () => {};
+  inv = (): Record<string,number> => ({});
   onLook: (look: Appearance) => void = () => {};
 
   constructor() {
@@ -94,7 +95,7 @@ export class PlayerPanel {
       const next = document.createElement("button"); next.textContent = "›"; next.setAttribute("aria-label", `Next ${text}`);
       const lab = document.createElement("span"); labels[k] = lab;
       const upd = () => { lab.textContent = `${text} ${this.chars[k].indexOf(this.draft[k]) + 1}/${this.chars[k].length}`; };
-      const step = (d: number) => { const l = this.chars[k]; this.draft = { ...this.draft, [k]: l[(l.indexOf(this.draft[k]) + d + l.length) % l.length] }; upd(); };
+      const step = (d: number) => { const l = this.chars[k].filter(id=>k==="head" || id==="default" || id===this.profile?.look.body || (this.inv()[`outfit_${id}`]??0)>0); this.draft = { ...this.draft, [k]: l[(l.indexOf(this.draft[k]) + d + l.length) % l.length] }; upd(); };
       prev.addEventListener("click", () => step(-1)); next.addEventListener("click", () => step(1)); upd();
       r.append(prev, lab, next); return r;
     };

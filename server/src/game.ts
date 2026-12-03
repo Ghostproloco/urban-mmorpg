@@ -117,6 +117,7 @@ export class Game {
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
     if (this.world.playerBlocked(p.x, p.y)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
+    p.inv[`outfit_${p.look.body}`] = 1;
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
@@ -131,6 +132,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     this.players.delete(id);
+    for(const [bulletId,bullet] of this.bullets) if(bullet.from===id){this.bullets.delete(bulletId);this.broadcast({t:"impact",id:bulletId,x:bullet.x,y:bullet.y});}
     this.save(p);
     void this.social.onLeave(p).catch(() => {});
     this.broadcast({ t: "left", id });
@@ -491,6 +493,7 @@ export class Game {
   }
 
   private kill(p: Player) {
+    for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});}
     p.deaths++;
     p.anim = "dead";
     p.deadUntil = Date.now() + RESPAWN_MS;
