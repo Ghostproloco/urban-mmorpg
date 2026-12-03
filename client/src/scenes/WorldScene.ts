@@ -382,21 +382,33 @@ export class WorldScene extends Phaser.Scene {
       case "swing": {
         const w = WEAPONS[m.weapon] ?? WEAPONS.fists;
         const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
-        if (!(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
+        if (!m.pellet && !(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
         const distance=Math.hypot(m.x-this.player.x,m.y-this.player.y);
-        if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance);
+        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance);}
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
           const ex = m.endX, ey = m.endY - 22;
-          const bullet = this.add.image(sx, sy, "bullet").setDisplaySize(16, 6).setDepth(1_000_025)
+          const bullet = this.add.image(sx, sy, w.blastRadius ? "grenade" : "bullet").setDisplaySize(w.blastRadius ? 14 : 16, w.blastRadius ? 14 : 6).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
           if(m.projectile !== undefined) this.projectiles.set(m.projectile,bullet);
+          if(w.blastRadius) {
+            this.tweens.addCounter({from:0,to:1,duration:m.flightMs ?? 850,onUpdate:t=>{const u=t.getValue() ?? 0;if(bullet.active)bullet.setPosition(sx+(ex-sx)*u,sy+(ey-sy)*u-Math.sin(Math.PI*u)*100).setRotation(u*8);},onComplete:()=>{if(bullet.active)bullet.setPosition(ex,ey);}});
+            break;
+          }
           this.tweens.add({ targets: bullet, x: ex, y: ey, duration: Math.max(70, Math.hypot(ex - sx, ey - sy) / 650 * 1000),
             onComplete: () => { if(m.projectile !== undefined) this.projectiles.delete(m.projectile); bullet.destroy(); const spark = this.add.circle(ex, ey, 3, 0xffd166).setDepth(1_000_025);
               this.tweens.add({ targets: spark, alpha: 0, duration: 130, onComplete: () => spark.destroy() }); } });
         }
+        break;
+      }
+      case "blast": {
+        const grenade=this.projectiles.get(m.id);grenade?.destroy();this.projectiles.delete(m.id);
+        const blast=this.add.circle(m.x,m.y-22,8,0xffb84d,.8).setDepth(1_000_025);
+        this.tweens.add({targets:blast,radius:m.radius,alpha:0,duration:350,onComplete:()=>blast.destroy()});
+        const ring=this.add.circle(m.x,m.y-22,m.radius).setStrokeStyle(3,0xffdf8d,.8).setDepth(1_000_024);
+        this.tweens.add({targets:ring,alpha:0,duration:450,onComplete:()=>ring.destroy()});
         break;
       }
       case "impact": {

@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { ensureHousing, graftDistrict, graftNewShops, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { tidyStreetTrees, ensureHousing, graftDistrict, graftNewShops, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -25,6 +25,8 @@ if (existsSync(MAP_FILE)) {  // new shops (Hat Shop, PK Rewards...) also reach m
   if (added.length) console.log("map upgraded with new shops:", added.join(", "));
 }
 const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;
+const movedTrees=tidyStreetTrees(map,meta);
+if(movedTrees) console.log("Street trees repositioned:",movedTrees);
 const store = makeStore();
 await store.init();
 const game = new Game(map, meta, store);

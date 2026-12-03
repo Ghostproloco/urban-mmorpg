@@ -68,7 +68,7 @@ export class Game {
   private pickupSeq = 1;
   private reservedTrash = new Map<number,string>();
   private bulletSeq = 1;
-  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number }>();
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number }>();
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
   private baseTag: string | null = null;
@@ -729,9 +729,18 @@ export class Game {
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     if (w.kind === "gun") {
-      const id=this.bulletSeq++;
-      this.bullets.set(id,{from:p.id,weapon:w.id,x:p.x,y:p.y,fx,fy,traveled:0});
-      this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX:p.x+fx*w.range,endY:p.y+fy*w.range});
+      const count = w.pellets ?? 1;
+      for (let pellet = 0; pellet < count; pellet++) {
+        const angle = Math.atan2(fy, fx) + (count > 1 ? (pellet / (count - 1) - .5) * (w.spread ?? 0) : 0);
+        const dx = Math.cos(angle), dy = Math.sin(angle), id = this.bulletSeq++;
+        let reach = w.range;
+        if (w.blastRadius) { // stop the landing point before walls and safe areas
+          for (let d = 8; d <= reach; d += 8) if (this.world.playerBlocked(p.x + dx*d, p.y + dy*d) || this.inSafeZone(p.x + dx*d, p.y + dy*d)) { reach = Math.max(0, d-8); break; }
+        }
+        const endX = p.x + dx*reach, endY = p.y + dy*reach;
+        this.bullets.set(id,{from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined});
+        this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,pellet,flightMs:w.flightMs,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX,endY});
+      }
       return;
     }
     let best: Player | null = null, bestD = Infinity;
@@ -766,15 +775,19 @@ export class Game {
     for (const [id,b] of this.bullets) {
       const shooter=this.players.get(b.from), w=WEAPONS[b.weapon];
       if (!shooter) { this.bullets.delete(id); continue; }
+      if (b.landAt) {
+        if (Date.now() >= b.landAt) { this.bullets.delete(id); this.explode(id, b, shooter); }
+        continue;
+      }
       for(let step=0;step<4;step++) {
         b.x+=b.fx*4.0625; b.y+=b.fy*4.0625; b.traveled+=4.0625;
         let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
-        if (mob) { this.mobs.damage(shooter, mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - b.traveled / (w.range * 1.4)))) : w.damage); stop = true; }
+        if (mob) { this.mobs.damage(shooter, mob, Math.ceil(w.damage / (w.pellets ?? 1))); stop = true; }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
           if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
-          const dmg=w.id==="shotgun" ? Math.max(12,Math.round(w.damage*(1-b.traveled/(w.range*1.4)))) : w.damage;
+          const dmg=Math.ceil(w.damage / (w.pellets ?? 1));
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
           if(target.hp<=0){shooter.kills++;this.kill(target);}
@@ -783,6 +796,26 @@ export class Game {
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});break;}
       }
     }
+  }
+
+  private explode(id: number, b: {x:number;y:number;weapon:string}, shooter: Player) {
+    const w=WEAPONS[b.weapon], radius=w.blastRadius!;
+    this.broadcastNear(b.x,b.y,{t:"blast",id,x:b.x,y:b.y,radius});
+    const damageAt=(x:number,y:number) => {
+      const d=Math.hypot(x-b.x,y-b.y);
+      if(d>radius || this.inSafeZone(x,y)) return 0;
+      const steps=Math.max(1,Math.ceil(d/6));
+      for(let j=0;j<=steps;j++) if(this.world.playerBlocked(b.x+(x-b.x)*j/steps,b.y+(y-b.y)*j/steps)) return 0;
+      return Math.round(w.damage*(1-.65*d/radius));
+    };
+    for(const target of this.players.values()) {
+      if(target.deadUntil || target.god) continue;
+      const dmg=damageAt(target.x,target.y); if(!dmg) continue;
+      target.hp=Math.max(0,target.hp-dmg);
+      this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
+      if(!target.hp){if(target!==shooter)shooter.kills++;this.kill(target);}
+    }
+    for(const mob of this.mobs.mobs.values()) { if(mob.deadUntil)continue;const dmg=damageAt(mob.x,mob.y);if(dmg)this.mobs.damage(shooter,mob,dmg); }
   }
 
   kill(p: Player) {
