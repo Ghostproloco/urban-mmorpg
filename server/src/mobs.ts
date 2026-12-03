@@ -4,14 +4,19 @@ import type { Game, Player } from "./game";
 
 interface Mob {
   id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
-  head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
+  raid?: number; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pickOf = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 
+export const RAID_REWARD_X = 3;
+export const RAID_MS = 4 * 60_000;
+
 export class MobWorld {
   mobs = new Map<number, Mob>();
+  raidZone: string | null = null;
+  raidUntil = 0;
   private seq = 1;
   constructor(private g: Game) {}
 
@@ -30,6 +35,26 @@ export class MobWorld {
     const def = MOB_KINDS[kind]; if (!def) return false;
     const zone = { x: x - 120, y: y - 120, w: 240, h: 240 };
     const before = this.mobs.size; this.spawn(kind, zone); return this.mobs.size > before;
+  }
+
+  /** A gang raid: a pack (with a boss) takes over a district for a few minutes; kills pay triple. */
+  startRaid(zoneName?: string): string | null {
+    if (this.raidZone) return null;
+    const camps = MOB_CAMPS.map((c) => this.g.map.zones.find((z) => z.name === c.zone)).filter((z): z is NonNullable<typeof z> => !!z && !z.safe);
+    const zone = zoneName ? this.g.map.zones.find((z) => z.name.toLowerCase() === zoneName.toLowerCase() && !z.safe) : pickOf(camps);
+    if (!zone) return null;
+    this.raidUntil = Date.now() + RAID_MS; this.raidZone = zone.name;
+    for (const k of ["thug", "thug", "thug", "thug", "enforcer", "enforcer", "boss"]) {
+      const before = this.seq; this.spawn(k, zone);
+      const m = this.mobs.get(before); if (m && m.id === before) m.raid = this.raidUntil;
+    }
+    this.g.broadcast({ t: "notice", text: `🚨 GANG RAID in ${zone.name}! Beat them within 4 minutes: kills pay x${RAID_REWARD_X}.` });
+    return zone.name;
+  }
+  private endRaid(won: boolean) {
+    for (const [id, m] of this.mobs) if (m.raid) this.mobs.delete(id);
+    this.g.broadcast({ t: "notice", text: won ? `✅ The raid on ${this.raidZone} was crushed!` : `The gang left ${this.raidZone}.` });
+    this.raidZone = null; this.raidUntil = 0;
   }
 
   private freeSpot(zone: Mob["zone"]) {
@@ -83,7 +108,7 @@ export class MobWorld {
     m.hp = Math.max(0, m.hp - dmg);
     this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
     if (m.hp > 0) return;
-    const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1]));
+    const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1])) * (m.raid ? RAID_REWARD_X : 1);
     m.deadUntil = Date.now() + MOB_RESPAWN_MS;
     p.npcKills++; p.money += reward;
     this.g.wallet(p, reward);
@@ -92,8 +117,12 @@ export class MobWorld {
 
   tick(dt: number) {
     const now = Date.now(), players = [...this.g.players.values()];
+    if (this.raidZone) {
+      const left = [...this.mobs.values()].filter((m) => m.raid && !m.deadUntil).length;
+      if (!left) this.endRaid(true); else if (now >= this.raidUntil) this.endRaid(false);
+    }
     for (const m of this.mobs.values()) {
-      if (m.deadUntil) { if (now >= m.deadUntil) this.spawn(m.kind, m.zone, m); continue; }
+      if (m.deadUntil) { if (m.raid) continue; if (now >= m.deadUntil) this.spawn(m.kind, m.zone, m); continue; }
       const def = MOB_KINDS[m.kind];
       let target: Player | null = null, td = def.aggro;
       for (const p of players) {

@@ -315,3 +315,8 @@
 - **Mapas guardados en producción**: `graftDistrict()` (shared/src/upgrade.ts, llamado en `server/src/index.ts` antes de `graftNewShops`) copia el distrito entero (tiles, objetos, edificios, puertas, interiores, zonas, tienda) a un mapa guardado que no lo tiene. Idempotente. `SOUTH_FROM_ROW`/`CITY_COLS` deben coincidir con city.ts (hay prueba).
 - Probado: tsc, 67 pruebas (nuevas: constantes, injerto en un mapa "viejo", ruta a pie por el puente, compra en Armory/Gun Shop), build, navegador: el servidor de desarrollo con mapa guardado antiguo recibió Southside; vi Armory Row, Docklands con fighters, la tienda con iconos, la plasma en mano y caminé por el puente (tile 82 → 91).
 - NO probado: iPhone real, equilibrio de las armas nuevas, el minimapa no muestra Southside (sigue mostrando solo la ciudad original), los sprites son una sola vista (como las armas anteriores), disparar cada arma nueva en pantalla (solo en mano), la zona Scrapyard/Docklands con muchos jugadores.
+
+## Asaltos de bandas (evento automático) (dic 2026)
+- Cada 6-11 min (el primero a los 3 min), con alguien conectado, una banda (4 matones, 2 enforcers y un jefe) toma un distrito con fighters. Aviso global con el nombre de la zona; durante 4 min cada baja paga **x3**; si los derrotas todos, aviso de victoria; si no, se van. Los asaltantes no reaparecen. Solo uno a la vez. Admin: `/raid [zona]` o ficha "Start gang raid" en Fights.
+- Minimapa: ya cubría Southside (usa toda la altura del mapa); añadido el icono del Armory.
+- Probado: tsc, 68 pruebas (nueva: asalto, x3, fin y no reaparecer). NO probado: el asalto en el navegador, el equilibrio (dificultad/recompensa), muchos jugadores a la vez.

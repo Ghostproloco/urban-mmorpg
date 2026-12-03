@@ -78,6 +78,7 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
+  private nextRaid = 0;
   cars = new CarWorld(this);
 
   readonly social: Social;
@@ -118,6 +119,12 @@ export class Game {
     this.mobs.spawnAll();
     this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
+    // a gang raid every 6-11 minutes while somebody is online
+    this.nextRaid = Date.now() + 3 * 60_000;
+    this.timers.push(setInterval(() => {
+      if (!this.players.size || Date.now() < this.nextRaid || this.mobs.raidZone) return;
+      this.mobs.startRaid(); this.nextRaid = Date.now() + (6 + Math.random() * 5) * 60_000;
+    }, 5000));
   }
   stop() { this.timers.forEach(clearInterval); }
 
@@ -311,6 +318,7 @@ export class Game {
         else say(`Fighters alive: ${this.mobs.count()}`);
         break;
       }
+      case "raid": { const z = this.mobs.startRaid(args.slice(1).join(" ") || undefined); say(z ? `Raid started in ${z}.` : "A raid is already running, or the zone is invalid."); break; }
       case "mob": { const kind = ["thug", "enforcer", "boss"].includes(a ?? "") ? a! : "thug", n = Math.min(5, Math.max(1, Number(b) || 1)); let ok = 0; for (let i = 0; i < n; i++) if (this.mobs.spawnNear(kind, p.x, p.y + 80)) ok++; say(ok ? `Spawned ${ok} ${kind}.` : "No room here."); break; }
       case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }
       case "setmoney": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.money = n; this.wallet(p); } break; }

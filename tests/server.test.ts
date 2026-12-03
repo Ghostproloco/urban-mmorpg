@@ -792,3 +792,24 @@ describe("armory", () => {
     game.leave(p.id);
   });
 });
+
+describe("gang raids", () => {
+  it("a raid spawns a pack with a boss, pays triple, and ends when everybody is beaten", () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-raid-${Date.now()}-${Math.random()}.json`));
+    const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const c = fakeConn(), p = new Player("pr", "Raider", { head: "default", body: "default" }, c, zone.x + 5 * map.tile, zone.y + 11 * map.tile, null);
+    game.join(p); game.mobs.clear();
+    expect(game.mobs.startRaid("Industrial Zone")).toBe("Industrial Zone");
+    expect(game.mobs.startRaid()).toBeNull();                        // one at a time
+    const raiders = [...game.mobs.mobs.values()].filter((m) => (m as { raid?: number }).raid);
+    expect(raiders.length).toBe(7); expect(raiders.some((m) => m.kind === "boss")).toBe(true);
+    const before = p.money; game.mobs.damage(p, raiders[0], 9999);
+    expect(p.money - before).toBeGreaterThanOrEqual(8 * 3);          // thug minimum 8, x3
+    for (const m of raiders.slice(1)) game.mobs.damage(p, m, 9999);
+    game.mobs.tick(0.1);
+    expect(game.mobs.raidZone).toBeNull();
+    expect(game.mobs.count()).toBe(0);                               // raiders are gone, they do not respawn
+    expect(c.got.some((m) => m.t === "notice" && /raid/i.test((m as { text: string }).text))).toBe(true);
+    game.leave(p.id);
+  });
+});

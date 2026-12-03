@@ -200,7 +200,7 @@ export class Hud {
     this.miniBase = img;
     // points of interest: an icon per important door / zone
     const byLabel: Record<string, string> = { Hospital: "plus", "City Bank": "safe", "Iron Gym": "dumbbell", "Clothing Store": "shopbag",
-      Cafe: "shop", Restaurant: "shop", "Night Diner": "shop", "Gang HQ": "gang", "Car Dealership": "shop", "Neon Club": "star" };
+      Cafe: "shop", Restaurant: "shop", "Night Diner": "shop", "Gang HQ": "gang", "Car Dealership": "shop", Armory: "shop", "Neon Club": "star" };
     const byZone: Record<string, string> = { "Sunset Park": "court", Skatepark: "skateboard", "Maple Residences": "house",
       "Oak Hill Residences": "house", "Central Plaza": "city" };
     this.pois = [];
