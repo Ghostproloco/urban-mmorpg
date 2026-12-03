@@ -11,6 +11,7 @@ export interface ItemDef {
 }
 
 export const ITEMS: Record<string, ItemDef> = {
+  trash_bag: {id:"trash_bag",name:"Collected trash",icon:"world/objects/trash_bags.png",price:0,desc:"Sell at the Recycling Depot for $15 each."},
   coffee: { id: "coffee", name: "Coffee", icon: "world/objects/item_coffee.png", price: 8, heal: 15, desc: "Hot coffee. Restores 15 HP." },
   energy: { id: "energy", name: "Energy Drink", icon: "ui/icon_energy.png", price: 15, heal: 25, desc: "Fizzy energy. Restores 25 HP." },
   pizza: { id: "pizza", name: "Pizza", icon: "world/objects/item_pizza.png", price: 25, heal: 45, desc: "A whole pizza. Restores 45 HP." },

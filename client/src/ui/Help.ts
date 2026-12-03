@@ -34,7 +34,7 @@ export function showHelp() {
     row("btn_bag", "<b>I</b> / <b>Tab</b>: phone · <b>Esc</b>: close"),
   ];
   const tips = [
-    "Earn money: pick up trash bags (+$15) or deliver pizzas from a restaurant.",
+    "Earn money: collect trash with your picker, sell it at the Recycling Depot ($15 per bag), or deliver pizzas from a restaurant.",
     "Spend it: coffee and pizza heal you; the clothing store changes your look.",
   ];
   if (touch && isIOS() && !isStandalone()) tips.push("<b>Full screen on iPhone:</b> tap Share, then <b>Add to Home Screen</b>, and open the game from that icon.");

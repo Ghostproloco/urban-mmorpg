@@ -8,6 +8,7 @@ export interface PlayerProfile {
 }
 
 export type ClientMsg =
+  | { t: "selltrash" }
   | { t: "contract"; id: string }
   | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
@@ -40,7 +41,7 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
-  tag?: string; weapon?: string; reloading?: boolean; scale?: number;
+  tag?: string; weapon?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
 }
 
 export type ServerMsg =

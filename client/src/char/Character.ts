@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Anim, Appearance, Dir } from "@urban/shared";
 import { DIRS, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { WorkProps } from "./WorkProps";
 import { Held, type HeldMode } from "./Held";
 
 /** Layout data produced by tools/process_characters.py */
@@ -39,6 +40,8 @@ export class Character extends Phaser.GameObjects.Container {
   private attackStyle: WeaponStyle = "punch";
   private held: Held;
   private heldNorth = false;
+  carry: "pizza" | "trashpick" | undefined;
+  private work: WorkProps;
   private muzzle: [number, number] | null = null;
   weapon = "fists";
   reloading = false;
@@ -58,6 +61,7 @@ export class Character extends Phaser.GameObjects.Container {
     this.add([this.shadow, this.body_, this.head]);
     this.held = new Held(scene);
     this.add(this.held.objects);
+    this.work=new WorkProps(scene);this.add(this.work.objects);
     // Keep a compact street scale while preserving the original sprite-frame anchors.
     this.setScale(0.72);
     this.label = scene.add.text(x, y, name, {
@@ -145,6 +149,7 @@ export class Character extends Phaser.GameObjects.Container {
     else if (now < this.hurtUntil && (this.anim === "idle" || this.anim === "walk" || this.anim === "run")) a = "hit";
     else a = this.anim;
     if (this.anim === "idle" && WEAPONS[this.weapon]?.kind === "gun" && a === "idle") a = "aim";
+    if(this.carry && this.anim==="idle") a="aim";
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
       case "run": row = `run${1 + (Math.floor(this.animTime / (1000 / RUN_FPS)) % 3)}`; break;
@@ -186,12 +191,13 @@ export class Character extends Phaser.GameObjects.Container {
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
     const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
-    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld });
+    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry });
+    this.work.update(this.carry,this.dir,ny-idleNeck[1],left>0?Math.sin((1-left/260)*Math.PI):0,showHeld);
     const north = this.dir === "north";
     if (north !== this.heldNorth) {
       this.heldNorth = north;
-      if (north) for (const o of this.held.objects) this.moveTo(o, this.getIndex(this.head));
-      else for (const o of this.held.objects) this.bringToTop(o);
+      if (north) for (const o of [...this.held.objects,...this.work.objects]) this.moveTo(o, this.getIndex(this.head));
+      else for (const o of [...this.held.objects,...this.work.objects]) this.bringToTop(o);
     }
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);

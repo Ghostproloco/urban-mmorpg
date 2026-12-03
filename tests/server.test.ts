@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -205,7 +205,7 @@ describe("economy (server-authoritative)", () => {
     expect(p.hp).toBe(75);
   });
 
-  it("collecting trash pays once and only when close", () => {
+  it("trash pays only after selling at the recycling depot", () => {
     const { game, p } = make();
     const [item] = [...game.pickups.values()];
     at(p, item.x + 300, item.y);
@@ -214,7 +214,12 @@ describe("economy (server-authoritative)", () => {
     at(p, item.x, item.y);
     game.handle(p, { t: "collect", id: item.id });
     game.handle(p, { t: "collect", id: item.id });
-    expect(p.money).toBe(265);
+    expect(p.money).toBe(250); expect(p.inv.trash_bag).toBe(1);
+    expect(p.snap().carry).toBe("trashpick");
+    game.handle(p,{t:"selltrash"});expect(p.money).toBe(250);
+    const depot=recyclingPoint(map)!;at(p,depot.x,depot.y);
+    game.handle(p,{t:"selltrash"});expect(p.money).toBe(265);expect(p.inv.trash_bag).toBeUndefined();
+    p.lastEcon=0;game.handle(p,{t:"selltrash"});expect(p.money).toBe(265);
     game.stop();
   });
 
@@ -224,6 +229,7 @@ describe("economy (server-authoritative)", () => {
     game.handle(p, { t: "job", shop: food.id });
     const job = c.got.find((m) => m.t === "job" && m.target) as Extract<typeof c.got[number], { t: "job" }>;
     expect(job?.target).toBeTruthy();
+    expect(p.snap().carry).toBe("pizza");
     at(p, job.target!.x, job.target!.y);
     game.handle(p, { t: "deliver" });                                    // too fast
     expect(p.money).toBe(250);
@@ -231,6 +237,7 @@ describe("economy (server-authoritative)", () => {
     game.handle(p, { t: "deliver" });
     expect(p.money).toBe(250 + job.reward!);
     expect(p.delivery).toBeNull();
+    expect(p.snap().carry).toBeUndefined();
   });
 
   it("changes outfit only at the clothing store, to existing looks, for a price", () => {
