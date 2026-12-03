@@ -90,6 +90,8 @@ export class WorldScene extends Phaser.Scene {
   private baseTitle?: Phaser.GameObjects.Text;
   private baseRing?: Phaser.GameObjects.Arc;
   private baseMsg: Extract<ServerMsg, { t: "base" }> | null = null;
+  private raceMsg: Extract<ServerMsg, { t: "race" }> | null = null;
+  private raceGfx: Phaser.GameObjects.GameObject[] = [];
   private turfList: TurfInfo[] = [];
   private turfRanking: GangRank[] = [];
   private turfViews = new Map<string, { ring: Phaser.GameObjects.Arc; title: Phaser.GameObjects.Text; flag: Phaser.GameObjects.Text }>();
@@ -197,6 +199,8 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.shopWin.onCar = (op, id) => this.net.send({ t: "car", op, id });
     this.menu.onCar = (op, id) => this.net.send({ t: "car", op, id });
+    this.menu.onMarket = (m) => this.net.send({ t: "market", ...m });
+    this.menu.ownedWeapons = () => this.myArsenal?.owned ?? [];
     this.menu.carState = () => ({ active: this.activeCar, role: this.carRole });
     this.shopWin.onBuy = (shop, item) => this.net.send({ t: "buy", shop, item });
     this.shopWin.onOutfit = (shop, look) => this.net.send({ t: "outfit", shop, look });
@@ -448,6 +452,11 @@ export class WorldScene extends Phaser.Scene {
         this.menu.setSocial(m);
         this.player.setDisplayName(this.player.playerName, m.gang?.tag);
         if (m.invite && m.invite.from !== this.lastInviteFrom) { this.lastInviteFrom = m.invite.from; }
+        break;
+      }
+      case "market": this.menu.setMarket(m.listings, m.credit); break;
+      case "race": {
+        this.raceMsg = m; this.drawRace();
         break;
       }
       case "wanted": {
@@ -812,6 +821,24 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** race markers: the start ring while a race is open, the next checkpoint while racing, plus a small status line */
+  private drawRace() {
+    for (const o of this.raceGfx) o.destroy();
+    this.raceGfx = [];
+    const m = this.raceMsg; let hud = document.getElementById("racehud");
+    if (!hud) { hud = document.createElement("div"); hud.id = "racehud"; document.body.append(hud); }
+    if (!m || m.state === "idle" || !m.start) { hud.hidden = true; return; }
+    const ring = (x: number, y: number, color: number, label: string) => {
+      const c = this.add.circle(x, y, 110, color, 0.12).setStrokeStyle(4, color, 0.95).setDepth(y - 2);
+      const t = this.add.text(x, y - 130, label, { fontFamily: "Inter, sans-serif", fontSize: "13px", color: "#fff", backgroundColor: "#111c", padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(y + 500);
+      this.tweens.add({ targets: c, scale: 1.12, yoyo: true, repeat: -1, duration: 600 });
+      this.raceGfx.push(c, t);
+    };
+    if (m.state === "open") ring(m.start.x, m.start.y, 0xffd166, `🏁 RACE START · drive in · ${m.racers} in`);
+    else if (m.checkpoints[m.next]) { const c = m.checkpoints[m.next]; ring(c.x, c.y, 0x70deba, `Checkpoint ${m.next + 1}/${m.checkpoints.length}`); }
+    hud.hidden = false;
+    hud.textContent = m.state === "open" ? `🏁 Race opens · ${m.racers} joined` : `🏁 Checkpoint ${m.next + 1}/${m.checkpoints.length}`;
+  }
   /** title over the Industrial Base: owner and how long their gang has held it in total */
   private refreshBaseTitle() {
     const m = this.baseMsg; if (!m) return;
@@ -846,6 +873,37 @@ export class WorldScene extends Phaser.Scene {
     if (other && om) this.audio.engine("other", om.engine, Math.min(1, other.speed / om.speed), Math.max(0, 1 - other.d / 520) * .8); else this.audio.engineOff("other");
   }
 
+  /** Weather: it rains in 5-minute slots chosen from the server clock, so everybody sees the same sky. */
+  private rainDrops: { x: number; y: number; v: number }[] = [];
+  private rainGfx?: Phaser.GameObjects.Graphics;
+  private rainLevel = 0;
+  isRaining(now = Date.now() + this.serverTimeOffset) {
+    const slot = Math.floor(now / 300_000);
+    let h = (slot * 2654435761) >>> 0; h ^= h >>> 15;
+    return h % 100 < 28;
+  }
+  private updateRain(interior: boolean) {
+    const want = this.menu.settings.night && !interior && this.isRaining() ? 1 : 0;
+    this.rainLevel += (want - this.rainLevel) * 0.02;
+    this.audio.rain(this.rainLevel);
+    if (!this.rainGfx) {
+      this.rainGfx = this.add.graphics().setScrollFactor(0).setDepth(9e6);
+      const w = this.scale.width, h = this.scale.height;
+      for (let i = 0; i < 140; i++) this.rainDrops.push({ x: Math.random() * w, y: Math.random() * h, v: 520 + Math.random() * 300 });
+    }
+    const g = this.rainGfx; g.clear();
+    if (this.rainLevel < 0.03) return;
+    const w = this.scale.width, h = this.scale.height, dt = this.game.loop.delta / 1000, z = this.cameras.main.zoom || 1;
+    const sx = (x: number) => (x - w / 2) / z + w / 2, sy = (y: number) => (y - h / 2) / z + h / 2;   // screen -> scrollFactor-0 coordinates
+    g.lineStyle(2 / z, 0x5f7fb8, 0.75 * this.rainLevel);
+    for (const d of this.rainDrops) {
+      d.y += d.v * dt; d.x -= d.v * dt * 0.18;
+      if (d.y > h) { d.y = -10; d.x = Math.random() * (w + 80); }
+      if (d.x < -20) d.x = w + 20;
+      g.lineBetween(sx(d.x), sy(d.y), sx(d.x + 3), sy(d.y - 16));
+    }
+    this.nightOverlay.setFillStyle(0x16233a, 0.12 * this.rainLevel + (this.nightOverlay.fillAlpha ?? 0));
+  }
   private updateDayNight() {
     const t = ((Date.now() + this.serverTimeOffset) % DAY_LENGTH_MS) / DAY_LENGTH_MS; // 0..1, 0 = midnight
     // night factor: 1 at midnight, 0 during the day, smooth dusk/dawn
@@ -854,6 +912,7 @@ export class WorldScene extends Phaser.Scene {
     const interior = !!this.currentRoom;
     const night = interior || !this.menu.settings.night ? 0 : n;
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
+    this.updateRain(interior);
     this.renderer_.setNight(night);
   }
 }

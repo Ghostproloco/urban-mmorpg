@@ -2,6 +2,8 @@
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
+import { RaceWorld } from "./race";
+import { MarketWorld } from "./market";
 import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
@@ -86,6 +88,8 @@ export class Game {
   private nextRaid = 0;
   cars = new CarWorld(this);
   turf = new TurfWorld(this);
+  race = new RaceWorld(this);
+  market = new MarketWorld(this);
   baseOwnerId() { return this.baseOwner; }
 
   /** a crime (killing or running over a player, fighting police): stars go up, officers start to come */
@@ -144,6 +148,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBase(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
+    this.timers.push(setInterval(() => this.race.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => this.tickBullets(), 25));
     this.mobs.spawnAll();
@@ -165,6 +170,7 @@ export class Game {
       this.baseTag = owner.tag;
     } else if (owner) await this.store.saveBase(null);
     await this.turf.init();
+    await this.market.init();
   }
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
@@ -186,7 +192,7 @@ export class Game {
     this.arsenal(p);
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
-    p.conn.send(this.baseMessage()); p.conn.send(this.turf.message());
+    p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); this.market.collect(p);
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
@@ -225,6 +231,7 @@ export class Game {
       case "chat": return this.onChat(p, m.text);
       case "attack": return this.onAttack(p);
       case "car": return this.cars.handle(p, m.op, m.id);
+      case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
       case "home": return this.onHome(p, m);
@@ -349,6 +356,7 @@ export class Game {
         else say(`Fighters alive: ${this.mobs.count()}`);
         break;
       }
+      case "race": say(this.race.open() ? "Street race opened." : "A race is already running."); break;
       case "raid": { const z = this.mobs.startRaid(args.slice(1).join(" ") || undefined); say(z ? `Raid started in ${z}.` : "A raid is already running, or the zone is invalid."); break; }
       case "mob": { const kind = ["thug", "enforcer", "boss"].includes(a ?? "") ? a! : "thug", n = Math.min(5, Math.max(1, Number(b) || 1)); let ok = 0; for (let i = 0; i < n; i++) if (this.mobs.spawnNear(kind, p.x, p.y + 80)) ok++; say(ok ? `Spawned ${ok} ${kind}.` : "No room here."); break; }
       case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }
@@ -714,7 +722,7 @@ export class Game {
   // ------------------------------------------------------------------ weapons
   private ammoOf(p: Player, id: string) { return p.ammo[id] ?? WEAPONS[id]?.magazine ?? 0; }
 
-  private arsenal(p: Player) {
+  arsenal(p: Player) {
     p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, p.equipped), reloadUntil: p.reloadUntil });
   }
 

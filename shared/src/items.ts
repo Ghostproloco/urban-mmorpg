@@ -62,3 +62,7 @@ export const SHOP_RANGE = 120;
 export function invCount(inv: Record<string, number>): number {
   return Object.entries(inv).filter(([id, n]) => !!ITEMS[id] && n > 0).length;
 }
+
+// ---- player market (server/src/market.ts) ----
+export const MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 5, MARKET_MAX_PRICE = 1_000_000;
+export interface MarketListing { id: number; seller: string; kind: "weapon" | "car"; key: string; name: string; price: number; mine: boolean }

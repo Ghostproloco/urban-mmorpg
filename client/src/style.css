@@ -635,3 +635,8 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 @keyframes wantedPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 .holds { margin-top: 10px; }
 .holds .lb li { flex-wrap: wrap; }
+#racehud { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 4px 12px; border-radius: 999px; font: 800 12px/1 Inter, sans-serif; color: #fff; background: #1c2536ee; border: 2px solid #ffd166; pointer-events: none; }
+#racehud[hidden] { display: none; }
+.profile-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 4px; }
+.pbadge { width: 30px; height: 30px; display: grid; place-items: center; font-size: 17px; border-radius: 8px; background: #1b2434; border: 2px solid #34485f; filter: grayscale(1) brightness(.45); }
+.pbadge.have { filter: none; border-color: #ffd166; box-shadow: 0 0 8px #ffd16655; }

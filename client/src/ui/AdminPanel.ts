@@ -118,7 +118,7 @@ export class AdminPanel {
     } else if (this.tab === "fight") {
       out.push(
         this.section("Fighters (NPC)", [
-          this.tile("📊", "How many?", "/mobs"), this.tile("🔄", "Respawn all", "/mobs respawn"), this.tile("🧹", "Remove all", "/mobs clear", false, "danger"), this.tile("🚨", "Start gang raid", "/raid")], "admin-tiles"),
+          this.tile("📊", "How many?", "/mobs"), this.tile("🔄", "Respawn all", "/mobs respawn"), this.tile("🧹", "Remove all", "/mobs clear", false, "danger"), this.tile("🚨", "Start gang raid", "/raid"), this.tile("🏁", "Open street race", "/race")], "admin-tiles"),
         this.section("Spawn next to me", [
           this.tile("🥊", "Thug", "/mob thug"), this.tile("🏏", "Enforcer", "/mob enforcer"), this.tile("👑", "Boss", "/mob boss"),
           this.tile("🥊", "5 Thugs", "/mob thug 5")], "admin-tiles"),

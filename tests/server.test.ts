@@ -899,3 +899,55 @@ describe("police and wanted level", () => {
   });
 });
 
+describe("street race", () => {
+  it("drivers join at the start, pass every checkpoint in order and the first back wins the pool", () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-race-${Date.now()}-${Math.random()}.json`));
+    const sp = map.spawns[0], z = map.zones.find((q) => q.name === "Industrial Zone")!;
+    const mkp = (id: string, x: number, y: number) => { const p = new Player(id, id, { head: "default", body: "default" }, fakeConn(), x, y, null); game.join(p); p.money = 1000; p.inv.car_taxi = 1; p.tokens = 40; game.handle(p, { t: "car", op: "take", id: "taxi" }); game.handle(p, { t: "car", op: "enter" }); return p; };
+    const a = mkp("racer_a", sp.x, sp.y), b = mkp("racer_b", z.x + 5 * map.tile, z.y + 11 * map.tile);
+    expect(game.cars.role(a)).toBe("driver");
+    expect(game.race.open()).toBe(true); expect(game.race.open()).toBe(false);
+    a.x = sp.x; a.y = sp.y; b.x = sp.x; b.y = sp.y;
+    game.race.tick();
+    expect(game.race.racers.size).toBe(2); expect(a.money).toBe(900);
+    game.race.until = 0; game.race.tick();
+    expect(game.race.state).toBe("run");
+    const cps = game.race.checkpoints;
+    b.x = cps[2].x; b.y = cps[2].y; game.race.tick();                   // skipping ahead does nothing
+    expect(game.race.racers.get("racer_b")!.next).toBe(0);
+    for (const c of cps) { a.x = c.x; a.y = c.y; game.race.tick(); }
+    expect(game.race.state).toBe("idle");
+    expect(a.money).toBe(900 + 200 + 300);
+  });
+});
+
+describe("player market", () => {
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-market-${Date.now()}-${Math.random()}.json`));
+    const sp = map.spawns[0], mkp = (id: string, uid: string) => { const p = new Player(id, id, { head: "default", body: "default" }, fakeConn(), sp.x, sp.y, uid); game.join(p); p.tokens = 40; return p; };
+    return { game, a: mkp("seller", "u1"), b: mkp("buyer", "u2") };
+  };
+  const m = (g: Game, p: Player, op: "list" | "buy" | "cancel" | "collect" | "refresh", item?: string, price?: number, id?: number) => { p.tokens = 40; p.lastEcon = 0; g.handle(p, { t: "market", op, item, price, id }); };
+  it("sells a weapon: escrow, price, 5% fee, no double sale", () => {
+    const { game, a, b } = mk();
+    a.weapons.push("pistol"); a.money = 0; b.money = 1000;
+    m(game, a, "list", "w:fists", 100); expect(game.market.view(a).listings).toHaveLength(0);          // starting gear is not for sale
+    m(game, a, "list", "w:pistol", 500);
+    expect(a.weapons).not.toContain("pistol");
+    const id = game.market.view(a).listings[0].id;
+    m(game, a, "buy", undefined, undefined, id); expect(a.weapons).not.toContain("pistol");            // own offer
+    b.money = 100; m(game, b, "buy", undefined, undefined, id); expect(b.weapons).not.toContain("pistol");   // too poor
+    b.money = 1000; m(game, b, "buy", undefined, undefined, id);
+    expect(b.weapons).toContain("pistol"); expect(b.money).toBe(500); expect(a.money).toBe(475);
+    m(game, b, "buy", undefined, undefined, id); expect(b.money).toBe(500);                           // already gone
+  });
+  it("cars can be sold when parked; cancelling gives the item back; guests cannot trade", () => {
+    const { game, a } = mk();
+    a.inv.car_taxi = 1; m(game, a, "list", "c:taxi", 3000);
+    expect(a.inv.car_taxi).toBeUndefined(); const id = game.market.view(a).listings[0].id;
+    m(game, a, "cancel", undefined, undefined, id); expect(a.inv.car_taxi).toBe(1);
+    const g = new Player("guest", "Guest", { head: "default", body: "default" }, fakeConn(), 0, 0, null); game.join(g); g.weapons.push("pistol");
+    m(game, g, "list", "w:pistol", 100); expect(g.weapons).toContain("pistol");
+  });
+});
+

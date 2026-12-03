@@ -11,6 +11,7 @@ export class GameAudio {
   private noise: AudioBuffer | null = null;
   private water: AudioBufferSourceNode | null = null;
   private waterGain: GainNode | null = null;
+  private rainGain: GainNode | null = null;
   private voices = 0;
   private enabled = true;
   private disposed = false;
@@ -50,6 +51,14 @@ export class GameAudio {
     this.waterGain = ctx.createGain(); this.waterGain.gain.value = 0;
     this.water.connect(filter); filter.connect(this.waterGain); this.waterGain.connect(this.master);
     this.water.start();
+    const rain = ctx.createBufferSource(); rain.buffer = this.noise; rain.loop = true; rain.playbackRate.value = 1.3;
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800;
+    this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0;
+    rain.connect(hp); hp.connect(this.rainGain); this.rainGain.connect(this.master); rain.start();
+  }
+  /** steady rain hiss, 0..1 */
+  rain(level: number) {
+    if (this.context && this.rainGain) this.rainGain.gain.setTargetAtTime(this.enabled && !document.hidden ? level * .05 : 0, this.context.currentTime, .6);
   }
   setEnabled(on: boolean) {
     this.enabled = on;

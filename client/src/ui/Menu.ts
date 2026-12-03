@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { CAR_MODELS, holdText, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -14,7 +14,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "garage" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -36,6 +36,36 @@ export class Menu {
   /** garage: ask the server to take out / park / leave a car; state of my car */
   onCar: (op: "take" | "park" | "exit", id?: string) => void = () => {};
   carState: () => { active: string | null; role: "driver" | "passenger" | null } = () => ({ active: null, role: null });
+  /** player market: messages to the server and the last list it sent */
+  onMarket: (m: { op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }) => void = () => {};
+  market: { listings: MarketListing[]; credit: number } = { listings: [], credit: 0 };
+  setMarket(listings: MarketListing[], credit: number) { this.market = { listings, credit }; if (this.isOpen() && this.tab === "market") this.show("market"); }
+  ownedWeapons: () => string[] = () => [];
+  private renderMarket() {
+    this.body.replaceChildren();
+    if (!this.social?.account) this.body.append(el("p", "muted", "Register an account to buy and sell. Guests can only look."));
+    this.body.append(el("p", "muted", "Sell your weapons and cars to other players. The market keeps 5% of each sale."));
+    if (this.market.credit > 0) { const c = el("button", "ui-btn yellow", `Collect $${this.market.credit.toLocaleString("en-US")}`); c.onclick = () => this.onMarket({ op: "collect" }); this.body.append(c); }
+    const inv = this.inv(), mine: { item: string; name: string }[] = [];
+    for (const id of this.ownedWeapons().filter((w) => w !== "fists" && w !== "knife")) mine.push({ item: `w:${id}`, name: WEAPONS[id]?.name ?? id });
+    for (const m of CAR_MODELS) if ((inv[`car_${m.id}`] ?? 0) > 0) mine.push({ item: `c:${m.id}`, name: m.name });
+    if (mine.length) {
+      const f = el("form", "gang-create"), sel = el("select") as HTMLSelectElement, price = el("input") as HTMLInputElement, go = el("button", "ui-btn small yellow", "Sell");
+      for (const o of mine) { const op = el("option", "", o.name) as HTMLOptionElement; op.value = o.item; sel.append(op); }
+      price.type = "number"; price.min = "10"; price.placeholder = "Price $"; price.inputMode = "numeric";
+      f.append(sel, price, go);
+      f.addEventListener("submit", (e) => { e.preventDefault(); const v = Number(price.value); if (v >= 10) { this.onMarket({ op: "list", item: sel.value, price: v }); price.value = ""; } });
+      this.body.append(el("p", "big", "Put something on sale"), f);
+    }
+    this.body.append(el("p", "big", "On sale now"));
+    if (!this.market.listings.length) this.body.append(el("p", "muted", "Nothing yet. Be the first!"));
+    for (const l of this.market.listings) {
+      const row = el("div", "shop-row"), info = el("div", "shop-info");
+      info.append(el("b", "", `${l.kind === "car" ? "🚗" : "🔫"} ${l.name}`), el("span", "muted", `by ${l.seller}`));
+      const b = el("button", "ui-btn small " + (l.mine ? "" : "yellow"), l.mine ? "Take back" : "$" + l.price.toLocaleString("en-US"));
+      b.onclick = () => this.onMarket({ op: l.mine ? "cancel" : "buy", id: l.id }); row.append(info, b); this.body.append(row);
+    }
+  }
   refreshGarage() { if (this.isOpen() && this.tab === "garage") this.show("garage"); }
   /** state for the "My home" app, filled by the game scene */
   homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, outside: false, send: () => {}, decorate: () => {}, close: () => {}, exterior: () => null, piece: () => ({ url: "", w: 0, h: 0 }) });
@@ -263,8 +293,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { contracts: "Daily contracts", gps: "City GPS", garage: "My garage", market: "Player market", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { contracts: "trophy", gps: "friends", garage: "bag", market: "bag", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -278,11 +308,14 @@ export class Menu {
       const prof=el("button","phone-app"); prof.innerHTML=`${ic("star")}<span>My profile</span>`; prof.onclick=()=>{ this.toggle(false); this.onProfile(); }; grid.insertBefore(prof, grid.firstChild);
       const house=el("button","phone-app"); house.innerHTML=`${ic("house")}<span>My home</span>`; house.onclick=()=>this.show("house"); grid.append(house);
       const garage=el("button","phone-app"); garage.innerHTML=`${ic("bag")}<span>Garage</span>`; garage.onclick=()=>this.show("garage"); grid.append(garage);
+      const mk=el("button","phone-app"); mk.innerHTML=`${ic("gift")}<span>Market</span>`; mk.onclick=()=>{ this.onMarket({ op: "refresh" }); this.show("market"); }; grid.append(mk);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       const out=el("button","phone-app logout-app"); out.innerHTML=`${ic("gear")}<span>Log out</span>`;
       out.onclick=()=>{ if (confirm("Log out of this account on this device?")) this.onLogout(); }; grid.append(out);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "market") {
+      this.renderMarket();
     } else if (t === "garage") {
       this.body.replaceChildren();
       const st = this.carState(), inv = this.inv();

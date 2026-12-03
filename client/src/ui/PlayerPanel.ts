@@ -1,4 +1,4 @@
-import { HATS, STATUS_MAX, type Appearance, type PlayerProfile } from "@urban/shared";
+import { HATS, STATUS_MAX, badgesOf, type Appearance, type PlayerProfile } from "@urban/shared";
 import { startPreview } from "./CharPreview";
 
 /** Player card: avatar walking towards you, status, stats and actions; your own card lets you edit your look and status.
@@ -97,7 +97,9 @@ export class PlayerPanel {
     if (mine) actions.append(this.button("✎ EDIT CHARACTER", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "primary"));
     else actions.append(this.button("＋ Add friend", () => this.onFriend(p.name), "primary"), this.button("✉ Message", () => this.onMessage(p.name)));
     actions.append(this.button("Close", () => this.close(), "ghost"));
-    info.append(head, sub, status, stats, wear, actions);
+    const badges = this.el("div", "profile-badges");
+    for (const b of badgesOf(p)) { const e = this.el("span", "pbadge" + (b.have ? " have" : ""), b.icon); e.title = `${b.name}: ${b.text}`; e.setAttribute("aria-label", `${b.name}${b.have ? "" : " (locked)"}: ${b.text}`); badges.append(e); }
+    info.append(head, sub, status, stats, badges, wear, actions);
     hero.append(left, info);
     this.content.append(hero);
   }

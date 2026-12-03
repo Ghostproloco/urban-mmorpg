@@ -42,3 +42,7 @@ export const CAR_HIT_SPEED = 150;     // px/s needed to hurt somebody
 export const CAR_HIT_RADIUS = 40;
 
 export interface CarSnap { id: string; owner: string; name: string; model: string; x: number; y: number; dir: Dir; hp: number; maxHp: number; driver?: string; pax?: string }
+
+// ---- street race (server/src/race.ts) ----
+export const RACE_ENTRY = 100, RACE_OPEN_MS = 60_000, RACE_LIMIT_MS = 4 * 60_000, RACE_RADIUS = 110;
+export interface RaceMsg { t: "race"; state: "idle" | "open" | "racing"; start: { x: number; y: number } | null; checkpoints: { x: number; y: number }[]; next: number; until: number; racers: number }

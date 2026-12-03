@@ -17,6 +17,7 @@ export type ClientMsg =
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
   | { t: "chat"; text: string }
   | { t: "attack" }
+  | { t: "market"; op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
@@ -84,6 +85,8 @@ export type ServerMsg =
   | { t: "reload"; reason: string }
   | { t: "social"; account: boolean; friends: FriendInfo[]; blocked: string[]; gang: GangInfo | null; invite: { gang: string; tag: string; from: string } | null }
   | { t: "wanted"; stars: number }
+  | { t: "market"; listings: import("./items").MarketListing[]; credit: number }
+  | import("./vehicles").RaceMsg
   | { t: "turfs"; list: import("./turf").TurfInfo[]; ranking: import("./turf").GangRank[] }
   | { t: "base"; owner: string | null; tag: string | null; challenger: string | null; progress: number; required: number }
   | { t: "pm"; from: string; to: string; text: string }
