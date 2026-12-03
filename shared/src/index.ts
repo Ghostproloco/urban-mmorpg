@@ -5,6 +5,7 @@ export * from "./movement";
 export * from "./items";
 export * from "./weapons";
 export * from "./edit";
+export * from "./housing";
 export * from "./base";
 export * from "./contracts";
 export * from "./recycling";

@@ -2,6 +2,7 @@
 // the map editor can later load, edit and save. Buildings are assembled from
 // modular pieces (wall patch, roof patch, windows, door, cornice, roof props).
 import type { Building, Dir, MapData, Placed, WorldMeta, Zone } from "./types";
+import { ensureHousing } from "./housing";
 
 const T = 48;
 const M = 3;           // outer margin (tiles)
@@ -428,7 +429,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     zones.push({ name: "Skatepark", x: x * T, y: y * T, w: B * T, h: B * T });
     labels.push({ x: (x + 7.5) * T, y: (y + 12) * T, text: "SKATEPARK" });
   }
-  residential(1, 2, "Player Housing");
+  residential(1, 2, "Elm Residences");
   { // Gang HQ & warehouses
     const { x, y } = block(2, 2);
     fill(x, y, B, B, "sidewalk_dark");
@@ -456,9 +457,11 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     && o.x > d.rect.x - 34 && o.x < d.rect.x + d.rect.w + 34 && o.y > d.rect.y - 8 && o.y < d.rect.y + 100));
   objects.length = 0; objects.push(...clear);
 
-  return {
+  const map: MapData = {
     name: "city", version: 1, width: MAP_W, height: MAP_H, tile: T,
     palette, ground, rot: rot.some((r) => r) ? rot : undefined,
     decals, objects, buildings, doors, spawns, zones, labels, rooms, shops,
   };
+  ensureHousing(map);          // player-home plots on the far side of the map
+  return map;
 }

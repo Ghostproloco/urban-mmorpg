@@ -202,7 +202,7 @@ export class Hud {
     const byLabel: Record<string, string> = { Hospital: "plus", "City Bank": "safe", "Iron Gym": "dumbbell", "Clothing Store": "shopbag",
       Cafe: "shop", Restaurant: "shop", "Night Diner": "shop", "Gang HQ": "gang", "Bait Shop": "shop", "Neon Club": "star" };
     const byZone: Record<string, string> = { "Sunset Park": "court", Skatepark: "skateboard", "Maple Residences": "house",
-      "Oak Hill Residences": "house", "Player Housing": "key", "Central Plaza": "city" };
+      "Oak Hill Residences": "house", "Central Plaza": "city" };
     this.pois = [];
     for (const d of map.doors) if (byLabel[d.label]) this.pois.push({ x: d.rect.x + d.rect.w / 2, y: d.rect.y, icon: byLabel[d.label] });
     for (const z of map.zones) if (byZone[z.name]) this.pois.push({ x: z.x + z.w / 2, y: z.y + z.h / 2, icon: byZone[z.name] });

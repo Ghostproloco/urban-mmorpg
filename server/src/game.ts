@@ -3,6 +3,8 @@ import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
+  ensureHousing, plotAt, plotCount, houseLayout, houseType, interiorStyle, buildHouseOps, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
+  type EditOp, type HomeInfo,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
@@ -29,6 +31,7 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
+  home: HomeInfo | null = null; homeReturn: { x: number; y: number; dir: Dir } | null = null;
   noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
   inv: Record<string, number> = {};
   tag?: string;
@@ -115,18 +118,20 @@ export class Game {
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
 
-  inSafeZone(x: number, y: number) { return this.map.zones.some((z) => z.safe && pointInRect(x, y, z)); }
+  inSafeZone(x: number, y: number) { return plotAt(this.map, x, y) >= 0 || this.map.zones.some((z) => z.safe && pointInRect(x, y, z)); }
 
   join(p: Player) {
     const old = [...this.players.values()].find((o) => p.userId && o.userId === p.userId);
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
-    if (this.world.playerBlocked(p.x, p.y)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
+    const inPlot = plotAt(this.map, p.x, p.y);
+    if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
     this.players.set(p.id, p);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     this.arsenal(p);
+    p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     p.conn.send(this.baseMessage());
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
@@ -166,6 +171,8 @@ export class Game {
       case "attack": return this.onAttack(p);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
+      case "home": return this.onHome(p, m);
+      case "decor": return this.onDecor(p, m);
       case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
       case "collect": return this.onCollect(p, m.id);
@@ -213,7 +220,7 @@ export class Game {
     const clean = filterChat(text.slice(0, CHAT_MAX).replace(/[\u0000-\u001f]/g, "").trim());
     if (!clean) return;
     const msg: ServerMsg = { t: "chat", from: p.id, name: p.name, text: clean };
-    for (const o of this.players.values()) if (Math.hypot(o.x - p.x, o.y - p.y) < VIEW_RADIUS) o.conn.send(msg);
+    for (const o of this.players.values()) if (Math.hypot(o.x - p.x, o.y - p.y) < VIEW_RADIUS && plotAt(this.map, o.x, o.y) === plotAt(this.map, p.x, p.y)) o.conn.send(msg);
   }
 
   /** Admin commands. Permission is checked on the server, never trusted from the client. */
@@ -304,10 +311,92 @@ export class Game {
     if (!p.admin) return p.conn.send({ t: "error", code: "forbidden", text: "Only admins can load maps." });
     if (!isValidMap(map)) return p.conn.send({ t: "notice", text: "That file is not a valid map." });
     this.map = map;
+    ensureHousing(this.map);
     this.guard = null;
     this.world = new CollisionWorld(this.map, this.meta);
     this.onMapChanged(this.map);
     this.broadcast({ t: "reload", reason: `${p.name} loaded a new map.` });
+  }
+
+  // ------------------------------------------------------------------ player homes
+  /** plot index -> owner user id */
+  private plotOwner = new Map<number, string>();
+  async loadHomes() { for (const h of await this.store.allHomes()) this.plotOwner.set(h.plot, h.id); }
+
+  private applyMapOps(ops: EditOp[], by: string) {
+    const applied = applyOps(this.map, this.meta, ops, new Set());      // homes are not subject to the city's protected tiles
+    if (!applied.length) return;
+    this.world = new CollisionWorld(this.map, this.meta);
+    for (let i = 0; i < applied.length; i += 1500) this.broadcast({ t: "edit", ops: applied.slice(i, i + 1500).map((a) => a.op), by });
+    this.onMapChanged(this.map);
+  }
+  private homeBuilt(h: HomeInfo) {
+    const t = houseType(h.type), s = interiorStyle(h.style); if (!t || !s || !this.map.housing) return false;
+    const L = houseLayout(this.map.housing, h.plot, t), at = (x: number, y: number) => this.map.palette[this.map.ground[y * this.map.width + x]];
+    return at(L.floor.x0, L.floor.y0) === s.floor && at(L.hx, L.hy) === `wall_in_${s.wall}_t`;
+  }
+  private buildHome(h: HomeInfo) {
+    const t = houseType(h.type)!, s = interiorStyle(h.style)!;
+    this.applyMapOps(buildHouseOps(this.map, this.meta, h.plot, t, s), "home");
+  }
+  private enterHome(p: Player) {
+    const h = p.home, t = h && houseType(h.type); if (!h || !t || !this.map.housing) return;
+    if (!this.homeBuilt(h)) this.buildHome(h);
+    const L = houseLayout(this.map.housing, h.plot, t), T = this.map.tile;
+    if (plotAt(this.map, p.x, p.y) < 0) p.homeReturn = { x: p.x, y: p.y, dir: p.dir };
+    p.x = (L.gx + 0.5) * T; p.y = (L.bottom - 1) * T + 20; p.dir = "north"; p.lastMoveAt = Date.now();
+    p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
+  }
+
+  private onHome(p: Player, m: Extract<ClientMsg, { t: "home" }>) {
+    if (this.econThrottle(p)) return;
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    if (!p.userId) return say("Register an account to own a home.");
+    if (p.deadUntil || !this.map.housing) return;
+    const type = houseType(m.type), style = interiorStyle(m.style);
+    const publish = () => { p.conn.send({ t: "home", home: p.home }); void this.store.setHome(p.userId!, p.home).catch((e) => console.error("setHome", e)); };
+    if (m.op === "enter") { if (!p.home) return say("You have no home yet."); return this.enterHome(p); }
+    if (m.op === "create") {
+      if (p.home) return say("You already have a home.");
+      if (!type || !style) return;
+      let plot = -1;
+      for (let i = 0; i < plotCount(this.map.housing); i++) if (!this.plotOwner.has(i)) { plot = i; break; }
+      if (plot < 0) return say("All home plots are taken right now.");
+      this.plotOwner.set(plot, p.userId);
+      p.home = { plot, type: type.id, style: style.id };
+      this.buildHome(p.home); publish(); say(`Your ${type.name} is ready. Furnish it from the phone!`);
+      return this.enterHome(p);
+    }
+    if (!p.home) return say("You have no home yet.");
+    if (m.op === "style") {
+      if (!style || style.id === p.home.style) return;
+      p.home = { ...p.home, style: style.id }; this.buildHome(p.home); publish(); return say(`Interior changed to ${style.name}.`);
+    }
+    if (m.op === "change") {
+      if (!type || type.id === p.home.type) return;
+      if (p.money < HOME_CHANGE_PRICE) return say(`Changing house costs $${HOME_CHANGE_PRICE}.`);
+      p.money -= HOME_CHANGE_PRICE; this.wallet(p);
+      p.home = { ...p.home, type: type.id }; this.buildHome(p.home); publish();
+      say(`You moved into a ${type.name} (-$${HOME_CHANGE_PRICE}). Furniture that fits was kept.`);
+      if (plotAt(this.map, p.x, p.y) === p.home.plot) { const back = p.homeReturn; this.enterHome(p); p.homeReturn = back; }
+    }
+  }
+
+  private onDecor(p: Player, m: Extract<ClientMsg, { t: "decor" }>) {
+    if (this.econThrottle(p) && !p.admin) return;
+    const h = p.home, t = h && houseType(h.type);
+    if (!h || !t || !this.map.housing || p.deadUntil || plotAt(this.map, p.x, p.y) !== h.plot) return;
+    if (typeof m.type !== "string" || !FURNITURE_IDS.has(m.type)) return;
+    if (m.op === "add") {
+      const spot = furnitureSpot(this.map, this.meta, h.plot, t, m.type, m.tx, m.ty);
+      if (!spot) return;
+      if (furnitureIn(this.map, h.plot).length >= MAX_FURNITURE) return p.conn.send({ t: "notice", text: `Your home is full (${MAX_FURNITURE} pieces).` });
+      this.applyMapOps([{ k: "obj+", layer: spot.layer, type: m.type, x: spot.x, y: spot.y }], p.id);
+    } else if (m.op === "remove") {
+      const x = Math.round(Number(m.x)), y = Math.round(Number(m.y));
+      if (!furnitureIn(this.map, h.plot).some((o) => o.type === m.type && o.x === x && o.y === y)) return;
+      this.applyMapOps([{ k: "obj-", layer: layerFor(this.meta, m.type), type: m.type, x, y }], p.id);
+    }
   }
 
   // ------------------------------------------------------------------ economy
@@ -606,7 +695,12 @@ export class Game {
     if (!d || p.deadUntil) return;
     const r = d.rect, pad = 24;
     if (!pointInRect(p.x, p.y, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad })) return;
-    p.x = d.to.x; p.y = d.to.y; p.dir = d.to.dir;
+    let to = d.to;
+    if (d.id.startsWith("home_exit_")) {                       // leaving a home: back to where the phone took you from
+      if (plotAt(this.map, p.x, p.y) !== Number(d.id.slice(10))) return;
+      if (p.homeReturn) { to = p.homeReturn; p.homeReturn = null; }
+    }
+    p.x = to.x; p.y = to.y; p.dir = to.dir;
     p.lastMoveAt = Date.now();
     p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
   }
@@ -648,14 +742,15 @@ export class Game {
     const time = Date.now();
     const all = [...this.players.values()];
     for (const p of all) {
-      const near = all.filter((o) => (o === p || !o.invisible) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
+      const near = all.filter((o) => (o === p || !o.invisible) && plotAt(this.map, o.x, o.y) === plotAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
       p.conn.send({ t: "snap", time, players: near });
     }
   }
 
   broadcast(m: ServerMsg, except?: string) { for (const p of this.players.values()) if (p.id !== except) p.conn.send(m); }
   broadcastNear(x: number, y: number, m: ServerMsg) {
-    for (const p of this.players.values()) if (Math.abs(p.x - x) < VIEW_RADIUS && Math.abs(p.y - y) < VIEW_RADIUS) p.conn.send(m);
+    const space = plotAt(this.map, x, y);
+    for (const p of this.players.values()) if (Math.abs(p.x - x) < VIEW_RADIUS && Math.abs(p.y - y) < VIEW_RADIUS && plotAt(this.map, p.x, p.y) === space) p.conn.send(m);
   }
 }
 

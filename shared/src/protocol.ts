@@ -1,6 +1,7 @@
 // WebSocket message protocol. Every message is JSON with a `t` discriminator.
 import type { Anim, Appearance, Dir, MapData, PlayerState } from "./types";
 import type { EditOp } from "./edit";
+import type { HomeInfo } from "./housing";
 
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
@@ -16,6 +17,9 @@ export type ClientMsg =
   | { t: "attack" }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
+  | { t: "home"; op: "create" | "change" | "style" | "enter"; type?: string; style?: string }
+  | { t: "decor"; op: "add"; type: string; tx: number; ty: number }
+  | { t: "decor"; op: "remove"; type: string; x: number; y: number }
   | { t: "door"; id: string }
   | { t: "sit" }
   | { t: "emote"; e: number }
@@ -50,6 +54,7 @@ export type ServerMsg =
   | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
+  | { t: "home"; home: HomeInfo | null }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
   | { t: "impact"; id: number; x: number; y: number }
   | { t: "swing"; projectile?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }

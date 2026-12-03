@@ -8,6 +8,7 @@ export interface UserRow {
   x: number | null; y: number | null; hp: number; money: number; look: Appearance; created: number;
   inv?: Record<string, number>;
   kills?: number; deaths?: number; playSeconds?: number; weapons?: string[]; equipped?: string;
+  home?: { plot: number; type: string; style: string } | null;
 }
 export type Rank = "leader" | "officer" | "member";
 export interface FriendRow { a: string; b: string; ok: boolean }          // a = who asked
@@ -23,6 +24,8 @@ export interface Store {
   userById(id: string): Promise<UserRow | null>;
   createUser(name: string, pass: string, look: Appearance): Promise<UserRow>;
   saveProgress(id: string, p: Progress): Promise<void>;
+  setHome(id: string, home: { plot: number; type: string; style: string } | null): Promise<void>;
+  allHomes(): Promise<{ id: string; plot: number }[]>;
   topMoney(n: number): Promise<{ name: string; money: number }[]>;
   createSession(token: string, userId: string): Promise<void>;
   sessionUser(token: string): Promise<string | null>;
@@ -70,6 +73,8 @@ export class FileStore implements Store {
     this.data.users.push(u); this.flush();
     return u;
   }
+  async setHome(id: string, home: { plot: number; type: string; style: string } | null) { const u = await this.userById(id); if (u) { u.home = home; this.flush(); } }
+  async allHomes() { return this.data.users.filter((u) => u.home).map((u) => ({ id: u.id, plot: u.home!.plot })); }
   async saveProgress(id: string, p: Progress) {
     const u = await this.userById(id); if (!u) return;
     Object.assign(u, p); this.flush();
@@ -140,6 +145,7 @@ export class PgStore implements Store {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS kills INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS weapons JSONB NOT NULL DEFAULT '["fists","knife"]';
       ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped TEXT NOT NULL DEFAULT 'fists';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS home JSONB;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS deaths INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS play_seconds INTEGER NOT NULL DEFAULT 0;
       CREATE TABLE IF NOT EXISTS sessions (
@@ -167,7 +173,7 @@ export class PgStore implements Store {
       x: r.x as number | null, y: r.y as number | null, hp: r.hp as number, money: Number(r.money),
       look: r.look as Appearance, created: new Date(r.created as string).getTime(), inv: (r.inv ?? {}) as Record<string, number>,
       kills: Number(r.kills ?? 0), deaths: Number(r.deaths ?? 0), playSeconds: Number(r.play_seconds ?? 0),
-      weapons: (r.weapons ?? ["fists", "knife"]) as string[], equipped: String(r.equipped ?? "fists") };
+      weapons: (r.weapons ?? ["fists", "knife"]) as string[], equipped: String(r.equipped ?? "fists"), home: (r.home ?? null) as UserRow["home"] };
   }
   async userByName(name: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE lower(name)=lower($1)", [name])).rows[0]); }
   async userById(id: string) { return this.row((await this.pool.query("SELECT * FROM users WHERE id=$1", [id])).rows[0]); }
@@ -176,6 +182,8 @@ export class PgStore implements Store {
     const r = await this.pool.query("INSERT INTO users (id,name,pass,look) VALUES ($1,$2,$3,$4) RETURNING *", [id, name, pass, look]);
     return this.row(r.rows[0])!;
   }
+  async setHome(id: string, home: { plot: number; type: string; style: string } | null) { await this.pool.query("UPDATE users SET home=$2 WHERE id=$1", [id, home ? JSON.stringify(home) : null]); }
+  async allHomes() { return (await this.pool.query("SELECT id, home FROM users WHERE home IS NOT NULL")).rows.map((r) => ({ id: String(r.id), plot: Number(r.home.plot) })); }
   async saveProgress(id: string, p: Progress) {
     await this.pool.query("UPDATE users SET x=$2,y=$3,hp=$4,money=$5,inv=$6,look=$7,kills=$8,deaths=$9,play_seconds=$10,weapons=$11,equipped=$12 WHERE id=$1",
       [id, p.x, p.y, p.hp, p.money, p.inv, p.look, p.kills, p.deaths, p.playSeconds, JSON.stringify(p.weapons), p.equipped]);

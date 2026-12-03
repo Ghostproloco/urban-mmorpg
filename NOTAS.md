@@ -271,3 +271,10 @@
 - Bugs: (1) expulsar o sesión caducada reconectaba en bucle: ahora el cliente se desconecta; (2) los botones de admin pulsados rápido se perdían por el límite del chat.
 - Tests nuevos (45 en total): poderes admin, compra de armas solo en la Gun Shop, look propio gratis.
 - NO probado: iPhone real, PostgreSQL. La hora del día solo cambia tu pantalla, no la de los demás.
+
+## Casas de jugador (sistema nuevo)
+- Quitada la zona "Player Housing" (ahora "Elm Residences"). Las casas viven en una **región de parcelas** al otro lado del mapa (48 parcelas de 26×20 casillas, `shared/src/housing.ts`), invisible en la ciudad y el minimapa. `ensureHousing()` la añade a cualquier mapa (también a mapas editados y guardados en el servidor).
+- Móvil → **My home**: 6 tipos de casa (Studio, Apartment, Townhouse, Loft, Villa, Mansion; sin muebles) × 6 estilos de interior (suelo+pared). Primera casa gratis. Cambiar de tipo cuesta **$250** (se conservan los muebles que caben); cambiar de estilo es gratis. "Go home" te teletransporta; la puerta de salida te devuelve al sitio de donde viniste.
+- Decorar: panel inferior con ~90 muebles en 8 categorías; tocar el suelo coloca (con fantasma), "Remove" quita. Máx. 150 piezas. Servidor valida dueño, tipo, posición y límite; los muebles se guardan en el mapa (se persiste con el guardado de mapa del servidor); la propiedad en `users.home` (PostgreSQL JSONB / FileStore).
+- Dentro de una casa: zona segura, y chat/snapshots solo con quien esté en la misma parcela. Solo cuentas registradas (no invitados).
+- Probado: tsc, 51 pruebas (6 nuevas de casas), build y navegador (crear villa mármol, decorar sofá/cama/alfombra/planta, panel móvil). NO probado: iPhone real, PostgreSQL (columna `home`), visitar casas de otros (no existe aún), tienda de muebles con precios (ahora son gratis).

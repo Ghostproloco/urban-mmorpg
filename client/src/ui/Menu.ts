@@ -3,6 +3,7 @@ import { CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type 
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
+import { renderHome, type HomeCtx } from "./HomeUi";
 function el(tag: string, cls = "", text = ""): HTMLElement {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -12,7 +13,7 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
-type Tab = "contracts" | "gps" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
+type Tab = "contracts" | "gps" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
@@ -30,6 +31,9 @@ export class Menu {
   onOpenChange: (open: boolean) => void = () => {};
   onLogout: () => void = () => {};
   onDaily: () => void = () => {};
+  /** state for the "My home" app, filled by the game scene */
+  homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, send: () => {}, decorate: () => {}, close: () => {} });
+  refreshHome() { if (this.isOpen() && this.tab === "house") this.show("house"); }
   onContract: (id:string) => void = () => {};
   /** data providers filled by the game scene */
   money = () => 0;
@@ -232,8 +236,8 @@ export class Menu {
   private show(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Daily contracts", gps: "City GPS", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
-    const ticon = { contracts: "trophy", gps: "friends", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
+    const title = { contracts: "Daily contracts", gps: "City GPS", house: "My home", home: "City phone", bag: "Backpack", fight: "Gang", people: "Friends", trophy: "Leaderboard", gear: "Settings" }[t];
+    const ticon = { contracts: "trophy", gps: "friends", house: "house", home: "friends", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -244,9 +248,12 @@ export class Menu {
         app.addEventListener("click", () => this.show(tab)); grid.append(app);
       }
       const contracts=el("button","phone-app","Daily contracts");contracts.onclick=()=>this.show("contracts");grid.append(contracts);
+      const house=el("button","phone-app"); house.innerHTML=`${ic("house")}<span>My home</span>`; house.onclick=()=>this.show("house"); grid.append(house);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);
       this.body.append(grid, el("p", "muted", "Meet players, join a gang and capture the city base."));
+    } else if (t === "house") {
+      renderHome(this.body, this.homeCtx());
     } else if(t === "contracts") {
       this.body.replaceChildren(el("p","muted","Progress is saved on your account. Resets daily at 00:00 UTC."));
       if(!this.social?.account){this.body.append(el("p","muted","Register an account to earn and keep contract rewards."));return;}

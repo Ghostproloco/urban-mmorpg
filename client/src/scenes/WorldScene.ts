@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
+  type Pickup, type HomeInfo, plotAt, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -15,6 +15,7 @@ import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
+import { DecorPanel } from "../ui/DecorPanel";
 import { PlayerPanel } from "../ui/PlayerPanel";
 import { helpSeen, showHelp } from "../ui/Help";
 import { isTouchDevice } from "../device";
@@ -49,6 +50,9 @@ export class WorldScene extends Phaser.Scene {
   private editor!: Editor;
   private admin = false;
   private adminPanel: AdminPanel | null = null;
+  private home: HomeInfo | null = null;
+  private decor!: DecorPanel;
+  private ghost: Phaser.GameObjects.Image | null = null;
   private timeMode: "auto" | "day" | "night" = "auto";
   private miniDirty = 0;
   private lastInviteFrom = "";
@@ -128,7 +132,11 @@ export class WorldScene extends Phaser.Scene {
     profileButton.setAttribute("aria-label", "My profile"); profileButton.textContent = "PROFILE";
     profileButton.addEventListener("click", () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); });
     document.getElementById("hud")!.append(profileButton);
+    this.decor = new DecorPanel(this.meta);
+    this.decor.onChange = () => this.refreshDecor();
+    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => this.moveGhost(pointer));
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (this.decor.active) { this.decorTap(pointer); return; }
       if (this.recycler.isOpen() || this.editor.active || this.panel.isOpen() || this.menu.isOpen() || this.shopWin.isOpen()) return;
       const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const all = [{ id: this.myId, ch: this.player }, ...[...this.remotes].map(([id, r]) => ({ id, ch: r.ch }))];
@@ -149,6 +157,10 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
+    this.menu.homeCtx = () => ({
+      home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
+      send: (m) => this.net.send(m), decorate: () => setTimeout(() => this.decor.toggle(true), 700), close: () => this.menu.toggle(false),
+    });
     this.menu.money = () => this.money;
     this.menu.inv = () => this.inv;
     this.menu.weapons = () => this.myArsenal;
@@ -331,6 +343,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "profile": this.panel.showProfile(m.profile); break;
+      case "home": this.home = m.home; this.menu.refreshHome(); break;
       case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); this.player.setAlpha(m.invisible ? 0.45 : 1); this.adminPanel?.setState(m); break;
       case "adminplayers": this.adminPanel?.setPlayers(m.list); break;
       case "arsenal": {
@@ -421,7 +434,7 @@ export class WorldScene extends Phaser.Scene {
           else if (a.op.k === "obj+") this.renderer_.addObject(a.op.layer, a.index!);
           else this.renderer_.removeObject(a.op.layer, a.index!);
         }
-        if (applied.length) { this.world = new CollisionWorld(this.map, this.meta); this.miniDirty = Date.now() + 400; }
+        if (applied.length) { this.world = new CollisionWorld(this.map, this.meta); this.miniDirty = Date.now() + 400; this.refreshDecor(); }
         break;
       }
       case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
@@ -606,6 +619,7 @@ export class WorldScene extends Phaser.Scene {
       } else if (bench) this.sitting = !this.sitting;
     }
     this.updateJobHud();
+    if (this.decor.active && !this.insideHome()) this.decor.toggle(false);        // left the house: stop decorating
     const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
     if (room !== this.currentRoom) {
       this.currentRoom = room;
@@ -682,6 +696,37 @@ export class WorldScene extends Phaser.Scene {
     const hud = document.getElementById("hud")!;
     hud.classList.toggle("no-minimap", !s.minimap);
     hud.classList.toggle("no-chat", !s.chat);
+  }
+
+  // ---------------------------------------------------------------- player home
+  private insideHome() { return !!this.home && plotAt(this.map, this.player.x, this.player.y) === this.home.plot; }
+  private homeType() { return this.home ? houseType(this.home.type) ?? null : null; }
+  private refreshDecor() {
+    if (this.home && this.map.housing) this.decor.setCount(furnitureIn(this.map, this.home.plot).length, MAX_FURNITURE);
+    if (!this.decor.active || this.decor.mode !== "place") { this.ghost?.setVisible(false); }
+  }
+  private decorSpot(pointer: Phaser.Input.Pointer) {
+    const t = this.homeType(); if (!t || !this.home || !this.insideHome()) return null;
+    const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y), T = this.map.tile;
+    return furnitureSpot(this.map, this.meta, this.home.plot, t, this.decor.selected, Math.floor(pt.x / T), Math.floor(pt.y / T));
+  }
+  private moveGhost(pointer: Phaser.Input.Pointer) {
+    if (!this.decor.active || this.decor.mode !== "place") { this.ghost?.setVisible(false); return; }
+    const spot = this.decorSpot(pointer);
+    if (!spot) { this.ghost?.setVisible(false); return; }
+    this.ghost ??= this.add.image(0, 0, `obj_${this.decor.selected}`).setOrigin(0.5, 1).setAlpha(0.6).setDepth(OVERLAY_DEPTH - 10);
+    this.ghost.setTexture(`obj_${this.decor.selected}`).setPosition(spot.x, spot.y).setVisible(true);
+  }
+  private decorTap(pointer: Phaser.Input.Pointer) {
+    if (!this.insideHome() || !this.net.online) return;
+    const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y), T = this.map.tile;
+    if (this.decor.mode === "place") {
+      this.net.send({ t: "decor", op: "add", type: this.decor.selected, tx: Math.floor(pt.x / T), ty: Math.floor(pt.y / T) });
+    } else {
+      const hit = this.renderer_.pick(pt.x, pt.y); if (!hit) return;
+      const o = this.map[hit.layer][hit.index];
+      if (o && this.home && furnitureIn(this.map, this.home.plot).includes(o)) this.net.send({ t: "decor", op: "remove", type: o.type, x: o.x, y: o.y });
+    }
   }
 
   private updateDayNight() {

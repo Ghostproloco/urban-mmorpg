@@ -11,7 +11,7 @@ export type EditOp =
 export interface Applied { op: EditOp; index?: number }
 
 export const MAX_OPS_PER_MSG = 4000;
-export const MAX_OBJECTS = 8000;
+export const MAX_OBJECTS = 20000;
 /** object kinds drawn flat on the ground (no y-sorting, no collision) */
 export const FLAT_KINDS = ["decal", "wall", "ground_prop", "item"];
 

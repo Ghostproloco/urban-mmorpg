@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { plotAt, houseLayout, houseType, furnitureIn, FURNITURE_IDS, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -478,6 +478,78 @@ describe("admin panel powers and weapon shop", () => {
     expect(A.p.look.head).toBe("braids"); expect(A.p.money).toBe(5);
     A.p.lastEcon = 0; g.handle(A.p, { t: "outfit", shop: "self", look: { head: "nope", body: "default" } });
     expect(A.p.look.head).toBe("braids");
+  });
+});
+
+describe("player homes", () => {
+  const T = map.tile;
+  const mkHome = async (name: string) => {
+    const g = new Game(map, meta, new FileStore(`/tmp/urban-home-${name}.json`));
+    const c = fakeConn(), spawn = map.spawns[0];
+    const p = new Player(`u_${name}`, name, { head: "default", body: "default" }, c, spawn.x, spawn.y, `u_${name}`);
+    p.money = 1000; g.join(p); return { g, p, c };
+  };
+  it("the housing region exists and is empty before anyone builds", () => {
+    expect(map.housing).toBeTruthy(); expect(map.doors.filter((d) => d.id.startsWith("home_exit_")).length).toBe(48);
+    expect(map.housing!.x0).toBeGreaterThan(100);
+  });
+  it("guests cannot own a home; accounts build one for free and are teleported in", async () => {
+    const { g, p, c } = await mkHome("Homer");
+    const guestConn = fakeConn(); const guest = new Player("gg", "Guesty", { head: "default", body: "default" }, guestConn, map.spawns[0].x, map.spawns[0].y, null);
+    g.join(guest); g.handle(guest, { t: "home", op: "create", type: "studio", style: "warm" }); expect(guest.home).toBeNull();
+    g.handle(p, { t: "home", op: "create", type: "studio", style: "warm" });
+    expect(p.home).toMatchObject({ plot: 0, type: "studio", style: "warm" });
+    expect(plotAt(g.map, p.x, p.y)).toBe(0); expect(g.world.playerBlocked(p.x, p.y)).toBe(false);
+    expect(p.money).toBe(1000);
+    expect(c.got.some((m) => m.t === "home" && m.home?.type === "studio")).toBe(true);
+    expect(g.inSafeZone(p.x, p.y)).toBe(true);
+  });
+  it("furniture only inside your own house, validated, removable; other players never see you inside", async () => {
+    const { g, p } = await mkHome("Decor");
+    g.handle(p, { t: "home", op: "create", type: "studio", style: "marble" });
+    const L = houseLayout(g.map.housing!, 0, houseType("studio")!);
+    const before = furnitureIn(g.map, 0).length;
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "sofa", tx: L.floor.x0 + 2, ty: L.floor.y0 + 2 });
+    expect(furnitureIn(g.map, 0).length).toBe(before + 1);
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "sofa", tx: L.hx - 3, ty: L.floor.y0 });        // outside the walls
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "safe_not_listed", tx: L.floor.x0, ty: L.floor.y0 });
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "tree_green", tx: L.floor.x0, ty: L.floor.y0 });  // not furniture
+    expect(furnitureIn(g.map, 0).length).toBe(before + 1);
+    const o = furnitureIn(g.map, 0).find((f) => f.type === "sofa")!;
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "remove", type: "sofa", x: o.x, y: o.y });
+    expect(furnitureIn(g.map, 0).length).toBe(before);
+    // somebody outside cannot decorate your plot
+    const other = fakeConn(), o2 = new Player("x2", "Other", { head: "default", body: "default" }, other, map.spawns[0].x, map.spawns[0].y, "x2");
+    g.join(o2); o2.home = { plot: 0, type: "studio", style: "warm" };
+    o2.lastEcon = 0; g.handle(o2, { t: "decor", op: "add", type: "sofa", tx: L.floor.x0, ty: L.floor.y0 });
+    expect(furnitureIn(g.map, 0).length).toBe(before);
+  });
+  it("changing house type costs $250 and keeps furniture that still fits; style change is free", async () => {
+    const { g, p } = await mkHome("Mover");
+    g.handle(p, { t: "home", op: "create", type: "villa", style: "warm" });
+    let L = houseLayout(g.map.housing!, 0, houseType("villa")!);
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "bed_double", tx: L.gx - 4, ty: L.floor.y1 });                          // centre of the back: fits every house
+    p.lastEcon = 0; g.handle(p, { t: "decor", op: "add", type: "sofa", tx: L.floor.x1 - 1, ty: L.floor.y1 });                    // far corner: lost in a small house
+    expect(furnitureIn(g.map, 0).map((f) => f.type).sort()).toEqual(["bed_double", "sofa"]);
+    p.lastEcon = 0; g.handle(p, { t: "home", op: "style", style: "navy" }); expect(p.money).toBe(1000); expect(p.home!.style).toBe("navy");
+    p.lastEcon = 0; g.handle(p, { t: "home", op: "change", type: "studio" });
+    expect(p.money).toBe(750); expect(p.home!.type).toBe("studio");
+    expect(furnitureIn(g.map, 0).map((f) => f.type)).toEqual(["bed_double"]);
+    expect(g.world.playerBlocked(p.x, p.y)).toBe(false);
+    p.money = 10; p.lastEcon = 0; g.handle(p, { t: "home", op: "change", type: "mansion" }); expect(p.home!.type).toBe("studio");
+  });
+  it("leaving through the exit door returns to where you were; plots are private spaces", async () => {
+    const { g, p } = await mkHome("Leaver");
+    const start = { x: p.x, y: p.y };
+    g.handle(p, { t: "home", op: "create", type: "apartment", style: "walnut" });
+    const outsider = new Player("out", "Outsider", { head: "default", body: "default" }, fakeConn(), start.x, start.y, "out"); g.join(outsider);
+    const door = g.map.doors.find((d) => d.id === "home_exit_0")!;
+    p.x = door.rect.x + 20; p.y = door.rect.y + 5; p.lastEcon = 0;
+    g.handle(p, { t: "door", id: "home_exit_0" });
+    expect(Math.round(p.x)).toBe(Math.round(start.x)); expect(plotAt(g.map, p.x, p.y)).toBe(-1);
+  });
+  it("every furniture id exists in the object metadata", () => {
+    for (const id of FURNITURE_IDS) expect(meta.objects[id], id).toBeTruthy();
   });
 });
 

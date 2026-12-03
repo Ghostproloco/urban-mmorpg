@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { ensureHousing, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -16,11 +16,13 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "").split(",").filter(Bo
 // an edited map saved by admins (server/data) takes precedence over the generated one in the repo
 const MAP_FILE = process.env.MAP_FILE ?? join(ROOT, "server/data/maps/city.json");
 const map = JSON.parse(readFileSync(existsSync(MAP_FILE) ? MAP_FILE : join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
+ensureHousing(map);          // maps saved before player homes existed get the housing region
 const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;
 const store = makeStore();
 await store.init();
 const game = new Game(map, meta, store);
 await game.initializeBase();
+await game.loadHomes();
 game.start();
 let mapSaveTimer: NodeJS.Timeout | null = null;
 game.onMapChanged = (m) => {
@@ -143,6 +145,7 @@ wss.on("connection", (ws: WebSocket, req) => {
         for (const id of START_WEAPONS) if (!player.weapons.includes(id)) player.weapons.push(id);
         player.equipped = player.weapons.includes(u.equipped ?? "") ? u.equipped! : "fists";
         player.look = cleanLook(u.look);
+        player.home = u.home ?? null;
       } else {
         const want = m.guest?.name ?? "";
         const name = NAME_RE.test(want) ? want : `Guest${1000 + (guestSeq++ % 9000)}`;
