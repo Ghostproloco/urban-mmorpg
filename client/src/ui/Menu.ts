@@ -11,11 +11,11 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
 }
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
-export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean }
+export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
 type Tab = "contracts" | "gps" | "home" | "bag" | "fight" | "people" | "trophy" | "gear";
 
 const KEY = "urban.settings";
-const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true };
+const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULTS }; }
@@ -309,7 +309,7 @@ export class Menu {
           <tr><td>${ic("bench")}Sit</td><td>Interact next to a bench</td></tr>
           <tr><td>${ic("bell")}Chat</td><td><kbd>Enter</kbd> · chat button</td></tr>
           <tr><td>${ic("gift")}Emotes</td><td><kbd>1</kbd>–<kbd>8</kbd> · heart button</td></tr>
-          <tr><td>${ic("bag")}Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag button</td></tr>
+          <tr><td>${ic("bag")}Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · phone button</td></tr>
         </table>
         <p class="muted">Fighting is disabled in safe zones (plaza, civic center).</p>`;
     } else if (t === "nearby" as Tab) {
@@ -348,17 +348,17 @@ export class Menu {
     } else {
       const row = (k: keyof Settings, label: string, icon: string) =>
         `<label class="set"><span>${ic(icon)}${label}</span><input type="checkbox" data-k="${k}" ${this.settings[k] ? "checked" : ""}/><i></i></label>`;
-      this.body.innerHTML = `${row("names", "Show player names", "user")}${row("minimap", "Show minimap", "map")}${row("chat", "Show chat", "bell")}${row("night", "Day / night lighting", "lamp")}
+      this.body.innerHTML = `${row("names", "Show player names", "user")}${row("minimap", "Show minimap", "map")}${row("chat", "Show chat", "bell")}${row("night", "Day / night lighting", "lamp")}${row("sound", "Sound effects & ambience", "bell")}
         <details class="controls"><summary>${ic("energy")}Controls</summary>
         <table class="keys">
           <tr><td>Move</td><td><kbd>WASD</kbd> / arrows · joystick</td></tr>
           <tr><td>Run</td><td><kbd>Shift</kbd> · shoe</td></tr>
           <tr><td>Punch</td><td><kbd>Space</kbd> · fist</td></tr>
           <tr><td>Interact</td><td><kbd>E</kbd> · hand</td></tr>
-          <tr><td>Sit</td><td><kbd>X</kbd> · chair</td></tr>
+          <tr><td>Sit</td><td><kbd>E</kbd> near a bench</td></tr>
           <tr><td>Chat</td><td><kbd>Enter</kbd> · chat button</td></tr>
           <tr><td>Emotes</td><td><kbd>1</kbd>–<kbd>8</kbd> · heart</td></tr>
-          <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · bag</td></tr>
+          <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · phone</td></tr>
           <tr><td>Private msg</td><td><kbd>@name message</kbd> in the Private tab</td></tr>
         </table></details>
         <p class="muted ver">Urban City · build ${__BUILD__}</p>
