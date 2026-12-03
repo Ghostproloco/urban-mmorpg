@@ -31,6 +31,7 @@ export class GameAudio {
 
   constructor() {
     document.addEventListener("pointerdown", this.unlock, { passive: true });
+    document.addEventListener("touchend", this.unlock, { passive: true });
     document.addEventListener("keydown", this.unlock);
     document.addEventListener("visibilitychange", this.visibility);
   }
@@ -93,6 +94,11 @@ export class GameAudio {
     const v = Math.max(0, 1 - distance / 700);
     if (v <= 0) return;
     const P: Record<string, () => void> = {
+      flamer: () => { this.burst(.19, .23*v, 1200); this.tone(80, .16, .08*v, "sawtooth"); },
+      acid: () => { this.tone(360, .2, .14*v, "sine"); this.tone(140, .3, .1*v, "triangle", .035); this.burst(.12, .09*v, 900); },
+      tesla: () => { this.tone(1600, .07, .13*v, "sawtooth"); this.tone(300, .14, .11*v, "square", .02); this.burst(.08, .08*v, 7000); },
+      grenadier: () => { this.burst(.12, .24*v, 800); this.tone(65, .25, .22*v, "triangle"); this.tone(240, .08, .06*v, "square", .08); },
+      cryo: () => { this.burst(.16, .12*v, 5200); this.tone(1800, .14, .09*v, "sine"); this.tone(2400, .2, .04*v, "sine", .03); },
       pistol: () => { this.burst(.05, .26 * v, 3200); this.tone(170, .08, .15 * v, "triangle"); },
       revolver: () => { this.burst(.11, .34 * v, 1900); this.tone(95, .2, .22 * v, "triangle"); this.burst(.2, .08 * v, 700); },
       smg: () => { this.burst(.035, .22 * v, 3600); this.tone(210, .05, .12 * v, "square"); },
@@ -119,13 +125,23 @@ export class GameAudio {
   }
   /** magazine out / in, then a bolt click when the reload ends */
   reload(weapon: string, ms: number) {
-    const heavy = weapon === "shotgun" || weapon === "pump" || weapon === "drum" || weapon === "launcher" || weapon === "hunter";
+    if (["flamer", "acid", "tesla", "cryo"].includes(weapon)) {
+      const hz = weapon === "tesla" ? 1200 : weapon === "cryo" ? 1800 : 240;
+      this.burst(.12, .1, 1500); this.tone(hz, .12, .08, "sine");
+      this.tone(hz * .65, .12, .08, "sine", Math.max(.2, ms / 1000 - .2)); return;
+    }
+    const heavy = weapon === "grenadier" || weapon === "shotgun" || weapon === "pump" || weapon === "drum" || weapon === "launcher" || weapon === "hunter";
     this.burst(.04, .14, 2400); this.tone(320, .05, .06, "square");
     const mid = Math.max(.2, ms / 1000 * .55);
     if (heavy) for (let i = 0; i < 3; i++) this.tone(480, .035, .07, "square", mid * .5 + i * .22 * Math.min(1, ms / 2400));
     else { this.burst(.04, .12, 2000); this.tone(260, .05, .07, "square", mid); }
     const end = Math.max(.25, ms / 1000 - .08);
     this.tone(700, .04, .09, "square", end); this.burst(.03, .16, 3000);
+  }
+  explosion(distance = 0) {
+    const v = Math.max(0, 1 - distance / 900);
+    if (!v) return;
+    this.burst(.45, .35*v, 650); this.tone(46, .5, .28*v, "triangle"); this.burst(.16, .16*v, 2400);
   }
   /** empty magazine */
   empty() { this.tone(420, .03, .09, "square"); this.burst(.02, .07, 3000); }
@@ -187,6 +203,7 @@ export class GameAudio {
   }
   destroy() {
     this.disposed = true;
+    document.removeEventListener("touchend", this.unlock);
     document.removeEventListener("pointerdown", this.unlock); document.removeEventListener("keydown", this.unlock);
     document.removeEventListener("visibilitychange", this.visibility);
     for (const slot of [...this.engines.keys()]) this.engineOff(slot, true);

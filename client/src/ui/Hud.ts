@@ -33,7 +33,7 @@ export class Hud {
     this.el.innerHTML = `
       <div class="hud-tools">
         <button class="hud-chat" aria-label="Open chat"><img src="assets/ui/btn_chat.png" alt="" /></button>
-        <button class="hud-friends" aria-label="Friends"><img src="assets/ui/iconf_friends.png" alt="" /></button>
+        <button class="hud-friends" hidden aria-label="Friends"><img src="assets/ui/iconf_friends.png" alt="" /></button>
         <button class="hud-map" aria-label="Toggle minimap"><img src="assets/ui/btn_map.png" alt="" /></button>
       </div>
       <div class="hud-top">
@@ -61,7 +61,7 @@ export class Hud {
       </div>`;
     this.el.querySelector(".hud-chat")!.addEventListener("click", () => this.setChatOpen(!this.chatEl.classList.contains("open")));
     this.el.querySelector(".hud-friends")!.addEventListener("click", () => this.onFriendsTab());
-    this.el.querySelector(".hud-map")!.addEventListener("click", () => this.el.classList.toggle("no-minimap"));
+    this.el.querySelector(".hud-map")!.addEventListener("click", () => this.el.classList.toggle("map-open"));
     this.hp = this.el.querySelector(".hp-fill")!;
     this.hpText = this.el.querySelector(".hp-text")!;
     this.money = this.el.querySelector(".money span")!;

@@ -4,6 +4,8 @@ import Phaser from "phaser";
 import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
+interface ArtView { w: number; h: number; grip: P; tip?: P }
+interface WeaponArt extends ArtView { sc?: number; views?: Record<Dir, ArtView> }
 const FEET: P = [40, 68];
 const WEAPON_SCALE = 1.9;
 
@@ -45,7 +47,7 @@ export class Held {
   private fx: Phaser.GameObjects.Graphics;
   private arms: Phaser.GameObjects.Graphics;
   private current = "";
-  private meta: Record<string, { w: number; h: number; grip: P; sc?: number }>;
+  private meta: Record<string, WeaponArt>;
   readonly objects: Phaser.GameObjects.GameObject[];
 
   constructor(scene: Phaser.Scene) {
@@ -126,10 +128,16 @@ export class Held {
     // weapon sprite: for west the sprite is mirrored and the angle reflected
     const screen = mirror ? 180 - angle : angle;
     if (armed) {
-      const meta = this.meta[i.weapon];
-      this.weapon.setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
-      this.weapon.setVisible(true).setScale(this.meta[i.weapon]?.sc ?? WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
-        .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
+      const meta = this.meta[i.weapon], view = meta.views?.[dir];
+      if (view) {
+        this.weapon.setTexture(`wp_${i.weapon}_${dir}`).setOrigin(view.grip[0] / view.w, view.grip[1] / view.h)
+          .setVisible(true).setScale(meta.sc ?? 1).setFlipX(false).setRotation(0)
+          .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
+      } else {
+        this.weapon.setTexture(`wp_${i.weapon}`).setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
+        this.weapon.setVisible(true).setScale(meta.sc ?? WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
+          .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
+      }
     } else this.weapon.setVisible(false);
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
     if(gun && otherPose) {
@@ -151,7 +159,10 @@ export class Held {
     const reach = (m ? m.w - m.grip[0] : 12) * (m?.sc ?? WEAPON_SCALE);
     const cx = hand[0] - FEET[0], cy = hand[1] - FEET[1];
     const rad = Phaser.Math.DegToRad(screen);
-    const tip: P = [cx + Math.cos(rad) * reach, cy + Math.sin(rad) * reach];
+    const view = m?.views?.[dir];
+    const tip: P = view?.tip
+      ? [cx + (view.tip[0] - view.grip[0]) * (m.sc ?? 1), cy + (view.tip[1] - view.grip[1]) * (m.sc ?? 1)]
+      : [cx + Math.cos(rad) * reach, cy + Math.sin(rad) * reach];
     if (i.mode === "swing" && armed) {
       const a0 = mirror ? 180 - lerp(ANGLES.windup[east as "east"], ANGLES.swing[east as "east"], ease(Math.max(0, i.u - 0.45)))
         : lerp(ANGLES.windup[east as "east"], ANGLES.swing[east as "east"], ease(Math.max(0, i.u - 0.45)));
@@ -160,7 +171,8 @@ export class Held {
     }
     if (i.mode === "aim" && gun && i.u < 0.3) {
       const k = 1 - i.u / 0.3;
-      const colour = i.weapon === "laser" ? 0x7dffe8 : 0xffe9a0;
+      const colours = { fire: 0xffa236, acid: 0x8fe83d, electric: 0x60bfff, explosive: 0xffb454, ice: 0x99efff };
+      const colour = def.element ? colours[def.element] : i.weapon === "laser" ? 0x7dffe8 : 0xffe9a0;
       this.fx.fillStyle(colour, 0.95).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 2.5 + 2 * k);
       this.fx.fillStyle(0xffffff, 0.9).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 1.4 * k + 0.6);
     }

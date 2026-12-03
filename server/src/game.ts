@@ -835,7 +835,8 @@ export class Game {
         continue;
       }
       for(let step=0;step<4;step++) {
-        b.x+=b.fx*4.0625; b.y+=b.fy*4.0625; b.traveled+=4.0625;
+        const stepDistance=(w.projectileSpeed ?? 650)*.025/4;
+        b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
         let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
         if (mob) { this.mobs.damage(shooter, mob, Math.ceil(w.damage / (w.pellets ?? 1))); stop = true; }
@@ -848,14 +849,14 @@ export class Game {
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.kill(target);}
           stop=true; break;
         }
-        if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});break;}
+        if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});break;}
       }
     }
   }
 
   private explode(id: number, b: {x:number;y:number;weapon:string}, shooter: Player) {
     const w=WEAPONS[b.weapon], radius=w.blastRadius!;
-    this.broadcastNear(b.x,b.y,{t:"blast",id,x:b.x,y:b.y,radius});
+    this.broadcastNear(b.x,b.y,{t:"blast",id,x:b.x,y:b.y,radius,weapon:b.weapon});
     const damageAt=(x:number,y:number) => {
       const d=Math.hypot(x-b.x,y-b.y);
       if(d>radius || this.inSafeZone(x,y)) return 0;
@@ -876,7 +877,7 @@ export class Game {
   kill(p: Player) {
     this.cancelCollection(p);
     this.cars.leaveCar(p);
-    for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});}
+    for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});}
     if (p.wanted > 0) {                         // taken down while wanted: pay a fine and the record is wiped
       const fine = Math.min(500, Math.floor(p.money * 0.1) + p.wanted * 20);
       if (fine > 0 && p.money >= fine) { p.money -= fine; this.wallet(p, -fine); p.conn.send({ t: "notice", text: `Police fine: -$${fine}` }); }

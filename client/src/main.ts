@@ -1,5 +1,7 @@
 import Phaser from "phaser";
+import { gameViewport, trackViewport } from "./viewport";
 import "./style.css";
+import "./urban.css";
 import { NAME_RE } from "@urban/shared";
 import { BootScene } from "./scenes/BootScene";
 import { WorldScene } from "./scenes/WorldScene";
@@ -14,6 +16,7 @@ session.wsUrl = ws;
 // ---- landscape only: on phones/tablets, block portrait with a "rotate" screen ----
 const isTouch = isTouchDevice();
 tagDevice();
+trackViewport();
 let game: Phaser.Game | null = null;
 function checkOrientation() {
   const portrait = isTouch && innerHeight > innerWidth;
@@ -50,13 +53,14 @@ function startGame() {
     backgroundColor: "#0b0d12",
     pixelArt: true,
     roundPixels: true,
-    scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr), zoom: 1 / dpr },
+    scale: { mode: Phaser.Scale.NONE, width: Math.round(gameViewport().width * dpr), height: Math.round(gameViewport().height * dpr), zoom: 1 / dpr },
     scene: [BootScene, WorldScene],
     input: { activePointers: 3 },
   });
   const g = game;
-  const fit = () => { g.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr)); g.scale.setZoom(1 / dpr); };
+  const fit = () => { g.scale.resize(Math.round(gameViewport().width * dpr), Math.round(gameViewport().height * dpr)); g.scale.setZoom(1 / dpr); };
   window.addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", () => { if (!document.body.classList.contains("typing")) fit(); });
   window.addEventListener("orientationchange", () => setTimeout(fit, 200));
 }
 
