@@ -58,6 +58,24 @@ PROMPTS = {
     "footstep_run": ("a few running footsteps on concrete pavement", 1.5),
 }
 
+# ---- voices (text to speech, Spanish): name -> (voice id, text). Dispatcher = Sarah, officer = Adam, city announcer = Daniel
+DISPATCH, OFFICER, ANNOUNCER = "EXAVITQu4vr4xnSDxMaL", "pNInz6obpgDQGcFmaJgB", "onwK4e9ZLuTAKqWW03F9"
+VOICES = {
+    "voice_wanted_1": (DISPATCH, "Central a todas las unidades: sospechoso violento en la zona. Procedan con cautela."),
+    "voice_wanted_2": (DISPATCH, "Atención, unidades cercanas: el sospechoso sigue armado. Solicito refuerzos."),
+    "voice_wanted_3": (DISPATCH, "Código rojo. Sospechoso peligroso. Todas las unidades, a su posición."),
+    "voice_wanted_4": (DISPATCH, "Máxima alerta. Se autoriza el uso de la fuerza. Cierren las calles."),
+    "voice_wanted_5": (DISPATCH, "Emergencia total. Todas las unidades: detengan al sospechoso a cualquier precio."),
+    "voice_wanted_clear": (DISPATCH, "Central: hemos perdido al sospechoso. Cancelen la búsqueda."),
+    "voice_cop_1": (OFFICER, "¡Alto! ¡Policía!"),
+    "voice_cop_2": (OFFICER, "¡Quieto ahí! ¡Manos arriba!"),
+    "voice_cop_3": (OFFICER, "¡No te muevas!"),
+    "voice_cop_4": (OFFICER, "¡Deténgase ahora mismo!"),
+    "voice_race_open": (ANNOUNCER, "Atención, ciudadanos. Carrera callejera abierta en el punto de salida. Inscripción, cien dólares."),
+    "voice_race_win": (ANNOUNCER, "Tenemos ganador en la carrera callejera. Enhorabuena, piloto."),
+    "voice_raid": (ANNOUNCER, "Alerta en la ciudad. Una banda armada ha asaltado la zona de combate."),
+}
+
 
 def tidy(path):
     """trim leading/trailing silence and peak-normalise to -1 dB; False if the clip is essentially silent"""
@@ -74,12 +92,17 @@ def tidy(path):
 
 
 def make(name):
-    text, secs = PROMPTS[name]
     path = os.path.join(OUT, name + ".mp3")
-    body = json.dumps({"text": text, "duration_seconds": secs, "prompt_influence": 0.6})
-    r = subprocess.run(["curl", "-s", "-o", path, "-w", "%{http_code} %{content_type}", "-X", "POST",
-                        "https://api.elevenlabs.io/v1/sound-generation", "-H", "Content-Type: application/json", "-d", body],
-                       capture_output=True, text=True)
+    if name in VOICES:
+        vid, text = VOICES[name]
+        body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}}, ensure_ascii=False)
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{vid}?output_format=mp3_44100_64"
+    else:
+        text, secs = PROMPTS[name]
+        body = json.dumps({"text": text, "duration_seconds": secs, "prompt_influence": 0.6})
+        url = "https://api.elevenlabs.io/v1/sound-generation"
+    r = subprocess.run(["curl", "-s", "-o", path, "-w", "%{http_code} %{content_type}", "-X", "POST", url,
+                        "-H", "Content-Type: application/json", "--data-binary", body], capture_output=True, text=True)
     ok = r.stdout.startswith("200") and "audio" in r.stdout
     if ok:
         ok = tidy(path)
@@ -91,7 +114,7 @@ def make(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    names = sys.argv[1:] or [n for n in PROMPTS if not os.path.exists(os.path.join(OUT, n + ".mp3"))]
+    names = sys.argv[1:] or [n for n in [*PROMPTS, *VOICES] if not os.path.exists(os.path.join(OUT, n + ".mp3"))]
     bad = [n for n in names if not make(n)]
     print("done", len(names) - len(bad), "of", len(names))
     sys.exit(1 if bad else 0)

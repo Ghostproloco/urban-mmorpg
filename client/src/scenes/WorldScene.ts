@@ -49,6 +49,7 @@ export class WorldScene extends Phaser.Scene {
   private lastEmpty = 0;
   private lastAttack = 0;
   private wantedStars = 0;
+  private nextCopShout = 0;
   private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
   private predicted = false;
   private shopWin!: ShopWindow;
@@ -479,7 +480,8 @@ export class WorldScene extends Phaser.Scene {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
         el.hidden = m.stars <= 0; el.textContent = "WANTED " + "★".repeat(m.stars) + "☆".repeat(5 - m.stars);
-        if (m.stars > this.wantedStars) this.audio.siren(0);
+        if (m.stars > this.wantedStars) { this.audio.siren(0); window.setTimeout(() => this.audio.voice(`wanted_${m.stars}`, true), 900); }
+        else if (m.stars === 0 && this.wantedStars > 0) this.audio.voice("wanted_clear", true);
         this.wantedStars = m.stars;
         if (m.stars > 0) this.hud.addChat("", `Police are after you! Run to a safe zone (${"★".repeat(m.stars)})`, true);
         break;
@@ -556,7 +558,14 @@ export class WorldScene extends Phaser.Scene {
         if (m.id === this.myId) { session.look = m.look; this.panel.updateLook(m.look); }
         break;
       }
-      case "mobs": this.mobLayer.apply(m.list); break;
+      case "mobs": {
+        this.mobLayer.apply(m.list);
+        const now = Date.now();
+        if (now > this.nextCopShout && m.list.some((c) => c.k === "cop" && Math.hypot(c.x - this.player.x, c.y - this.player.y) < 260)) {
+          if (this.audio.voice(`cop_${1 + Math.floor(Math.random() * 4)}`)) this.nextCopShout = now + 9000;
+        }
+        break;
+      }
       case "cars": this.carLayer.apply(m.list); break;
       case "carseat": {
         const was = this.carRole;
@@ -583,7 +592,12 @@ export class WorldScene extends Phaser.Scene {
         this.dead = false; this.player.hp = m.hp; this.player.setPosition(m.x, m.y); this.player.setState_("south", "idle");
         this.hud.setHp(m.hp, this.player.maxHp);
       } break;
-      case "notice": this.hud.addChat("", m.text, true); break;
+      case "notice":
+        this.hud.addChat("", m.text, true);
+        if (m.text.startsWith("🏁 STREET RACE opens")) this.audio.voice("race_open");
+        else if (m.text.startsWith("🏆")) this.audio.voice("race_win");
+        else if (m.text.startsWith("🚨 GANG RAID")) this.audio.voice("raid");
+        break;
       case "error":
         this.hud.addChat("", m.text, true);
         if (m.code === "auth") { try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ } this.net.close(); setTimeout(() => location.reload(), 1200); break; }

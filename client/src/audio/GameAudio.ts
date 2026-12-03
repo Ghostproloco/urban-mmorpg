@@ -7,7 +7,9 @@ interface Engine { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode
 const SAMPLES = ["shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
   "shot_drum", "shot_hunter", "shot_plasma", "shot_laser", "shot_launcher", "shot_flamer", "shot_acid", "shot_tesla", "shot_grenadier", "shot_cryo",
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
-  "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run"];
+  "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
+  "voice_wanted_1", "voice_wanted_2", "voice_wanted_3", "voice_wanted_4", "voice_wanted_5", "voice_wanted_clear", "voice_cop_1", "voice_cop_2", "voice_cop_3", "voice_cop_4",
+  "voice_race_open", "voice_race_win", "voice_raid"];
 interface SampleEngine { a: AudioBufferSourceNode; b: AudioBufferSourceNode; ga: GainNode; gb: GainNode; key: string }
 
 /** Game SFX: recorded samples when they are loaded, otherwise synthesised locally with Web Audio. */
@@ -88,6 +90,26 @@ export class GameAudio {
     src.connect(gain); gain.connect(this.master); this.voices++;
     src.onended = () => { this.voices--; src.disconnect(); gain.disconnect(); };
     src.start(); return true;
+  }
+  private voiceUntil = 0;
+  /** a spoken line (Spanish, recorded). `radio` = through a crackly police radio. One voice at a time; false if not played. */
+  voice(name: string, radio = false, volume = .8): boolean {
+    const ctx = this.context, buf = this.bank.get(`voice_${name}`);
+    if (!buf || !ctx || !this.master || !this.enabled || ctx.state !== "running" || document.hidden || performance.now() < this.voiceUntil) return false;
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = buf; gain.gain.value = volume;
+    if (radio) {
+      const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), shaper = ctx.createWaveShaper();
+      hp.type = "highpass"; hp.frequency.value = 450; lp.type = "lowpass"; lp.frequency.value = 3200;
+      const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = (i / 128) - 1; curve[i] = Math.tanh(x * 2.2); }
+      shaper.curve = curve;
+      src.connect(hp); hp.connect(shaper); shaper.connect(lp); lp.connect(gain);
+      this.burst(.07, .12, 2800);                                                  // squelch before the message
+    } else src.connect(gain);
+    gain.connect(this.master);
+    this.voiceUntil = performance.now() + buf.duration * 1000 + 400;
+    src.onended = () => { gain.disconnect(); if (radio) this.burst(.06, .1, 2400); };
+    src.start(radio ? ctx.currentTime + .12 : 0); return true;
   }
   levelUp() { if (!this.play("level_up", .7)) { for (const [i, f] of [523, 659, 784, 1047].entries()) this.tone(f, .18, .09, "sine", i * .09); } }
   horn() { this.play("car_horn", .7); }
