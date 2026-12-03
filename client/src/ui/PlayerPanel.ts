@@ -63,7 +63,7 @@ export class PlayerPanel {
     this.content.replaceChildren();
     const p = this.profile; if (!p) return;
     if (this.editing) return this.renderEdit();
-    this.title.textContent = "PLAYER PROFILE";
+    this.title.textContent = "CITIZEN CARD";
     const hero = document.createElement("div"); hero.className = "profile-hero";
     const info = document.createElement("div"); info.className = "profile-main";
     const name = document.createElement("h3"); name.textContent = p.name;
@@ -77,7 +77,8 @@ export class PlayerPanel {
     const actions = document.createElement("div"); actions.className = "profile-actions";
     if (p.id === this.myId) actions.append(this.button("EDIT LOOK", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "primary"));
     else actions.append(this.button("Add friend", () => this.onFriend(p.name)), this.button("Message", () => this.onMessage(p.name)));
-    info.append(name, subtitle, stats, joined, actions);
+    const status = document.createElement("p"); status.className="citizen-status"; status.textContent = p.tag ? `Gang • ${p.tag}` : "Independent citizen";
+    info.append(name, subtitle, status, stats, joined, actions);
     hero.append(this.preview(() => p.look), info);
     this.content.append(hero);
   }
@@ -97,7 +98,7 @@ export class PlayerPanel {
       prev.addEventListener("click", () => step(-1)); next.addEventListener("click", () => step(1)); upd();
       r.append(prev, lab, next); return r;
     };
-    const note = document.createElement("p"); note.className = "profile-joined"; note.textContent = "Changing your look is free.";
+    const note = document.createElement("p"); note.className = "profile-joined"; note.textContent = "Owned clothes can be equipped here. Buy new outfits at the Clothing Store.";
     const actions = document.createElement("div"); actions.className = "profile-actions";
     actions.append(this.button("SAVE", () => { this.onLook(this.draft); this.editing = false; if (this.profile) this.profile.look = { ...this.draft }; this.render(); }, "primary"),
       this.button("Cancel", () => { this.editing = false; this.render(); }));

@@ -45,5 +45,5 @@ export const DELIVERY_RANGE = 70;
 export const SHOP_RANGE = 120;
 
 export function invCount(inv: Record<string, number>): number {
-  return Object.values(inv).filter((n) => n > 0).length;
+  return Object.entries(inv).filter(([id, n]) => !!ITEMS[id] && n > 0).length;
 }

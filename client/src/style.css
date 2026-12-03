@@ -411,3 +411,15 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 .look-row button { width: 44px; height: 44px; border: 2px solid #bc924c; border-radius: 8px; background: #20293a; color: #fff3d3; font-size: 22px; cursor: pointer; }
 .panel-action.primary { background: #bc924c; color: #1b1406; font-weight: 700; }
 @media (max-width: 730px) { .profile-figure { width: 112px; height: 150px; } }
+
+/* Citizen card and staff tools */
+.player-card { border: 3px solid #d5b66b; background: linear-gradient(135deg,#18263b,#0d1421); box-shadow: 0 12px 50px #000b; border-radius: 12px; }
+.player-card-top { background: linear-gradient(#35445c,#1b2b42); border-bottom: 2px solid #b99a50; }
+.profile-figure { border: 2px solid #6e819b; border-radius: 8px; background: radial-gradient(ellipse at bottom,#34475e,#101929 75%); }
+.profile-main h3 { color: #ffe2a0; letter-spacing: .04em; }
+.citizen-status { border-block: 1px solid #4b617a; padding: 8px; color: #83dcc8; background: #152b39; }
+.profile-stat { border: 1px solid #526980; border-radius: 5px; background: #142137; }
+.admin-tools { position: absolute; bottom: 8px; left: 36%; display:flex; flex-wrap:wrap; gap:4px; max-width:32%; pointer-events:auto; }
+.admin-tools button { background:#38274e; color:#f0d7ff; border:1px solid #ac83c5; border-radius:5px; padding:7px; cursor:pointer; font-weight:bold; }
+.outfit-catalog { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.outfit-catalog button { padding:9px; color:#e4fffa; background:#203f48; border:1px solid #70bdb2; border-radius:6px; cursor:pointer; }
