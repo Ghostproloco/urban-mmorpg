@@ -21,6 +21,7 @@ async function assertHud(page,touch){
   const overlap=Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)>1 && Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y)>1;
   assert(!overlap,`${a.selector} overlaps ${b.selector}`);
  }
+ const hpHeight=await page.locator('.hp-fill').evaluate(e=>e.getBoundingClientRect().height);assert(hpHeight>=10,'Health fill must be visibly tall');
  assert(!(await page.locator('.admin-toggle').isVisible()),'Admin must not float over the health bar');
  assert(!(await page.locator('.mini-wrap').isVisible()),'Map is folded by default');
 }
@@ -57,7 +58,7 @@ try{
   if(name==='iphone-safari-bars'){
    await page.evaluate(()=>{window.__qaEvents=[];window.__game.scene.net.on(m=>window.__qaEvents.push(m));});
    await send(page,{t:'chat',text:'/arms'});await page.waitForFunction(()=>window.__qaEvents.some(m=>m.t==='arsenal'&&m.owned.includes('cryo')));
-   await wait(100);await send(page,{t:'chat',text:`/tp ${zone.x+5*map.tile} ${zone.y+11*map.tile}`});await wait(150);
+   await wait(100);await send(page,{t:'chat',text:'/god'});await wait(100);await send(page,{t:'chat',text:`/tp ${zone.x+5*map.tile} ${zone.y+11*map.tile}`});await wait(150);
    for(const [id,title] of [['flamer','BRASA F-40'],['acid','VÍBORA A-12'],['tesla','ARCO T-24'],['grenadier','Lanzagranadas MGL-6'],['cryo','CERO K-20']]){
     await page.locator('.dock-edit').first().click();await page.locator('.weapon-choice').filter({hasText:title}).click();
     await page.waitForFunction(id=>window.__game.scene.player.weapon===id,id);

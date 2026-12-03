@@ -142,7 +142,7 @@ export class WorldScene extends Phaser.Scene {
     this.weaponDock.onReload = () => this.net.send({ t: "weapon", op: "reload" });
     this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
-    this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing; };
+    this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing && !this.menu?.isOpen() && !this.panel?.isOpen() && !this.shopWin?.isOpen() && !this.weaponDock.isOpen(); };
     this.hud.onZoom = (d) => this.zoomBy(d);
     this.menu = new Menu();
     this.menu.isAdmin = () => this.admin;
@@ -244,7 +244,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
+    this.menu.onOpenChange = (open) => { if (open) this.weaponDock.close(); this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -280,7 +280,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud.setHp(100, 100);
     const touch = isTouchDevice();
     if (touch && !helpSeen()) setTimeout(showHelp, 1200);
-    this.hud.addChat("", touch ? "Welcome! Left pad to move, right pad to attack in four directions. Tap a weapon to equip; tap its dots to choose. Hand to interact, phone for friends and gang. Use the hand near a bench to sit." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
+    this.hud.addChat("", touch ? "Mueve a la izquierda; apunta a la derecha. CIUDAD abre tus opciones. + cambia tus armas." : "Welcome! WASD to move, E to interact or sit near a bench, Space to attack, I for your phone.", true);
 
     this.net = new Net(session.wsUrl, () => session.token
       ? { t: "hello", token: session.token }

@@ -126,3 +126,11 @@
 .urban .shop .shop-row { border-color: #314c5e; background: #192d3c; border-radius: 10px; padding: 10px; }
 .urban .shop .slot { border-image: none; background: #122330; border: 1px solid #3c596a; border-radius: 7px; }
 .urban .shop .ui-btn { min-height: 38px; background: #25504c; color: #d3fbed; border: 1px solid #5b998f; border-image: none; border-radius: 7px; }
+.urban .hud-top .hp { overflow: hidden; }
+.urban .hud-top .hp-fill { inset: 0; height: 100%; background-image: none; }
+.urban .hud-top .hp-fill[data-level="mid"] { background: #e8bb64; }
+.urban .hud-top .hp-fill[data-level="low"] { background: #f37478; }
+.urban .hud-top .hp-text { left: 0; }
+.urban .hud-top .hp-heart { margin: 0; filter: none; }
+body.urban.touch .chat:not(.open) { top: 58px; left: max(var(--edge), env(safe-area-inset-left)); width: min(280px, 36vw); }
+body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }

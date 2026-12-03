@@ -68,7 +68,8 @@ export class WeaponDock {
     pad?.setAttribute("aria-label",`Atacar con ${w.name}: desliza para apuntar`);
     if(changed && this.editing>=0)this.showPicker(this.editing);
   }
-  private close() { const open=this.editing>=0;this.editing=-1;this.picker.hidden=true;if(open)this.onOpenChange(false); }
+  isOpen() { return this.editing >= 0; }
+  close() { const open=this.editing>=0;this.editing=-1;this.picker.hidden=true;if(open)this.onOpenChange(false); }
   private showPicker(index:number) {
     this.editing=index;this.picker.hidden=false;this.picker.replaceChildren();this.onOpenChange(true);
     const title=document.createElement("strong");title.textContent=`RANURA ${index+1}`;
