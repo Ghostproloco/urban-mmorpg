@@ -92,3 +92,27 @@ export function graftDistrict(saved: MapData, gen: MapData, fromRow: number, cit
 /** where Southside starts and how wide the city columns are (a test checks these against shared/src/city.ts) */
 export const SOUTH_FROM_ROW = 86;
 export const CITY_COLS = 101;
+
+/** The Armory got its own art (building, interior room, street): maps saved before that still have the plain shop.
+ *  Detected by the building's door piece; then the building, door, room, shop and the whole "Armory Row" block are
+ *  replaced from `gen` (admin edits inside that block are lost). Returns true when something changed. */
+export function refreshArmory(saved: MapData, gen: MapData): boolean {
+  if (saved.width !== gen.width || saved.height !== gen.height || saved.tile !== gen.tile) return false;
+  const shop = gen.shops?.find((s) => s.kind === "armory");
+  const zone = gen.zones.find((z) => z.name === "Armory Row");
+  const room = shop && gen.rooms?.find((r) => inside(r, shop.x, shop.y));
+  const door = room && gen.doors.find((d) => d.id.startsWith("door_") && inside(room, d.to.x, d.to.y));
+  const b = door && gen.buildings.find((x) => x.id === door.id.slice(5));
+  const bi = b ? saved.buildings.findIndex((x) => x.id === b.id) : -1, di = door ? saved.doors.findIndex((d) => d.id === door.id) : -1;
+  if (!shop || !zone || !room || !door || !b || bi < 0 || di < 0) return false;
+  if (saved.buildings[bi].door?.piece === b.door?.piece) return false;
+  const T = gen.tile, inZ = (o: { x: number; y: number }) => inside(zone, o.x, o.y);
+  for (let y = Math.floor(zone.y / T); y < Math.ceil((zone.y + zone.h) / T); y++) for (let x = Math.floor(zone.x / T); x < Math.ceil((zone.x + zone.w) / T); x++) copyTile(saved, gen, x, y);
+  for (const k of ["objects", "decals"] as const) saved[k] = saved[k].filter((o) => !inZ(o)).concat(gen[k].filter(inZ).map((o) => ({ ...o })));
+  saved.labels = saved.labels.filter((l) => !inZ(l)).concat(gen.labels.filter(inZ).map((l) => ({ ...l })));
+  saved.buildings[bi] = structuredClone(b);
+  saved.doors[di] = structuredClone(door);
+  copyRoom(saved, gen, room);
+  saved.shops = (saved.shops ?? []).filter((s) => s.id !== shop.id).concat({ ...shop });
+  return true;
+}

@@ -320,3 +320,9 @@
 - Cada 6-11 min (el primero a los 3 min), con alguien conectado, una banda (4 matones, 2 enforcers y un jefe) toma un distrito con fighters. Aviso global con el nombre de la zona; durante 4 min cada baja paga **x3**; si los derrotas todos, aviso de victoria; si no, se van. Los asaltantes no reaparecen. Solo uno a la vez. Admin: `/raid [zona]` o ficha "Start gang raid" en Fights.
 - Minimapa: ya cubría Southside (usa toda la altura del mapa); añadido el icono del Armory.
 - Probado: tsc, 68 pruebas (nueva: asalto, x3, fin y no reaparecer). NO probado: el asalto en el navegador, el equilibrio (dificultad/recompensa), muchos jugadores a la vez.
+
+## Armería con arte propio (dic 2026)
+- Tres hojas del usuario (`raw/armory_floors.png`, `armory_inner.png`, `armory_outer.png`) cortadas con `tools/import_armory.py` (idempotente): 9 suelos `fl_arm_*`, paredes `wall_in_armbrick_t/b`, ~66 objetos `arm_*` (mostrador, vitrinas, racks, taquillas, dianas, sacos de arena, furgón blindado, farolas…), piezas de fachada (`door_armory`, `window_barred*`, `roof_armory`, `wall_armory_dark_brick`) y 6 suelos de calle `arm_*`.
+- `city.ts`: nuevo `InteriorKind` "armory" (suelo de madera, mostrador, tienda en `armory: [..., 6.5, 6.6]`) y calle "Armory Row" decorada (sacos, valla, garita, furgón…).
+- `refreshArmory` (shared/src/upgrade.ts, llamada en `server/src/index.ts`): mapas guardados con la Armería simple se actualizan solos (se detecta por la puerta); sobrescribe edits de admin en ese bloque.
+- Probado: `tsc`, `npm test` (75 ok), build, Playwright (calle + interior, sin errores de consola). NO probado: iPhone real, un mapa guardado en producción con PostgreSQL, piezas sin usar (cartel `sign_armory`, `neon_armory`, `awning_armory`, `garage_armory`, tejado con cámaras) quedan registradas pero sin colocar.

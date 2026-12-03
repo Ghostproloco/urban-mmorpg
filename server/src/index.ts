@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { tidyStreetTrees, ensureHousing, graftDistrict, graftNewShops, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { tidyStreetTrees, ensureHousing, graftDistrict, graftNewShops, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -21,6 +21,7 @@ if (existsSync(MAP_FILE)) {  // new shops (Hat Shop, PK Rewards...) also reach m
   const gen = JSON.parse(readFileSync(join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
   const south = graftDistrict(map, gen, SOUTH_FROM_ROW, CITY_COLS);
   if (south.length) console.log("map grew: Southside added:", south.join(", "));
+  if (refreshArmory(map, gen)) console.log("map upgraded: Armory has its own art now");
   const added = graftNewShops(map, gen);
   if (added.length) console.log("map upgraded with new shops:", added.join(", "));
 }

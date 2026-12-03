@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, type MapData, type WorldMeta } from "../shared/src";
+import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, type MapData, type WorldMeta } from "../shared/src";
 import { generateCity, SOUTH_Y, CITY_W } from "../shared/src/city";
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
@@ -84,6 +84,17 @@ describe("Southside (bigger map)", () => {
     expect(old.buildings.length).toBe(gen.buildings.length);
     expect(old.ground.map((g, i) => old.palette[g] === gen.palette[gen.ground[i]]).every(Boolean)).toBe(true);
     expect(graftDistrict(old, gen, SOUTH_FROM_ROW, CITY_COLS)).toEqual([]);      // idempotent
+  });
+  it("a map saved with the plain Armory is refreshed with the new art, once", () => {
+    const old = structuredClone(gen);
+    const shop = old.shops!.find((s) => s.kind === "armory")!;
+    const door = old.doors.find((d) => d.id.startsWith("door_") && old.rooms!.some((r) => shop.x >= r.x && shop.x < r.x + r.w && shop.y >= r.y && shop.y < r.y + r.h && d.to.x >= r.x && d.to.x < r.x + r.w && d.to.y >= r.y && d.to.y < r.y + r.h))!;
+    const b = old.buildings.find((x) => x.id === door.id.slice(5))!;
+    b.door = { piece: "door_dark_lamp", x: b.door!.x };
+    expect(refreshArmory(old, gen)).toBe(true);
+    expect(old.buildings.find((x) => x.id === b.id)!.door!.piece).toBe("door_armory");
+    expect(refreshArmory(old, gen)).toBe(false);
+    expect(gen.objects.some((o) => o.type === "arm_counter")).toBe(true);
   });
   it("the Armory can be reached on foot from the city across the bridge", () => {
     const w = new CollisionWorld(gen, meta);

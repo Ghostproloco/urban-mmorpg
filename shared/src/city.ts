@@ -26,7 +26,7 @@ function rng(seed: number) {
   };
 }
 
-type InteriorKind = "house" | "shop" | "cafe" | "restaurant" | "hospital" | "police" | "bank" | "gym" | "club" | "warehouse" | "hq";
+type InteriorKind = "house" | "shop" | "cafe" | "restaurant" | "hospital" | "police" | "bank" | "gym" | "club" | "warehouse" | "hq" | "armory";
 
 export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   const R = rng(seed);
@@ -155,7 +155,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       shop: ["fl_marble_white", "marble_white"], cafe: ["fl_checker", "brick"], restaurant: ["fl_herring", "woodlit"],
       hospital: ["fl_tile_grey", "cream"], police: ["fl_tile_dark", "grey"], bank: ["fl_marble_black", "marble_white"],
       gym: ["fl_carpet_dark", "concrete"], club: ["fl_marble_black", "spot"], warehouse: ["fl_stone", "concrete"],
-      hq: ["fl_walnut", "brick_black"],
+      hq: ["fl_walnut", "brick_black"], armory: ["fl_arm_wood", "armbrick"],
     };
     const [floor, w] = style[kind];
     fill(rx, ry, ROOM_W, 1, `wall_in_${w}_t`);
@@ -244,12 +244,20 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
         rug("rug_diamond", 6, 5); f("table_dining", 5, 5, 24); f("desk_gaming", 1, 2, 24); f("safe", 11, 2);
         f("sofa", 9, 7); f("tv_stand", 9, 2, 0); f("wine_rack", 4, 2); f("plant_monstera", 1, 8); f("lamp_arc", 11, 5);
       },
+      armory: () => {
+        wl("arm_rack_rifles", 1.5); wl("arm_rack_pistols", 3.5); wl("arm_poster1", 8); wl("arm_poster3", 9.5); wl("arm_open_sign", 11, 24); wl("arm_lamp", 6, 52);
+        f("arm_counter", 6, 5, 0); f("arm_register", 6, 4, 14); f("arm_cabinet", 1, 4, 10);
+        f("arm_stand_shotguns", 10, 4); f("arm_shelf_ammo", 11, 3, 6); f("arm_locker", 11, 5, 0);
+        f("arm_workbench", 2, 7, 0); f("arm_target_human", 10, 8); f("arm_mannequin_vest", 8, 8); f("arm_crates_wood", 11, 8, 4);
+        f("arm_sandbags", 4, 8, 0); f("arm_barrel", 1, 8); f("arm_plant", 1, 3, -6);
+      },
     };
     furn[kind]();
     // shop counter = in front of the till / bar / reception of this room
     const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
       cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
-      shop: [({ "Car Dealership": "cars", Armory: "armory", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Gun Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
+      armory: ["armory", 6.5, 6.6],
+      shop: [({ "Car Dealership": "cars", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Gun Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
     };
     const c = counter[kind];
     if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
@@ -525,10 +533,15 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     { // Armory Row: right next to the bridge, a safe zone so shopping is calm
       const { x, y } = sblock(3);
       fill(x, y, B, B, "sidewalk_dark");
-      building({ x: x + 1, y, w: 9, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "ARMORY", kind: "shop", title: "Armory" });
-      obj("barrier_yellow", x + 12, y + 3, 0, 10); obj("bollard_light", x + 11, y + 7); obj("bollard_light", x + 1, y + 8);
-      obj("crate_stack", x + 13, y + 7); obj("barrel_blue", x + 14, y + 8); obj("lamp_classic", x + 6, y + 8); obj("bench_metal", x + 3, y + 9);
-      obj("planter_flowers", x + 9, y + 9); obj("trash", x + 12, y + 11); obj("tree_city", x + 2, y + 13); obj("tree_city", x + 12, y + 13);
+      fill(x, y + 6, B, 1, "arm_curb"); fill(x + 11, y + 1, 4, 5, "arm_gravel"); fill(x, y + 7, B, 2, "arm_stone");
+      building({ x: x + 1, y, w: 9, h: 6, facade: 2, wall: "wall_armory_dark_brick", roof: "roof_armory", door: "door_armory", windows: ["window_barred_wide"], sign: "ARMORY", kind: "armory", title: "Armory" });
+      for (const [px, py] of [[1, 7], [2, 7], [8, 7], [9, 7]]) obj("arm_sandbag_line", x + px, y + py, 0, 6);
+      obj("arm_bollard", x + 4, y + 8); obj("arm_bollard", x + 7, y + 8);
+      obj("arm_street_sign", x + 0, y + 10); obj("arm_streetlamp", x + 10, y + 8); obj("arm_floodpole", x + 14, y + 6);
+      obj("arm_fence", x + 12, y + 1, 0, 0); obj("arm_fence", x + 13, y + 1, 0, 0); obj("arm_booth", x + 13, y + 3);
+      obj("arm_van_left", x + 12, y + 5); obj("arm_crates", x + 12, y + 8); obj("arm_barrels", x + 14, y + 8);
+      obj("arm_bench", x + 3, y + 10); obj("arm_target_board", x + 8, y + 12); obj("arm_jersey", x + 10, y + 11); obj("arm_dumpster", x + 13, y + 11);
+      obj("arm_trash_can", x + 5, y + 10); obj("arm_bush", x + 1, y + 13); obj("arm_bush", x + 6, y + 13); obj("tree_city", x + 2, y + 13);
       zones.push({ name: "Armory Row", x: x * T, y: y * T, w: B * T, h: B * T, safe: true });
       labels.push({ x: (x + 7.5) * T, y: (y + 9.5) * T, text: "ARMORY ROW" });
     }

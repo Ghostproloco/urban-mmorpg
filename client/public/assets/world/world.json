@@ -82,7 +82,24 @@
   "brick_paving": "ground/brick_paving.png",
   "sand_damp": "ground/sand_damp.png",
   "water_shore": "ground/water_shore.png",
-  "water_deep": "ground/water_deep.png"
+  "water_deep": "ground/water_deep.png",
+  "fl_arm_concrete": "ground/fl_arm_concrete.png",
+  "fl_arm_concrete_cracked": "ground/fl_arm_concrete_cracked.png",
+  "fl_arm_concrete_stain": "ground/fl_arm_concrete_stain.png",
+  "fl_arm_steel": "ground/fl_arm_steel.png",
+  "fl_arm_steel_worn": "ground/fl_arm_steel_worn.png",
+  "fl_arm_wood": "ground/fl_arm_wood.png",
+  "fl_arm_wood_worn": "ground/fl_arm_wood_worn.png",
+  "fl_arm_rubber": "ground/fl_arm_rubber.png",
+  "fl_arm_carpet": "ground/fl_arm_carpet.png",
+  "wall_in_armbrick_t": "ground/wall_in_armbrick_t.png",
+  "wall_in_armbrick_b": "ground/wall_in_armbrick_b.png",
+  "arm_asphalt": "ground/arm_asphalt.png",
+  "arm_cracked": "ground/arm_cracked.png",
+  "arm_gravel": "ground/arm_gravel.png",
+  "arm_stone": "ground/arm_stone.png",
+  "arm_curb": "ground/arm_curb.png",
+  "arm_grate": "ground/arm_grate.png"
  },
  "objects": {
   "tree_green": {
@@ -1788,6 +1805,598 @@
     54,
     14
    ]
+  },
+  "arm_counter": {
+   "file": "objects/arm_counter.png",
+   "w": 204,
+   "h": 34,
+   "kind": "prop",
+   "body": [
+    200,
+    24
+   ]
+  },
+  "arm_register": {
+   "file": "objects/arm_register.png",
+   "w": 40,
+   "h": 40,
+   "kind": "prop",
+   "body": [
+    36,
+    10
+   ]
+  },
+  "arm_rack_empty": {
+   "file": "objects/arm_rack_empty.png",
+   "w": 74,
+   "h": 47,
+   "kind": "decal"
+  },
+  "arm_rack_rifles": {
+   "file": "objects/arm_rack_rifles.png",
+   "w": 75,
+   "h": 47,
+   "kind": "decal"
+  },
+  "arm_rack_pistols": {
+   "file": "objects/arm_rack_pistols.png",
+   "w": 73,
+   "h": 47,
+   "kind": "decal"
+  },
+  "arm_cabinet": {
+   "file": "objects/arm_cabinet.png",
+   "w": 64,
+   "h": 52,
+   "kind": "prop",
+   "body": [
+    61,
+    14
+   ]
+  },
+  "arm_stand_shotguns": {
+   "file": "objects/arm_stand_shotguns.png",
+   "w": 51,
+   "h": 55,
+   "kind": "prop",
+   "body": [
+    46,
+    14
+   ]
+  },
+  "arm_shelf_ammo": {
+   "file": "objects/arm_shelf_ammo.png",
+   "w": 57,
+   "h": 52,
+   "kind": "prop",
+   "body": [
+    54,
+    14
+   ]
+  },
+  "arm_locker": {
+   "file": "objects/arm_locker.png",
+   "w": 34,
+   "h": 52,
+   "kind": "prop",
+   "body": [
+    32,
+    14
+   ]
+  },
+  "arm_locker_open": {
+   "file": "objects/arm_locker_open.png",
+   "w": 51,
+   "h": 53,
+   "kind": "prop",
+   "body": [
+    48,
+    14
+   ]
+  },
+  "arm_crates_wood": {
+   "file": "objects/arm_crates_wood.png",
+   "w": 39,
+   "h": 45,
+   "kind": "prop",
+   "body": [
+    35,
+    14
+   ]
+  },
+  "arm_cases_metal": {
+   "file": "objects/arm_cases_metal.png",
+   "w": 44,
+   "h": 46,
+   "kind": "prop",
+   "body": [
+    40,
+    14
+   ]
+  },
+  "arm_workbench": {
+   "file": "objects/arm_workbench.png",
+   "w": 64,
+   "h": 47,
+   "kind": "prop",
+   "body": [
+    61,
+    18
+   ]
+  },
+  "arm_bench_clean": {
+   "file": "objects/arm_bench_clean.png",
+   "w": 63,
+   "h": 47,
+   "kind": "prop",
+   "body": [
+    60,
+    18
+   ]
+  },
+  "arm_target_human": {
+   "file": "objects/arm_target_human.png",
+   "w": 33,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    26,
+    8
+   ]
+  },
+  "arm_target_round": {
+   "file": "objects/arm_target_round.png",
+   "w": 32,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    26,
+    8
+   ]
+  },
+  "arm_sandbags": {
+   "file": "objects/arm_sandbags.png",
+   "w": 53,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    50,
+    14
+   ]
+  },
+  "arm_sandbags_corner": {
+   "file": "objects/arm_sandbags_corner.png",
+   "w": 44,
+   "h": 38,
+   "kind": "prop",
+   "body": [
+    40,
+    14
+   ]
+  },
+  "arm_shutter": {
+   "file": "objects/arm_shutter.png",
+   "w": 74,
+   "h": 42,
+   "kind": "decal"
+  },
+  "arm_open_sign": {
+   "file": "objects/arm_open_sign.png",
+   "w": 37,
+   "h": 27,
+   "kind": "decal"
+  },
+  "arm_lamp": {
+   "file": "objects/arm_lamp.png",
+   "w": 25,
+   "h": 33,
+   "kind": "decal"
+  },
+  "arm_poster1": {
+   "file": "objects/arm_poster1.png",
+   "w": 25,
+   "h": 34,
+   "kind": "decal"
+  },
+  "arm_poster2": {
+   "file": "objects/arm_poster2.png",
+   "w": 25,
+   "h": 34,
+   "kind": "decal"
+  },
+  "arm_poster3": {
+   "file": "objects/arm_poster3.png",
+   "w": 26,
+   "h": 34,
+   "kind": "decal"
+  },
+  "arm_extinguisher": {
+   "file": "objects/arm_extinguisher.png",
+   "w": 19,
+   "h": 34,
+   "kind": "decal"
+  },
+  "arm_firstaid": {
+   "file": "objects/arm_firstaid.png",
+   "w": 24,
+   "h": 23,
+   "kind": "decal"
+  },
+  "arm_tv": {
+   "file": "objects/arm_tv.png",
+   "w": 31,
+   "h": 24,
+   "kind": "decal"
+  },
+  "arm_stool": {
+   "file": "objects/arm_stool.png",
+   "w": 20,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    14,
+    8
+   ]
+  },
+  "arm_armchair": {
+   "file": "objects/arm_armchair.png",
+   "w": 33,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    30,
+    16
+   ]
+  },
+  "arm_plant": {
+   "file": "objects/arm_plant.png",
+   "w": 20,
+   "h": 33,
+   "kind": "prop",
+   "body": [
+    12,
+    10
+   ]
+  },
+  "arm_trash": {
+   "file": "objects/arm_trash.png",
+   "w": 18,
+   "h": 24,
+   "kind": "prop",
+   "body": [
+    13,
+    8
+   ]
+  },
+  "arm_barrel": {
+   "file": "objects/arm_barrel.png",
+   "w": 20,
+   "h": 31,
+   "kind": "prop",
+   "body": [
+    16,
+    10
+   ]
+  },
+  "arm_pallet": {
+   "file": "objects/arm_pallet.png",
+   "w": 34,
+   "h": 19,
+   "kind": "decal"
+  },
+  "arm_camo_net": {
+   "file": "objects/arm_camo_net.png",
+   "w": 50,
+   "h": 34,
+   "kind": "decal"
+  },
+  "arm_mannequin_vest": {
+   "file": "objects/arm_mannequin_vest.png",
+   "w": 27,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    16,
+    8
+   ]
+  },
+  "arm_mannequin_helmet": {
+   "file": "objects/arm_mannequin_helmet.png",
+   "w": 21,
+   "h": 45,
+   "kind": "prop",
+   "body": [
+    13,
+    8
+   ]
+  },
+  "arm_camera": {
+   "file": "objects/arm_camera.png",
+   "w": 28,
+   "h": 26,
+   "kind": "decal"
+  },
+  "arm_floodlight": {
+   "file": "objects/arm_floodlight.png",
+   "w": 25,
+   "h": 24,
+   "kind": "decal"
+  },
+  "arm_sandbag_line": {
+   "file": "objects/arm_sandbag_line.png",
+   "w": 70,
+   "h": 19,
+   "kind": "prop",
+   "body": [
+    66,
+    12
+   ]
+  },
+  "arm_sandbag_corner": {
+   "file": "objects/arm_sandbag_corner.png",
+   "w": 41,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    37,
+    12
+   ]
+  },
+  "arm_sandbag_half": {
+   "file": "objects/arm_sandbag_half.png",
+   "w": 34,
+   "h": 19,
+   "kind": "prop",
+   "body": [
+    31,
+    10
+   ]
+  },
+  "arm_jersey": {
+   "file": "objects/arm_jersey.png",
+   "w": 54,
+   "h": 26,
+   "kind": "prop",
+   "body": [
+    51,
+    10
+   ]
+  },
+  "arm_fence": {
+   "file": "objects/arm_fence.png",
+   "w": 75,
+   "h": 52,
+   "kind": "prop",
+   "body": [
+    75,
+    8
+   ]
+  },
+  "arm_fence_corner": {
+   "file": "objects/arm_fence_corner.png",
+   "w": 56,
+   "h": 53,
+   "kind": "prop",
+   "body": [
+    50,
+    8
+   ]
+  },
+  "arm_barbed": {
+   "file": "objects/arm_barbed.png",
+   "w": 75,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    75,
+    8
+   ]
+  },
+  "arm_bollard": {
+   "file": "objects/arm_bollard.png",
+   "w": 14,
+   "h": 36,
+   "kind": "prop",
+   "body": [
+    11,
+    6
+   ]
+  },
+  "arm_gate_arm": {
+   "file": "objects/arm_gate_arm.png",
+   "w": 74,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    37,
+    10
+   ]
+  },
+  "arm_crates": {
+   "file": "objects/arm_crates.png",
+   "w": 44,
+   "h": 37,
+   "kind": "prop",
+   "body": [
+    42,
+    16
+   ]
+  },
+  "arm_cases": {
+   "file": "objects/arm_cases.png",
+   "w": 36,
+   "h": 31,
+   "kind": "prop",
+   "body": [
+    34,
+    14
+   ]
+  },
+  "arm_barrels": {
+   "file": "objects/arm_barrels.png",
+   "w": 50,
+   "h": 28,
+   "kind": "prop",
+   "body": [
+    48,
+    12
+   ]
+  },
+  "arm_jerrycan": {
+   "file": "objects/arm_jerrycan.png",
+   "w": 20,
+   "h": 25,
+   "kind": "prop",
+   "body": [
+    16,
+    8
+   ]
+  },
+  "arm_dumpster": {
+   "file": "objects/arm_dumpster.png",
+   "w": 56,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    53,
+    18
+   ]
+  },
+  "arm_tyres": {
+   "file": "objects/arm_tyres.png",
+   "w": 34,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    31,
+    12
+   ]
+  },
+  "arm_booth": {
+   "file": "objects/arm_booth.png",
+   "w": 51,
+   "h": 55,
+   "kind": "prop",
+   "body": [
+    48,
+    18
+   ]
+  },
+  "arm_floodpole": {
+   "file": "objects/arm_floodpole.png",
+   "w": 21,
+   "h": 63,
+   "kind": "light",
+   "body": [
+    6,
+    6
+   ]
+  },
+  "arm_streetlamp": {
+   "file": "objects/arm_streetlamp.png",
+   "w": 28,
+   "h": 62,
+   "kind": "light",
+   "body": [
+    8,
+    6
+   ]
+  },
+  "arm_bench": {
+   "file": "objects/arm_bench.png",
+   "w": 51,
+   "h": 25,
+   "kind": "prop",
+   "body": [
+    48,
+    14
+   ]
+  },
+  "arm_target_board": {
+   "file": "objects/arm_target_board.png",
+   "w": 36,
+   "h": 51,
+   "kind": "prop",
+   "body": [
+    29,
+    8
+   ]
+  },
+  "arm_van_left": {
+   "file": "objects/arm_van_left.png",
+   "w": 109,
+   "h": 48,
+   "kind": "prop",
+   "body": [
+    104,
+    18
+   ]
+  },
+  "arm_van_right": {
+   "file": "objects/arm_van_right.png",
+   "w": 109,
+   "h": 48,
+   "kind": "prop",
+   "body": [
+    104,
+    18
+   ]
+  },
+  "arm_camo_crates": {
+   "file": "objects/arm_camo_crates.png",
+   "w": 72,
+   "h": 37,
+   "kind": "prop",
+   "body": [
+    68,
+    16
+   ]
+  },
+  "arm_street_sign": {
+   "file": "objects/arm_street_sign.png",
+   "w": 54,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    16,
+    6
+   ]
+  },
+  "arm_trash_can": {
+   "file": "objects/arm_trash_can.png",
+   "w": 24,
+   "h": 34,
+   "kind": "prop",
+   "body": [
+    17,
+    8
+   ]
+  },
+  "arm_bush": {
+   "file": "objects/arm_bush.png",
+   "w": 36,
+   "h": 28,
+   "kind": "prop",
+   "body": [
+    29,
+    12
+   ]
+  },
+  "arm_bush_small": {
+   "file": "objects/arm_bush_small.png",
+   "w": 23,
+   "h": 18,
+   "kind": "prop",
+   "body": [
+    18,
+    10
+   ]
+  },
+  "arm_tuft": {
+   "file": "objects/arm_tuft.png",
+   "w": 18,
+   "h": 17,
+   "kind": "decal"
   }
  },
  "building": {
@@ -2010,6 +2619,56 @@
    "file": "building/pillar_dark.png",
    "w": 30,
    "h": 93
+  },
+  "wall_armory_dark_brick": {
+   "file": "building/wall_armory_dark_brick.png",
+   "w": 48,
+   "h": 48
+  },
+  "wall_armory_dark_steel": {
+   "file": "building/wall_armory_dark_steel.png",
+   "w": 48,
+   "h": 48
+  },
+  "roof_armory": {
+   "file": "building/roof_armory.png",
+   "w": 48,
+   "h": 48
+  },
+  "door_armory": {
+   "file": "building/door_armory.png",
+   "w": 84,
+   "h": 80
+  },
+  "garage_armory": {
+   "file": "building/garage_armory.png",
+   "w": 140,
+   "h": 124
+  },
+  "window_barred": {
+   "file": "building/window_barred.png",
+   "w": 60,
+   "h": 63
+  },
+  "window_barred_wide": {
+   "file": "building/window_barred_wide.png",
+   "w": 130,
+   "h": 62
+  },
+  "awning_armory": {
+   "file": "building/awning_armory.png",
+   "w": 100,
+   "h": 38
+  },
+  "sign_armory": {
+   "file": "building/sign_armory.png",
+   "w": 90,
+   "h": 59
+  },
+  "neon_armory": {
+   "file": "building/neon_armory.png",
+   "w": 74,
+   "h": 29
   }
  }
 }
