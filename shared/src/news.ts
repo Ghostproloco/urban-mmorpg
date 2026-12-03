@@ -9,6 +9,7 @@ export const NEWS: NewsEntry[] = [
     "Every gun and melee weapon was redrawn at higher resolution.",
     "12 new heads in the Clothing Store, your outfit comes back when you log in, and the daily reward grows with a login streak.",
     "The ADMIN button is back at the top for admin accounts.",
+    "NEW SOUNDS: real recorded sound effects for every gun, melee weapon, explosions, car doors, crashes and engines (the engine pitch follows your speed), plus a siren when the police come for you and a level-up jingle.",
   ] },
   { id: "2026-12-03-urban-field", date: "3 Dec 2026", title: "Urban field interface and the special arsenal", items: [
     "New compact field interface: health at the top, two quick weapons below, and a folded map. Fits the visible Safari viewport when browser bars change.",

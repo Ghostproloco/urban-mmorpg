@@ -3,8 +3,17 @@ import type { EngineVoice } from "@urban/shared";
 /** one looping engine voice: saw/square + sub oscillator through a low-pass, pitch follows the "rpm" */
 interface Engine { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; filter: BiquadFilterNode; gain: GainNode; wave: string }
 
-/** Original lightweight game SFX, synthesized locally with Web Audio. */
+/** recorded effects (tools/make_sfx.py); every one is optional: a missing file just means the synthesised sound is used */
+const SAMPLES = ["shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
+  "shot_drum", "shot_hunter", "shot_plasma", "shot_laser", "shot_launcher", "shot_flamer", "shot_acid", "shot_tesla", "shot_grenadier", "shot_cryo",
+  "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
+  "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run"];
+interface SampleEngine { a: AudioBufferSourceNode; b: AudioBufferSourceNode; ga: GainNode; gb: GainNode; key: string }
+
+/** Game SFX: recorded samples when they are loaded, otherwise synthesised locally with Web Audio. */
 export class GameAudio {
+  private bank = new Map<string, AudioBuffer>();
+  private sampleEngines = new Map<string, SampleEngine>();
   private engines = new Map<string, Engine>();
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -44,6 +53,7 @@ export class GameAudio {
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -12; limiter.ratio.value = 6;
     this.master.connect(limiter); limiter.connect(ctx.destination);
+    void this.loadBank();
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -58,6 +68,30 @@ export class GameAudio {
     rain.connect(hp); hp.connect(this.rainGain); this.rainGain.connect(this.master); rain.start();
   }
   /** steady rain hiss, 0..1 */
+  private async loadBank() {
+    const ctx = this.context; if (!ctx) return;
+    await Promise.all(SAMPLES.map(async (name) => {
+      try {
+        const r = await fetch(`assets/sfx/${name}.mp3`); if (!r.ok) return;
+        this.bank.set(name, await ctx.decodeAudioData(await r.arrayBuffer()));
+      } catch { /* missing or undecodable: the synthesised sound stays */ }
+    }));
+  }
+  /** play a recorded effect; false when it is not available (the caller then uses the synthesised one) */
+  private play(name: string, volume: number, rate = 1): boolean {
+    const ctx = this.context, buf = this.bank.get(name);
+    if (!buf || !ctx || !this.master || !this.enabled || ctx.state !== "running" || document.hidden) return false;
+    if (volume < .02) return true;                                     // too far away to hear
+    if (this.voices >= 16) return true;
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = buf; src.playbackRate.value = rate; gain.gain.value = Math.min(1, volume);
+    src.connect(gain); gain.connect(this.master); this.voices++;
+    src.onended = () => { this.voices--; src.disconnect(); gain.disconnect(); };
+    src.start(); return true;
+  }
+  levelUp() { if (!this.play("level_up", .7)) { for (const [i, f] of [523, 659, 784, 1047].entries()) this.tone(f, .18, .09, "sine", i * .09); } }
+  horn() { this.play("car_horn", .7); }
+  siren(distance = 0) { this.play("siren", Math.max(0, 1 - distance / 800) * .6); }
   rain(level: number) {
     if (this.context && this.rainGain) this.rainGain.gain.setTargetAtTime(this.enabled && !document.hidden ? level * .05 : 0, this.context.currentTime, .6);
   }
@@ -93,6 +127,7 @@ export class GameAudio {
   shot(weapon: string, distance = 0) {
     const v = Math.max(0, 1 - distance / 700);
     if (v <= 0) return;
+    if (this.play(`shot_${weapon}`, v * .9, .97 + Math.random() * .06)) return;
     const P: Record<string, () => void> = {
       flamer: () => { this.burst(.19, .23*v, 1200); this.tone(80, .16, .08*v, "sawtooth"); },
       acid: () => { this.tone(360, .2, .14*v, "sine"); this.tone(140, .3, .1*v, "triangle", .035); this.burst(.12, .09*v, 900); },
@@ -119,6 +154,7 @@ export class GameAudio {
   /** melee swing: a whoosh, heavier for slow weapons */
   melee(distance = 0, weapon = "fists") {
     const v = Math.max(0, 1 - distance / 250);
+    if (this.play(weapon === "knife" || weapon === "sword" ? "melee_blade" : weapon === "fists" ? "melee_fist" : "melee_blunt", v * .8, .95 + Math.random() * .1)) return;
     if (weapon === "knife" || weapon === "sword") { this.burst(.09, .14 * v, 5200); this.tone(1400, .08, .04 * v, "sine"); }
     else if (weapon === "fists") this.burst(.06, .11 * v, 800);
     else { this.burst(.12, .15 * v, 500); this.tone(90, .1, .08 * v, "triangle"); }
@@ -130,6 +166,8 @@ export class GameAudio {
       this.burst(.12, .1, 1500); this.tone(hz, .12, .08, "sine");
       this.tone(hz * .65, .12, .08, "sine", Math.max(.2, ms / 1000 - .2)); return;
     }
+    const heavyKinds = ["grenadier", "shotgun", "pump", "drum", "launcher", "hunter"];
+    if (this.play(heavyKinds.includes(weapon) ? "reload_heavy" : "reload_gun", .55, Math.min(1.3, Math.max(.8, 1500 / Math.max(900, ms))))) return;
     const heavy = weapon === "grenadier" || weapon === "shotgun" || weapon === "pump" || weapon === "drum" || weapon === "launcher" || weapon === "hunter";
     this.burst(.04, .14, 2400); this.tone(320, .05, .06, "square");
     const mid = Math.max(.2, ms / 1000 * .55);
@@ -141,10 +179,11 @@ export class GameAudio {
   explosion(distance = 0) {
     const v = Math.max(0, 1 - distance / 900);
     if (!v) return;
+    if (this.play("explosion", v * .95)) return;
     this.burst(.45, .35*v, 650); this.tone(46, .5, .28*v, "triangle"); this.burst(.16, .16*v, 2400);
   }
   /** empty magazine */
-  empty() { this.tone(420, .03, .09, "square"); this.burst(.02, .07, 3000); }
+  empty() { if (this.play("dry_fire", .5)) return; this.tone(420, .03, .09, "square"); this.burst(.02, .07, 3000); }
 
   // ---------------- cars ----------------
   private makeEngine(voice: EngineVoice): Engine | null {
@@ -164,6 +203,7 @@ export class GameAudio {
   engine(slot: string, voice: EngineVoice, ratio: number, vol: number) {
     const ctx = this.context;
     if (!ctx || !this.master || ctx.state !== "running" || document.hidden || !this.enabled) { this.engineOff(slot); return; }
+    if (this.bank.has("engine_idle") && this.bank.has("engine_rev")) { this.sampleEngine(slot, voice, ratio, vol); return; }
     let e = this.engines.get(slot);
     if (e && e.wave !== voice.wave) { this.engineOff(slot, true); e = undefined; }
     if (!e) { e = this.makeEngine(voice) ?? undefined; if (!e) return; this.engines.set(slot, e); }
@@ -176,17 +216,41 @@ export class GameAudio {
     e.filter.frequency.setTargetAtTime(380 + rpm * 900 + voice.f * 4, t, .08);
     e.gain.gain.setTargetAtTime(Math.min(.2, (.025 + ratio * .075) * vol * (.7 + voice.rough * .5)), t, .08);
   }
+  /** recorded engine: an idle loop and a high-rev loop cross-faded by speed, pitch follows the gear like the synth one */
+  private sampleEngine(slot: string, voice: EngineVoice, ratio: number, vol: number) {
+    const ctx = this.context!, key = voice.f >= 140 ? "bike" : voice.f <= 60 ? "truck" : "car";
+    let e = this.sampleEngines.get(slot);
+    if (e && e.key !== key) { this.engineOff(slot, true); e = undefined; }
+    if (!e) {
+      const idle = this.bank.get(key === "bike" ? "engine_bike" : key === "truck" ? "engine_truck" : "engine_idle")!, rev = this.bank.get(key === "bike" ? "engine_bike" : "engine_rev")!;
+      const mk = (buf: AudioBuffer) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.master!); s.start(0, Math.random() * buf.duration); return { s, g }; };
+      const A = mk(idle), B = mk(rev);
+      e = { a: A.s, b: B.s, ga: A.g, gb: B.g, key }; this.sampleEngines.set(slot, e);
+    }
+    const g = Math.min(voice.gears, Math.floor(ratio * voice.gears)), frac = ratio * voice.gears - g;
+    const rpm = ratio < .02 ? 0 : .5 + frac * .9 + g * .05;
+    const base = Math.min(1.25, Math.max(.8, Math.sqrt(voice.f / 75)));
+    const t = ctx.currentTime;
+    e.a.playbackRate.setTargetAtTime(base * (.75 + rpm * .5), t, .08); e.b.playbackRate.setTargetAtTime(base * (.8 + rpm * .35), t, .08);
+    const level = Math.min(.55, .3 * vol);
+    e.ga.gain.setTargetAtTime(level * (1 - Math.min(1, ratio * 1.6)), t, .1); e.gb.gain.setTargetAtTime(level * Math.min(1, .2 + ratio * 1.2), t, .1);
+  }
   engineOff(slot: string, kill = false) {
+    const se = this.sampleEngines.get(slot);
+    if (se && this.context) {
+      if (!kill) { se.ga.gain.setTargetAtTime(0, this.context.currentTime, .1); se.gb.gain.setTargetAtTime(0, this.context.currentTime, .1); }
+      else { for (const n of [se.a, se.b]) { try { n.stop(); } catch { /* stopped */ } n.disconnect(); } se.ga.disconnect(); se.gb.disconnect(); this.sampleEngines.delete(slot); }
+    }
     const e = this.engines.get(slot); if (!e || !this.context) return;
     if (!kill) { e.gain.gain.setTargetAtTime(0, this.context.currentTime, .1); return; }
     for (const n of [e.osc, e.sub, e.lfo]) { try { n.stop(); } catch { /* stopped */ } n.disconnect(); }
     e.lfoGain.disconnect(); e.filter.disconnect(); e.gain.disconnect(); this.engines.delete(slot);
   }
-  carDoor() { this.tone(150, .09, .2, "square"); this.burst(.05, .14, 900); this.tone(90, .1, .12, "triangle", .06); }
-  carCrash(distance = 0) { const v = Math.max(0, 1 - distance / 600); this.burst(.3, .4 * v, 900); this.tone(70, .3, .28 * v, "triangle"); this.tone(1500, .08, .06 * v, "square", .02); }
-  hit() { this.tone(120, .12, .18, "triangle"); this.burst(.05, .13, 1100); }
+  carDoor() { if (this.play("car_door", .6)) return; this.tone(150, .09, .2, "square"); this.burst(.05, .14, 900); this.tone(90, .1, .12, "triangle", .06); }
+  carCrash(distance = 0) { const v = Math.max(0, 1 - distance / 600); if (this.play("car_crash", v * .9)) return; this.burst(.3, .4 * v, 900); this.tone(70, .3, .28 * v, "triangle"); this.tone(1500, .08, .06 * v, "square", .02); }
+  hit() { if (this.play("hit_body", .55, .95 + Math.random() * .1)) return; this.tone(120, .12, .18, "triangle"); this.burst(.05, .13, 1100); }
   pickup() { this.tone(620, .07, .08, "triangle"); this.tone(840, .07, .07, "triangle", .05); }
-  reward() { for (const [i, f] of [523, 659, 784].entries()) this.tone(f, .16, .08, "sine", i * .075); }
+  reward() { if (this.play("cash", .5)) return; for (const [i, f] of [523, 659, 784].entries()) this.tone(f, .16, .08, "sine", i * .075); }
   acceptJob() { this.tone(392, .12, .08); this.tone(587, .15, .09, "sine", .1); }
   update(x: number, y: number, anim: string, fountainDistance: number) {
     if (this.context && this.waterGain) {

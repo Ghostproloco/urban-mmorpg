@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, rootMs, runSpeed, aimRoot,
+  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, rootMs, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -48,6 +48,7 @@ export class WorldScene extends Phaser.Scene {
   private reloadUntil = 0;
   private lastEmpty = 0;
   private lastAttack = 0;
+  private wantedStars = 0;
   private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
   private predicted = false;
   private shopWin!: ShopWindow;
@@ -478,6 +479,8 @@ export class WorldScene extends Phaser.Scene {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
         el.hidden = m.stars <= 0; el.textContent = "WANTED " + "★".repeat(m.stars) + "☆".repeat(5 - m.stars);
+        if (m.stars > this.wantedStars) this.audio.siren(0);
+        this.wantedStars = m.stars;
         if (m.stars > 0) this.hud.addChat("", `Police are after you! Run to a safe zone (${"★".repeat(m.stars)})`, true);
         break;
       }
@@ -514,7 +517,9 @@ export class WorldScene extends Phaser.Scene {
       }
       case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
       case "xp": {
+        const lvBefore = levelOfInv(this.inv);
         this.inv = { ...this.inv, xp: m.xp };
+        if (levelOfInv(this.inv) > lvBefore) this.audio.levelUp();
         this.floatText(this.player.x, this.player.y - 90, `+${m.gain} XP`, "#8fd0ff");
         this.menu.refresh(); break;
       }
