@@ -362,3 +362,12 @@
 - **Racha diaria:** `/daily` da $75 el día 1 y +$25 por día seguido hasta $225 el día 7; si falta un día vuelve al día 1 (`inv.daily_streak`).
 - Tests: 89 ok (plantado y racha). Probado en navegador: armas pistola/smg/escopeta/rifle/hunter/revólver en pantalla (nítidas), disparo de escopeta frena el avance unos 350-500 ms, ventana de noticias sale sola una vez. NO probado: iPhone real (¿se siente bien el tiempo de parada con el joystick?), melee en pantalla, armas del Armory restantes una a una, ajuste fino de los tiempos.
 - **Sistemas pendientes de la lista:** pintura/tuning de coches, mejoras de armas (miras/silenciador), radio en coches, anti-trampas extra.
+
+## Controles de combate y accesos rápidos (3 dic 2026)
+- Interfaz durante la partida: controles grandes translúcidos abajo, chat/amigos/mapa arriba a la izquierda; minimapa compacto y dos accesos de armas a la derecha (en fila en móvil horizontal).
+- El círculo derecho permite pulsar/arrastrar para atacar al norte/sur/este/oeste independientemente del movimiento; en el centro conserva la orientación. El icono central muestra el arma equipada. Automáticas mantienen el disparo según la cadencia existente.
+- `WeaponDock`: dos accesos, selección desde armas poseídas mediante los puntos, iconos existentes, selección persistida localmente y revisada contra inventario al reconectar. Equipar y recargar siguen pasando por el servidor. Muestra munición y botón de recarga para armas de fuego.
+- El mensaje `attack` admite `dir` opcional (compatible con clientes anteriores). Servidor valida las cuatro direcciones antes de atacar y conserva sus validaciones de daño, cadencia, munición y zonas seguras. Evita disparar en la orientación anterior cuando todavía no llegó el siguiente paquete de movimiento.
+- Al abrir un menú, perder foco o salir de la pestaña se liberan joystick, pulsaciones y ataque táctil. Enter abre el chat completo, también en móvil.
+- Verificación: typecheck cliente/servidor, 97 tests pasados y 1 PostgreSQL omitido sin configuración; build de producción correcto. Pruebas nuevas: cuatro direcciones sin paquete de movimiento previo, dirección malformada, cadencia al cambiar de dirección y conversión del gesto a eje cardinal.
+- NO probado: navegador ni iPhone real. La previsualización gestionada no arrancó: el proceso `tsx` fue rechazado al crear su socket IPC (`EPERM`). Pendiente revisar visualmente en dispositivo real y probar dos dedos, teclado iOS, recarga y cambio de arma durante combate.

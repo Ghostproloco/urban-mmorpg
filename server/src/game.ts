@@ -231,7 +231,7 @@ export class Game {
       case "selltrash": return this.sellTrash(p);
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
-      case "attack": return this.onAttack(p);
+      case "attack": return this.onAttack(p, m.dir);
       case "car": return this.cars.handle(p, m.op, m.id);
       case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
       case "profile": return void this.onProfile(p, m.id);
@@ -766,13 +766,15 @@ export class Game {
     }
   }
 
-  private onAttack(p: Player) {
+  private onAttack(p: Player, dir?: Dir) {
+    if (dir !== undefined && !DIRS.includes(dir)) return;
     const now = Date.now();
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
+    if (dir) p.dir = dir;
     p.lastPunch = now;
     if (!this.cars.role(p)) p.rootUntil = now + rootMs(w.id);
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
