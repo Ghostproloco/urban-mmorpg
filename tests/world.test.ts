@@ -13,7 +13,7 @@ describe("map", () => {
   });
   it("spawns and door targets are free", () => {
     for (const s of map.spawns) expect(world.playerBlocked(s.x, s.y)).toBe(false);
-    for (const d of map.doors) expect(world.playerBlocked(d.to.x, d.to.y), d.id).toBe(false);
+    for (const d of map.doors.filter((d) => !d.id.startsWith("home_"))) expect(world.playerBlocked(d.to.x, d.to.y), d.id).toBe(false);
   });
   it("every building entrance is reachable on foot from the plaza", () => {
     const T = map.tile, W = map.width, H = map.height;

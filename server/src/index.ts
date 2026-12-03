@@ -152,6 +152,7 @@ wss.on("connection", (ws: WebSocket, req) => {
         player.look = cleanLook(u.look);
         player.home = u.home ?? null;
         player.status = typeof u.status === "string" ? u.status : "";
+        player.npcKills = Number(u.npcKills) > 0 ? Math.floor(Number(u.npcKills)) : 0;
       } else {
         const want = m.guest?.name ?? "";
         const name = NAME_RE.test(want) ? want : `Guest${1000 + (guestSeq++ % 9000)}`;

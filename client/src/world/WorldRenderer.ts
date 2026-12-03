@@ -143,7 +143,18 @@ export class WorldRenderer {
     return null;
   }
 
+  private bnodes = new Map<string, { c: Phaser.GameObjects.Container; glows: Phaser.GameObjects.Rectangle[] }>();
+  /** home exteriors are added and swapped while the game runs */
+  addBuilding(b: Building) { this.buildBuilding(b); }
+  removeBuilding(id: string) {
+    const n = this.bnodes.get(id); if (!n) return;
+    this.bnodes.delete(id);
+    for (const g of n.glows) { this.lights.splice(this.lights.findIndex((l) => l.obj === g), 1); g.destroy(); }
+    n.c.destroy();
+  }
+
   private buildBuilding(b: Building) {
+    const glows: Phaser.GameObjects.Rectangle[] = [];
     const T = this.map.tile;
     const W = b.w * T, H = b.h * T;
     const roofH = (b.h - b.facade) * T;
@@ -178,7 +189,7 @@ export class WorldRenderer {
       // warm light behind the glass at night
       const glow = s.add.rectangle(b.x * T + w.x + wm.w / 2, b.y * T + w.y + wm.h / 2, wm.w - 14, wm.h - 18, 0xffc56b, 1)
         .setDepth(OVERLAY_DEPTH + 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-      this.lights.push({ obj: glow, base: Math.random() < 0.65 ? 0.35 : 0 });
+      this.lights.push({ obj: glow, base: Math.random() < 0.65 ? 0.35 : 0 }); glows.push(glow);
     }
     if (b.door) {
       const dm = this.meta.building[b.door.piece];
@@ -192,6 +203,7 @@ export class WorldRenderer {
       }).setOrigin(0.5, 0.5);
       c.add(t);
     }
+    this.bnodes.set(b.id, { c, glows });
   }
 
   private buildLabels() {

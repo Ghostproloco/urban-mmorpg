@@ -26,6 +26,7 @@ export class Controls {
   private keys = new Map<Action, Phaser.Input.Keyboard.Key[]>();
   private joy = { x: 0, y: 0 };
   private touchRun = false;
+  private touchAttack = false;
   private pressed = new Set<Action>();
   enabled = true;
 
@@ -52,6 +53,9 @@ export class Controls {
     const len = Math.hypot(x, y);
     return len > 1 ? { x: x / len, y: y / len } : { x, y };
   }
+
+  /** the action is being held (keyboard or touch): used for automatic weapons */
+  holding(a: Action) { return this.enabled && (this.down(a) || (a === "attack" && this.touchAttack)); }
 
   running() { return this.down("run") || this.touchRun || Math.hypot(this.joy.x, this.joy.y) > 0.92; }
 
@@ -106,9 +110,9 @@ export class Controls {
         b.classList.add("down");
         if (a === "chat") return;                       // handled on touchend (iOS only opens the keyboard from there)
         if (a === "run") { this.touchRun = !this.touchRun; b.classList.toggle("on", this.touchRun); }
-        else this.pressed.add(a);
+        else { this.pressed.add(a); if (a === "attack") this.touchAttack = true; }
       }, { passive: false });
-      const up = () => b.classList.remove("down");
+      const up = () => { b.classList.remove("down"); if (a === "attack") this.touchAttack = false; };
       b.addEventListener("touchend", (e) => { up(); if (a === "chat") { e.preventDefault(); document.dispatchEvent(new CustomEvent("urban:chat")); } });
       b.addEventListener("touchcancel", up);
     });

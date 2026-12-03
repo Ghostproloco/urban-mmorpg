@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 const FEET: P = [40, 68];
-const WEAPON_SCALE = 1.35;
+const WEAPON_SCALE = 1.9;
 
 export type HeldMode = "hold" | "windup" | "swing" | "thrust" | "aim" | "reload";
 

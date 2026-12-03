@@ -14,6 +14,7 @@ export interface WeaponDef {
   magazine: number;            // 0 for melee weapons
   reload: number;              // ms
   tolerance: number;           // sideways tolerance of the hit (px)
+  auto?: boolean;              // keep the button pressed to keep firing
 }
 
 export const WEAPONS: Record<string, WeaponDef> = {
@@ -25,11 +26,11 @@ export const WEAPONS: Record<string, WeaponDef> = {
   wrench:     { id: "wrench",     name: "Pipe wrench",      kind: "melee", style: "swing",  damage: 27, range: 62,  cooldown: 760,  price: 200,  magazine: 0,  reload: 0,    tolerance: 34 },
   sword:      { id: "sword",      name: "Street sword",     kind: "melee", style: "thrust", damage: 31, range: 85,  cooldown: 840,  price: 420,  magazine: 0,  reload: 0,    tolerance: 30 },
   pistol:     { id: "pistol",     name: "Compact pistol",   kind: "gun",   style: "shoot",  damage: 14, range: 440, cooldown: 360,  price: 180,  magazine: 12, reload: 1400, tolerance: 19 },
-  laser:      { id: "laser",      name: "Toy laser blaster", kind: "gun",  style: "shoot",  damage: 11, range: 400, cooldown: 200,  price: 700,  magazine: 30, reload: 1800, tolerance: 19 },
+  laser:      { id: "laser",      name: "Toy laser blaster", kind: "gun",  style: "shoot",  damage: 11, range: 400, cooldown: 200,  price: 700,  magazine: 30, reload: 1800, tolerance: 19, auto: true },
   shotgun:    { id: "shotgun",    name: "Pump shotgun",     kind: "gun",   style: "shoot",  damage: 38, range: 260, cooldown: 1100, price: 900,  magazine: 6,  reload: 2300, tolerance: 40 },
   revolver:   { id: "revolver",   name: "Revolver",         kind: "gun",   style: "shoot",  damage: 28, range: 490, cooldown: 820,  price: 650,  magazine: 6,  reload: 1900, tolerance: 19 },
-  smg:        { id: "smg",        name: "Street SMG",       kind: "gun",   style: "shoot",  damage: 9,  range: 380, cooldown: 145,  price: 1100, magazine: 24, reload: 2100, tolerance: 19 },
-  rifle:      { id: "rifle",      name: "Rifle",            kind: "gun",   style: "shoot",  damage: 17, range: 520, cooldown: 260,  price: 1500, magazine: 20, reload: 2200, tolerance: 19 },
+  smg:        { id: "smg",        name: "Street SMG",       kind: "gun",   style: "shoot",  damage: 9,  range: 380, cooldown: 145,  price: 1100, magazine: 24, reload: 2100, tolerance: 19, auto: true },
+  rifle:      { id: "rifle",      name: "Rifle",            kind: "gun",   style: "shoot",  damage: 17, range: 520, cooldown: 260,  price: 1500, magazine: 20, reload: 2200, tolerance: 19, auto: true },
 };
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";

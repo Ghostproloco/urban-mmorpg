@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { plotAt, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -546,7 +546,22 @@ describe("player homes", () => {
     const door = g.map.doors.find((d) => d.id === "home_exit_0")!;
     p.x = door.rect.x + 20; p.y = door.rect.y + 5; p.lastEcon = 0;
     g.handle(p, { t: "door", id: "home_exit_0" });
-    expect(Math.round(p.x)).toBe(Math.round(start.x)); expect(plotAt(g.map, p.x, p.y)).toBe(-1);
+    expect(plotAt(g.map, p.x, p.y)).toBe(-1); expect(yardAt(g.map, p.x, p.y)).toBe(0); expect(g.world.playerBlocked(p.x, p.y)).toBe(false);   // the yard in front of the door
+    const gate = g.map.doors.find((d) => d.id === "home_gate_0")!;
+    p.x = gate.rect.x + 20; p.y = gate.rect.y + 5; p.lastEcon = 0;
+    g.handle(p, { t: "door", id: "home_gate_0" });
+    expect(Math.round(p.x)).toBe(Math.round(start.x)); expect(homeAreaAt(g.map, p.x, p.y)).toBe(-1);
+  });
+  it("a home has an exterior building and a wooden floor whatever the interior; changing the model swaps the building", async () => {
+    const { g, p } = await mkHome("Exterior");
+    g.handle(p, { t: "home", op: "create", type: "villa", style: "luxury" });
+    expect(g.map.buildings.some((b) => b.id === "home_0_villa")).toBe(true);
+    const L = houseLayout(g.map.housing!, 0, houseType("villa")!);
+    expect(g.map.palette[g.map.ground[L.floor.y0 * g.map.width + L.floor.x0]]).toBe("fl_oak");
+    p.lastEcon = 0; g.handle(p, { t: "home", op: "change", type: "studio" });
+    expect(g.map.buildings.filter((b) => b.id.startsWith("home_0_")).map((b) => b.id)).toEqual(["home_0_studio"]);
+    const f = yardEntry(g.map, 0); expect(g.world.playerBlocked(f.x, f.y)).toBe(false);
+    p.lastEcon = 0; g.handle(p, { t: "home", op: "leave" }); expect(homeAreaAt(g.map, p.x, p.y)).toBe(-1);
   });
   it("furniture costs money, removing it gives half back; friends can visit, strangers cannot", async () => {
     const { g, p } = await mkHome("Buyer");
@@ -566,7 +581,9 @@ describe("player homes", () => {
     expect(plotAt(g.map, v.x, v.y)).toBe(-1);
     await g.store.setFriend("u_vis", "u_Buyer", true);
     v.lastEcon = 0; g.handle(v, { t: "home", op: "visit", name: "buyer" }); await new Promise((r) => setTimeout(r, 20));
-    expect(plotAt(g.map, v.x, v.y)).toBe(0);
+    expect(yardAt(g.map, v.x, v.y)).toBe(0);                                   // visitors arrive in the yard
+    const door = g.map.doors.find((d) => d.id === "home_door_0")!; v.x = door.rect.x + 30; v.y = door.rect.y + 4; v.lastEcon = 0;
+    g.handle(v, { t: "door", id: "home_door_0" }); expect(plotAt(g.map, v.x, v.y)).toBe(0);
     // the visitor cannot decorate the friend's home
     v.lastEcon = 0; g.handle(v, { t: "decor", op: "add", type: "sofa", tx: L.floor.x0 + 2, ty: L.floor.y0 + 2 });
     expect(furnitureIn(g.map, 0).length).toBe(n0);
@@ -657,5 +674,49 @@ describe("travelling bullets", () => {
   it("lets a target dodge before the projectile arrives",()=>{
     const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});b.y+=50;
     for(let i=0;i<30;i++)tick();expect(b.hp).toBe(100);
+  });
+});
+
+describe("fighting NPCs and admin powers", () => {
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-mobs-${Date.now()}-${Math.random()}.json`));
+    const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const c = fakeConn();
+    const p = new Player("pm", "Mobber", { head: "default", body: "default" }, c, zone.x + 5 * map.tile, zone.y + 11 * map.tile, null);
+    game.join(p); game.mobs.spawnAll();
+    return { game, p, c };
+  };
+  it("spawns the camps and pays money + npcKills for a kill, shown in the profile", () => {
+    const { game, p, c } = mk();
+    expect(game.mobs.count()).toBeGreaterThan(10);
+    const m = [...game.mobs.mobs.values()][0];
+    const before = p.money;
+    game.mobs.damage(p, m, 9999);
+    expect(p.npcKills).toBe(1);
+    expect(p.money).toBeGreaterThan(before);
+    expect(c.got.some((x) => x.t === "mobdie")).toBe(true);
+    game.mobs.damage(p, m, 9999);              // already dead: no double reward
+    expect(p.npcKills).toBe(1);
+    game.handle(p, { t: "profile", id: "pm" });
+    return new Promise<void>((done) => setTimeout(() => {
+      const pr = c.got.find((x) => x.t === "profile") as Extract<ServerMsg, { t: "profile" }> | undefined;
+      expect(pr?.profile.npcKills).toBe(1); game.leave(p.id); done();
+    }, 0));
+  });
+  it("admin commands for fighters work and normal players cannot use them", () => {
+    const { game, p } = mk();
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/mobs clear" });
+    expect(game.mobs.count()).toBeGreaterThan(10);  // not admin: ignored
+    p.admin = true;
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/mobs clear" });
+    expect(game.mobs.count()).toBe(0);
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/mobs respawn" });
+    expect(game.mobs.count()).toBeGreaterThan(10);
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/mobs clear" });
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/mob boss" });
+    expect(game.mobs.count()).toBe(1);
+    p.lastChat = 0; game.handle(p, { t: "chat", text: "/npckills 5" });
+    expect(p.npcKills).toBe(5);
+    game.leave(p.id);
   });
 });

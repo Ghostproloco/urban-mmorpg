@@ -1,0 +1,130 @@
+// Fighting NPCs: they patrol their district, chase nearby players, hit them and respawn after being beaten.
+import { MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
+import type { Game, Player } from "./game";
+
+interface Mob {
+  id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
+  head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const pickOf = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
+
+export class MobWorld {
+  mobs = new Map<number, Mob>();
+  private seq = 1;
+  constructor(private g: Game) {}
+
+  spawnAll() {
+    this.mobs.clear();
+    for (const camp of MOB_CAMPS) {
+      const zone = this.g.map.zones.find((z) => z.name === camp.zone);
+      if (zone) for (const k of camp.kinds) this.spawn(k, zone);
+    }
+  }
+
+  /** admin: remove every fighter (no reward) / drop one next to a point */
+  clear() { const n = this.mobs.size; this.mobs.clear(); return n; }
+  count() { let n = 0; for (const m of this.mobs.values()) if (!m.deadUntil) n++; return n; }
+  spawnNear(kind: string, x: number, y: number) {
+    const def = MOB_KINDS[kind]; if (!def) return false;
+    const zone = { x: x - 120, y: y - 120, w: 240, h: 240 };
+    const before = this.mobs.size; this.spawn(kind, zone); return this.mobs.size > before;
+  }
+
+  private freeSpot(zone: Mob["zone"]) {
+    for (let i = 0; i < 120; i++) {
+      const x = rand(zone.x + 40, zone.x + zone.w - 40), y = rand(zone.y + 40, zone.y + zone.h - 40);
+      if (!this.g.world.playerBlocked(x, y) && !this.g.inSafeZone(x, y)) return { x, y };
+    }
+    return null;
+  }
+
+  private spawn(kind: string, zone: Mob["zone"], keep?: Mob) {
+    const spot = this.freeSpot(zone), def = MOB_KINDS[kind];
+    if (!spot || !def) return;
+    const look = this.g.looks;
+    const m: Mob = keep ?? { id: this.seq++, kind, x: 0, y: 0, hx: 0, hy: 0, dir: "south", hp: 0, maxHp: def.hp, head: pickOf(look.head), body: pickOf(look.body), atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone };
+    m.x = m.hx = spot.x; m.y = m.hy = spot.y; m.hp = def.hp; m.deadUntil = 0; m.mv = false;
+    this.mobs.set(m.id, m);
+  }
+
+  /** Mobs a player can see (the city only: homes are private spaces). */
+  snapFor(p: Player): MobSnap[] {
+    if (homeAreaAt(this.g.map, p.x, p.y) >= 0) return [];
+    const out: MobSnap[] = [];
+    for (const m of this.mobs.values()) {
+      if (m.deadUntil || Math.abs(m.x - p.x) > VIEW_RADIUS || Math.abs(m.y - p.y) > VIEW_RADIUS) continue;
+      out.push({ id: m.id, k: m.kind, x: Math.round(m.x), y: Math.round(m.y), dir: m.dir, hp: m.hp, maxHp: m.maxHp, head: m.head, body: m.body, atk: m.atk, mv: m.mv });
+    }
+    return out;
+  }
+
+  /** nearest mob in front of a melee swing */
+  pick(p: Player, fx: number, fy: number, range: number, tol: number): { mob: Mob; d: number } | null {
+    let best: { mob: Mob; d: number } | null = null;
+    for (const m of this.mobs.values()) {
+      if (m.deadUntil) continue;
+      const dx = m.x - p.x, dy = m.y - p.y, forward = dx * fx + dy * fy, lateral = Math.abs(dx * fy - dy * fx), d = Math.hypot(dx, dy);
+      if (d > range || forward < 0 || lateral > tol + 8) continue;
+      if (!best || d < best.d) best = { mob: m, d };
+    }
+    return best;
+  }
+
+  /** the mob a bullet is touching, if any */
+  at(x: number, y: number): Mob | null {
+    for (const m of this.mobs.values()) if (!m.deadUntil && Math.hypot(m.x - x, m.y - (y + 16)) < 22) return m;
+    return null;
+  }
+
+  damage(p: Player, m: Mob, dmg: number) {
+    if (m.deadUntil) return;
+    m.hp = Math.max(0, m.hp - dmg);
+    this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
+    if (m.hp > 0) return;
+    const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1]));
+    m.deadUntil = Date.now() + MOB_RESPAWN_MS;
+    p.npcKills++; p.money += reward;
+    this.g.wallet(p, reward);
+    this.g.broadcastNear(m.x, m.y, { t: "mobdie", id: m.id, by: p.id, reward });
+  }
+
+  tick(dt: number) {
+    const now = Date.now(), players = [...this.g.players.values()];
+    for (const m of this.mobs.values()) {
+      if (m.deadUntil) { if (now >= m.deadUntil) this.spawn(m.kind, m.zone, m); continue; }
+      const def = MOB_KINDS[m.kind];
+      let target: Player | null = null, td = def.aggro;
+      for (const p of players) {
+        if (p.deadUntil || p.invisible || p.god || homeAreaAt(this.g.map, p.x, p.y) >= 0 || this.g.inSafeZone(p.x, p.y)) continue;
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) < MOB_LEASH) { target = p; td = d; }
+      }
+      let gx: number | null = null, gy: number | null = null, speed = def.speed;
+      if (target) {
+        if (td > 36) { gx = target.x; gy = target.y; }
+        else {
+          m.dir = Math.abs(target.x - m.x) > Math.abs(target.y - m.y) ? (target.x < m.x ? "west" : "east") : (target.y < m.y ? "north" : "south");
+          if (now - m.lastAtk >= 900) {
+            m.lastAtk = now; m.atk++;
+            target.hp = Math.max(0, target.hp - def.dmg);
+            this.g.broadcastNear(target.x, target.y, { t: "hit", target: target.id, from: `m${m.id}`, dmg: def.dmg, hp: target.hp });
+            if (target.hp <= 0) this.g.kill(target);
+          }
+        }
+      } else {
+        if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01);
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 20) { gx = m.hx; gy = m.hy; speed *= 0.7; }
+      }
+      m.mv = false;
+      if (gx !== null && gy !== null) {
+        const dx = gx - m.x, dy = gy - m.y, len = Math.hypot(dx, dy) || 1;
+        const step = Math.min(len, speed * dt);
+        const n = this.g.world.move(m.x, m.y, (dx / len) * step, (dy / len) * step);
+        if (!this.g.inSafeZone(n.x, n.y)) { m.mv = Math.hypot(n.x - m.x, n.y - m.y) > 0.2; m.x = n.x; m.y = n.y; }
+        if (Math.abs(dx) > Math.abs(dy) + 4) m.dir = dx < 0 ? "west" : "east"; else if (Math.abs(dy) > Math.abs(dx) + 4) m.dir = dy < 0 ? "north" : "south";
+      }
+    }
+  }
+}

@@ -1,12 +1,14 @@
 // Map editing operations, validated and applied identically by the server (authoritative)
 // and by every client (when the server echoes the accepted operations).
-import type { MapData, Placed, WorldMeta } from "./types";
+import type { Building, MapData, Placed, WorldMeta } from "./types";
 
 export type Layer = "objects" | "decals";
 export type EditOp =
   | { k: "tile"; x: number; y: number; name: string }
   | { k: "obj+"; layer: Layer; type: string; x: number; y: number }
-  | { k: "obj-"; layer: Layer; type: string; x: number; y: number };
+  | { k: "obj-"; layer: Layer; type: string; x: number; y: number }
+  | { k: "bld+"; b: Building }          // home exteriors only (server side)
+  | { k: "bld-"; id: string };
 
 export interface Applied { op: EditOp; index?: number }
 
@@ -72,6 +74,21 @@ export function applyOps(map: MapData, meta: WorldMeta, ops: unknown, guard = pr
         list.splice(idx, 1);
         out.push({ op: { k: "obj-", layer, type, x, y }, index: idx });
       }
+    } else if (op.k === "bld-") {
+      const idx = typeof op.id === "string" && op.id.startsWith("home_") ? map.buildings.findIndex((b) => b.id === op.id) : -1;
+      if (idx < 0) continue;
+      map.buildings.splice(idx, 1);
+      out.push({ op: { k: "bld-", id: op.id }, index: idx });
+    } else if (op.k === "bld+") {
+      const b = op.b;
+      const ok = b && typeof b.id === "string" && b.id.startsWith("home_") && [b.x, b.y, b.w, b.h, b.facade].every(Number.isInteger)
+        && b.w > 0 && b.w <= 40 && b.h > 0 && b.h <= 12 && b.x >= 0 && b.y >= 0 && b.x + b.w <= map.width && b.y + b.h <= map.height
+        && !!meta.building[b.wall] && !!meta.building[b.roof] && (!b.door || !!meta.building[b.door.piece])
+        && Array.isArray(b.windows) && b.windows.length <= 24 && b.windows.every((w) => !!meta.building[w.piece])
+        && !map.buildings.some((x) => x.id === b.id);
+      if (!ok) continue;
+      map.buildings.push(b);
+      out.push({ op: { k: "bld+", b }, index: map.buildings.length - 1 });
     }
   }
   return out;
@@ -83,7 +100,7 @@ export function inverseOps(map: MapData, ops: EditOp[]): EditOp[] {
   for (const op of ops) {
     if (op.k === "tile") inv.push({ k: "tile", x: op.x, y: op.y, name: map.palette[map.ground[op.y * map.width + op.x]] ?? "void" });
     else if (op.k === "obj+") inv.push({ ...op, k: "obj-" });
-    else inv.push({ ...op, k: "obj+" });
+    else if (op.k === "obj-") inv.push({ ...op, k: "obj+" });
   }
   return inv.reverse();
 }

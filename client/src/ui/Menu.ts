@@ -30,9 +30,10 @@ export class Menu {
   onSettings: (s: Settings) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   onLogout: () => void = () => {};
+  onProfile: () => void = () => {};
   onDaily: () => void = () => {};
   /** state for the "My home" app, filled by the game scene */
-  homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, send: () => {}, decorate: () => {}, close: () => {} });
+  homeCtx: () => HomeCtx = () => ({ home: null, money: 0, account: false, inside: false, outside: false, send: () => {}, decorate: () => {}, close: () => {}, exterior: () => null, piece: () => ({ url: "", w: 0, h: 0 }) });
   refreshHome() { if (this.isOpen() && this.tab === "house") this.show("house"); }
   onContract: (id:string) => void = () => {};
   /** data providers filled by the game scene */
@@ -248,6 +249,7 @@ export class Menu {
         app.addEventListener("click", () => this.show(tab)); grid.append(app);
       }
       const contracts=el("button","phone-app","Daily contracts");contracts.onclick=()=>this.show("contracts");grid.append(contracts);
+      const prof=el("button","phone-app"); prof.innerHTML=`${ic("star")}<span>My profile</span>`; prof.onclick=()=>{ this.toggle(false); this.onProfile(); }; grid.insertBefore(prof, grid.firstChild);
       const house=el("button","phone-app"); house.innerHTML=`${ic("house")}<span>My home</span>`; house.onclick=()=>this.show("house"); grid.append(house);
       const gps=el("button","phone-app","City GPS"); gps.onclick=()=>this.show("gps");grid.append(gps);
       const daily=el("button","phone-app","Daily reward · $75"); daily.onclick=()=>this.onDaily(); grid.append(daily);

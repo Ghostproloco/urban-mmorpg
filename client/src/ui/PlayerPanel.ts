@@ -88,7 +88,7 @@ export class PlayerPanel {
       status.append(edit);
     }
     const stats = this.el("div", "profile-stats");
-    stats.append(this.stat("KILLS", p.kills.toLocaleString()), this.stat("DEATHS", p.deaths.toLocaleString()),
+    stats.append(this.stat("KILLS", p.kills.toLocaleString()), this.stat("NPC KILLS", (p.npcKills ?? 0).toLocaleString()), this.stat("DEATHS", p.deaths.toLocaleString()),
       this.stat("K / D", (p.kills / Math.max(1, p.deaths)).toFixed(2)),
       this.stat("PLAY TIME", `${Math.floor(p.playSeconds / 3600)}h ${Math.floor(p.playSeconds % 3600 / 60)}m`));
     const hat = p.look.hat ? HATS[p.look.hat] : null;

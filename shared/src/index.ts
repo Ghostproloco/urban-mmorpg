@@ -10,3 +10,4 @@ export * from "./base";
 export * from "./contracts";
 export * from "./recycling";
 export * from "./upgrade";
+export * from "./mobs";

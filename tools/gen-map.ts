@@ -9,7 +9,7 @@ const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "u
 const map = generateCity(meta);
 const world = new CollisionWorld(map, meta);
 for (const s of map.spawns) if (world.playerBlocked(s.x, s.y)) throw new Error(`spawn blocked at ${s.x},${s.y}`);
-for (const d of map.doors) if (world.playerBlocked(d.to.x, d.to.y)) throw new Error(`door ${d.id} target blocked`);
+for (const d of map.doors) if (!d.id.startsWith("home_") && world.playerBlocked(d.to.x, d.to.y)) throw new Error(`door ${d.id} target blocked`);
 const json = JSON.stringify(map);
 mkdirSync("client/public/maps", { recursive: true });
 writeFileSync("shared/maps/city.json", json);

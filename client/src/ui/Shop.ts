@@ -160,7 +160,7 @@ export class ShopWindow {
     const a = this.arsenal;
     const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists").map((w) => {
       const owned = a?.owned.includes(w.id), equipped = a?.equipped === w.id;
-      const stats = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · long range` : "melee"} · ${(1000 / w.cooldown).toFixed(1)}/s`;
+      const stats = `${w.damage} dmg · ${w.kind === "gun" ? `${w.magazine} rounds · long range${w.auto ? " · AUTO (hold)" : ""}` : "melee"} · ${(1000 / w.cooldown).toFixed(1)}/s`;
       const btn = equipped ? `<button class="ui-btn small" disabled>Equipped</button>`
         : owned ? `<button class="ui-btn small yellow" data-equip="${w.id}">Equip</button>`
         : `<button class="ui-btn small" data-wbuy="${w.id}" data-price="${w.price}">$${w.price}</button>`;

@@ -1,9 +1,10 @@
 // Authoritative game simulation: validates movement, doors, combat and chat.
+import { MobWorld } from "./mobs";
 import {
   BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, SNAP_RATE, VIEW_RADIUS,
-  ensureHousing, plotAt, plotCount, houseLayout, houseType, interiorStyle, buildHouseOps, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
+  ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
@@ -32,6 +33,8 @@ export class Player {
   strikes = 0;              // anti-cheat corrections
   admin = false;
   status = "";
+  npcKills = 0;
+  sawMobs = false;
   home: HomeInfo | null = null; homeReturn: { x: number; y: number; dir: Dir } | null = null;
   noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
   inv: Record<string, number> = {};
@@ -70,6 +73,7 @@ export class Game {
   private readonly baseRequired = 12;
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
+  mobs = new MobWorld(this);
 
   readonly social: Social;
 
@@ -106,6 +110,8 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBase(), 1000));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => this.tickBullets(), 25));
+    this.mobs.spawnAll();
+    this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
   }
   stop() { this.timers.forEach(clearInterval); }
 
@@ -119,13 +125,13 @@ export class Game {
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
 
-  inSafeZone(x: number, y: number) { return plotAt(this.map, x, y) >= 0 || this.map.zones.some((z) => z.safe && pointInRect(x, y, z)); }
+  inSafeZone(x: number, y: number) { return homeAreaAt(this.map, x, y) >= 0 || this.map.zones.some((z) => z.safe && pointInRect(x, y, z)); }
 
   join(p: Player) {
     const old = [...this.players.values()].find((o) => p.userId && o.userId === p.userId);
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
-    const inPlot = plotAt(this.map, p.x, p.y);
+    const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
     if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
@@ -153,7 +159,7 @@ export class Game {
 
   private save(p: Player) {
     if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look,
-      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped, status: p.status }).catch(() => {});
+      kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped, status: p.status, npcKills: p.npcKills }).catch(() => {});
   }
   saveAll() { for (const p of this.players.values()) this.save(p); }
 
@@ -224,7 +230,7 @@ export class Game {
     const clean = filterChat(text.slice(0, CHAT_MAX).replace(/[\u0000-\u001f]/g, "").trim());
     if (!clean) return;
     const msg: ServerMsg = { t: "chat", from: p.id, name: p.name, text: clean };
-    for (const o of this.players.values()) if (Math.hypot(o.x - p.x, o.y - p.y) < VIEW_RADIUS && plotAt(this.map, o.x, o.y) === plotAt(this.map, p.x, p.y)) o.conn.send(msg);
+    for (const o of this.players.values()) if (Math.hypot(o.x - p.x, o.y - p.y) < VIEW_RADIUS && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y)) o.conn.send(msg);
   }
 
   /** Admin commands. Permission is checked on the server, never trusted from the client. */
@@ -282,7 +288,18 @@ export class Game {
       case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
       case "arms": p.weapons = Object.keys(WEAPONS); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
       case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
-      case "heal": p.hp = MAX_HP; p.conn.send({ t: "hp", hp: p.hp }); break;
+      case "heal": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); if (o !== p) say(`Healed ${o.name}.`); break; }
+      case "revive": { const o = byName(a) ?? p; if (!o.deadUntil) return say("Not knocked out."); o.deadUntil = 0; o.hp = MAX_HP; const s = this.spawnPoint(); o.x = s.x; o.y = s.y; this.broadcastNear(o.x, o.y, { t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); break; }
+      case "bringall": { let n = 0; for (const o of this.players.values()) { if (o === p || o.deadUntil) continue; const f = free(p.x + (Math.random() - .5) * 120, p.y + 40 + Math.random() * 60); if (!f) continue; o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); n++; } say(`Brought ${n} players.`); break; }
+      case "mobs": {
+        if (a === "clear") say(`Removed ${this.mobs.clear()} fighters.`);
+        else if (a === "respawn") { this.mobs.spawnAll(); say(`Fighters respawned (${this.mobs.count()}).`); }
+        else say(`Fighters alive: ${this.mobs.count()}`);
+        break;
+      }
+      case "mob": { const kind = ["thug", "enforcer", "boss"].includes(a ?? "") ? a! : "thug", n = Math.min(5, Math.max(1, Number(b) || 1)); let ok = 0; for (let i = 0; i < n; i++) if (this.mobs.spawnNear(kind, p.x, p.y + 80)) ok++; say(ok ? `Spawned ${ok} ${kind}.` : "No room here."); break; }
+      case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }
+      case "setmoney": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.money = n; this.wallet(p); } break; }
       case "healall": for (const o of this.players.values()) if (!o.deadUntil) { o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); } say("Healed everyone."); break;
       case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 1_000_000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
       case "give": {
@@ -337,18 +354,20 @@ export class Game {
   private homeBuilt(h: HomeInfo) {
     const t = houseType(h.type), s = interiorStyle(h.style); if (!t || !s || !this.map.housing) return false;
     const L = houseLayout(this.map.housing, h.plot, t), at = (x: number, y: number) => this.map.palette[this.map.ground[y * this.map.width + x]];
-    return at(L.floor.x0, L.floor.y0) === s.floor && at(L.hx, L.hy) === `wall_in_${s.wall}_t`;
+    return at(L.floor.x0, L.floor.y0) === s.floor && at(L.hx, L.hy) === `wall_in_${s.wall}_t` && this.map.buildings.some((b) => b.id === `home_${h.plot}_${t.id}`);
   }
   private buildHome(h: HomeInfo) {
     const t = houseType(h.type)!, s = interiorStyle(h.style)!;
-    this.applyMapOps(buildHouseOps(this.map, this.meta, h.plot, t, s), "home");
+    this.applyMapOps(buildHomeOps(this.map, this.meta, h.plot, t, s), "home");
   }
-  private enterHome(p: Player, h: HomeInfo | null = p.home) {
+  private enterHome(p: Player, h: HomeInfo | null = p.home, where: "inside" | "yard" = "inside") {
     const t = h && houseType(h.type); if (!h || !t || !this.map.housing) return;
     if (!this.homeBuilt(h)) this.buildHome(h);
     const L = houseLayout(this.map.housing, h.plot, t), T = this.map.tile;
-    if (plotAt(this.map, p.x, p.y) < 0) p.homeReturn = { x: p.x, y: p.y, dir: p.dir };
-    p.x = (L.gx + 0.5) * T; p.y = (L.bottom - 1) * T + 20; p.dir = "north"; p.lastMoveAt = Date.now();
+    if (homeAreaAt(this.map, p.x, p.y) < 0) p.homeReturn = { x: p.x, y: p.y, dir: p.dir };
+    if (where === "yard") { const f = yardEntry(this.map, h.plot); p.x = f.x; p.y = f.y; p.dir = "south"; }
+    else { p.x = (L.gx + 0.5) * T; p.y = (L.bottom - 1) * T + 20; p.dir = "north"; }
+    p.lastMoveAt = Date.now();
     p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
   }
 
@@ -360,6 +379,12 @@ export class Game {
     const type = houseType(m.type), style = interiorStyle(m.style);
     const publish = () => { p.conn.send({ t: "home", home: p.home }); void this.store.setHome(p.userId!, p.home).catch((e) => console.error("setHome", e)); };
     if (m.op === "enter") { if (!p.home) return say("You have no home yet."); return this.enterHome(p); }
+    if (m.op === "leave") {                                   // from the phone: straight back to the city
+      if (homeAreaAt(this.map, p.x, p.y) < 0) return;
+      const s = p.homeReturn ?? { ...this.spawnPoint(), dir: "south" as Dir }; p.homeReturn = null;
+      p.x = s.x; p.y = s.y; p.dir = s.dir; p.lastMoveAt = Date.now();
+      return p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
+    }
     if (m.op === "visit") return void this.visitHome(p, m.name).catch((e) => console.error("visit", e));
     if (m.op === "create") {
       if (p.home) return say("You already have a home.");
@@ -399,7 +424,7 @@ export class Game {
     if (!home) return say(`${shown} has no home yet.`);
     if (!p.admin && !(await this.store.friendRows(p.userId)).some((f) => f.ok && (f.a === uid || f.b === uid))) return say(`You can only visit your friends' homes. Add ${shown} as a friend first.`);
     if (p.deadUntil || !this.players.has(p.id)) return;
-    this.enterHome(p, home);
+    this.enterHome(p, home, "yard");
     say(`Welcome to ${shown}'s home. Use the door to leave.`);
   }
 
@@ -628,7 +653,7 @@ export class Game {
       viewer.conn.send({ t: "profile", profile: {
         id: target.id, name: target.name, look: target.look, tag: target.tag, online: true,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
-        joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status,
+        joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
       } });
     } catch (e) { console.error("profile", e); }
   }
@@ -697,9 +722,10 @@ export class Game {
       if (d < bestD) { best = o; bestD = d; }
     }
     // everybody near sees the attack, hit or miss; the end point is where the shot stops
-    const reach = w.range;
+    const reach = w.range, mh = this.mobs.pick(p, fx, fy, w.range, w.tolerance), useMob = !!mh && (!best || mh.d < bestD);
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
-      endX: best?.x ?? p.x + fx * reach, endY: best?.y ?? p.y + fy * reach });
+      endX: useMob ? mh!.mob.x : best?.x ?? p.x + fx * reach, endY: useMob ? mh!.mob.y : best?.y ?? p.y + fy * reach });
+    if (useMob) { this.mobs.damage(p, mh!.mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - mh!.d / (w.range * 1.4)))) : w.damage); return; }
     if (!best) return;
     if (best.god) return;                                   // admin god mode
     const dmg = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage;
@@ -720,6 +746,8 @@ export class Game {
       for(let step=0;step<4;step++) {
         b.x+=b.fx*4.0625; b.y+=b.fy*4.0625; b.traveled+=4.0625;
         let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
+        const mob = stop ? null : this.mobs.at(b.x, b.y);
+        if (mob) { this.mobs.damage(shooter, mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - b.traveled / (w.range * 1.4)))) : w.damage); stop = true; }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
           if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
@@ -734,7 +762,7 @@ export class Game {
     }
   }
 
-  private kill(p: Player) {
+  kill(p: Player) {
     this.cancelCollection(p);
     for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});}
     p.deaths++;
@@ -759,8 +787,10 @@ export class Game {
     const r = d.rect, pad = 24;
     if (!pointInRect(p.x, p.y, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad })) return;
     let to = d.to;
-    if (d.id.startsWith("home_exit_")) {                       // leaving a home: back to where the phone took you from
-      if (plotAt(this.map, p.x, p.y) !== Number(d.id.slice(10))) return;
+    if (d.id.startsWith("home_exit_")) { if (plotAt(this.map, p.x, p.y) !== Number(d.id.slice(10))) return; }         // inside -> yard
+    else if (d.id.startsWith("home_door_")) { if (yardAt(this.map, p.x, p.y) !== Number(d.id.slice(10))) return; }  // yard -> inside
+    else if (d.id.startsWith("home_gate_")) {                                                                     // yard -> city, where you came from
+      if (yardAt(this.map, p.x, p.y) !== Number(d.id.slice(10))) return;
       if (p.homeReturn) { to = p.homeReturn; p.homeReturn = null; }
     }
     p.x = to.x; p.y = to.y; p.dir = to.dir;
@@ -805,15 +835,17 @@ export class Game {
     const time = Date.now();
     const all = [...this.players.values()];
     for (const p of all) {
-      const near = all.filter((o) => (o === p || !o.invisible) && plotAt(this.map, o.x, o.y) === plotAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
+      const near = all.filter((o) => (o === p || !o.invisible) && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
       p.conn.send({ t: "snap", time, players: near });
+      const mobs = this.mobs.snapFor(p);
+      if (mobs.length || p.sawMobs) { p.conn.send({ t: "mobs", list: mobs }); p.sawMobs = mobs.length > 0; }
     }
   }
 
   broadcast(m: ServerMsg, except?: string) { for (const p of this.players.values()) if (p.id !== except) p.conn.send(m); }
   broadcastNear(x: number, y: number, m: ServerMsg) {
-    const space = plotAt(this.map, x, y);
-    for (const p of this.players.values()) if (Math.abs(p.x - x) < VIEW_RADIUS && Math.abs(p.y - y) < VIEW_RADIUS && plotAt(this.map, p.x, p.y) === space) p.conn.send(m);
+    const space = homeAreaAt(this.map, x, y);
+    for (const p of this.players.values()) if (Math.abs(p.x - x) < VIEW_RADIUS && Math.abs(p.y - y) < VIEW_RADIUS && homeAreaAt(this.map, p.x, p.y) === space) p.conn.send(m);
   }
 }
 

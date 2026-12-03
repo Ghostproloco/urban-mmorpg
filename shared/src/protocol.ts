@@ -2,10 +2,11 @@
 import type { Anim, Appearance, Dir, MapData, PlayerState } from "./types";
 import type { EditOp } from "./edit";
 import type { HomeInfo } from "./housing";
+import type { MobSnap } from "./mobs";
 
 export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
-  kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string;
+  kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string; npcKills?: number;
 }
 
 export type ClientMsg =
@@ -19,7 +20,7 @@ export type ClientMsg =
   | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
-  | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit"; type?: string; style?: string; name?: string }
+  | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit" | "leave"; type?: string; style?: string; name?: string }
   | { t: "decor"; op: "add"; type: string; tx: number; ty: number }
   | { t: "decor"; op: "remove"; type: string; x: number; y: number }
   | { t: "door"; id: string }
@@ -56,6 +57,9 @@ export type ServerMsg =
   | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
+  | { t: "mobs"; list: MobSnap[] }
+  | { t: "mobhit"; id: number; dmg: number; hp: number; from: string }
+  | { t: "mobdie"; id: number; by: string; reward: number }
   | { t: "home"; home: HomeInfo | null }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
   | { t: "impact"; id: number; x: number; y: number }

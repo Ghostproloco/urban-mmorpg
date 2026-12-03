@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, type HomeInfo, plotAt, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
+  type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
@@ -15,6 +15,7 @@ import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
+import { MobLayer } from "../char/MobLayer";
 import { DecorPanel } from "../ui/DecorPanel";
 import { PlayerPanel } from "../ui/PlayerPanel";
 import { helpSeen, showHelp } from "../ui/Help";
@@ -51,6 +52,7 @@ export class WorldScene extends Phaser.Scene {
   private admin = false;
   private adminPanel: AdminPanel | null = null;
   private kills = 0;
+  private mobLayer!: MobLayer;
   private home: HomeInfo | null = null;
   private decor!: DecorPanel;
   private ghost: Phaser.GameObjects.Image | null = null;
@@ -130,10 +132,8 @@ export class WorldScene extends Phaser.Scene {
     this.panel.onStatus = (text) => this.net.send({ t: "status", text });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
-    const profileButton = document.createElement("button"); profileButton.className = "my-profile-button";
-    profileButton.setAttribute("aria-label", "My profile"); profileButton.textContent = "PROFILE";
-    profileButton.addEventListener("click", () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); });
-    document.getElementById("hud")!.append(profileButton);
+    this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
+    this.mobLayer = new MobLayer(this, this.chars);
     this.decor = new DecorPanel(this.meta);
     this.decor.onChange = () => this.refreshDecor();
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => this.moveGhost(pointer));
@@ -162,6 +162,9 @@ export class WorldScene extends Phaser.Scene {
     this.menu.homeCtx = () => ({
       home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
       friends: (this.menu.social?.friends ?? []).filter((f) => f.status === "friend"),
+      outside: homeAreaAt(this.map, this.player.x, this.player.y) >= 0 && !this.insideHome(),
+      exterior: (id) => { const t = houseType(id); return t && this.map.housing ? exteriorBuilding(this.map, this.meta, 0, t) : null; },
+      piece: (name) => { const m = this.meta.building[name]; return { url: `assets/world/${m.file}`, w: m.w, h: m.h }; },
       send: (m) => this.net.send(m), decorate: () => setTimeout(() => this.decor.toggle(true), 700), close: () => this.menu.toggle(false),
     });
     this.menu.money = () => this.money;
@@ -435,11 +438,13 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "edit": {
-        const applied = applyOps(this.map, this.meta, m.ops);
+        const applied = applyOps(this.map, this.meta, m.ops, new Set());
         for (const a of applied) {
           if (a.op.k === "tile") this.renderer_.setTile(a.op.x, a.op.y, a.op.name);
           else if (a.op.k === "obj+") this.renderer_.addObject(a.op.layer, a.index!);
-          else this.renderer_.removeObject(a.op.layer, a.index!);
+          else if (a.op.k === "obj-") this.renderer_.removeObject(a.op.layer, a.index!);
+          else if (a.op.k === "bld+") this.renderer_.addBuilding(a.op.b);
+          else this.renderer_.removeBuilding(a.op.id);
         }
         if (applied.length) { this.world = new CollisionWorld(this.map, this.meta); this.miniDirty = Date.now() + 400; this.refreshDecor(); }
         break;
@@ -476,6 +481,13 @@ export class WorldScene extends Phaser.Scene {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
         ch?.setLook(m.look);
         if (m.id === this.myId) { session.look = m.look; this.panel.updateLook(m.look); }
+        break;
+      }
+      case "mobs": this.mobLayer.apply(m.list); break;
+      case "mobhit": { const pos = this.mobLayer.hit(m.id, m.hp); if (pos) this.hitFx(pos.x, pos.y - 30, m.dmg); break; }
+      case "mobdie": {
+        const pos = this.mobLayer.die(m.id);
+        if (pos && m.by === this.myId) { this.floatText(pos.x, pos.y - 60, `+$${m.reward}`, "#7dff9a"); this.audio.reward(); }
         break;
       }
       case "hit": {
@@ -549,6 +561,7 @@ export class WorldScene extends Phaser.Scene {
       r.ch.refresh(dtMs);
     }
     for (const n of this.npcs) n.ch.refresh(dtMs);
+    this.mobLayer.update(dt, dtMs);
     if(this.gps){
       const distance=Math.hypot(this.gps.x-this.player.x,this.gps.y-this.player.y);
       this.gpsLabel.textContent=`GPS · ${this.gps.name} · ${Math.round(distance/this.map.tile)} m · ×`;
@@ -590,12 +603,16 @@ export class WorldScene extends Phaser.Scene {
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
         else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
       } else if (this.sitting) anim = "sit";
-      if (this.controls.consume("attack") && !this.sitting && !p.carry) {
-        const w = WEAPONS[p.weapon] ?? WEAPONS.fists, now = Date.now();
+      const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
+      const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
+      if ((tapped || burst) && !this.sitting && !p.carry) {
+        const w = wNow, now = Date.now();
         const ready = now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
-          && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z));
+          && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
+        if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack" });
+        }
       }
     }
     p.setState_(dir, anim);
@@ -707,6 +724,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- player home
+  private insideAnyHome() { return homeAreaAt(this.map, this.player.x, this.player.y) >= 0; }
   private insideHome() { return !!this.home && plotAt(this.map, this.player.x, this.player.y) === this.home.plot; }
   private homeType() { return this.home ? houseType(this.home.type) ?? null : null; }
   private refreshDecor() {

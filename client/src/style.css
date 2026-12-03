@@ -375,20 +375,6 @@ body.touch .chat-bar input { padding-top: 5px; padding-bottom: 5px; }
 .profile-stat { border: 1px solid #526980; border-radius: 5px; background: #142137; }
 .admin-toggle { display: none; position: absolute; z-index: 30; pointer-events: auto; top: calc(max(12px, env(safe-area-inset-top)) + 46px); left: 12px; padding: 7px 12px; border: 2px solid #ac83c5; border-radius: 7px; background: #2b1d3f; color: #f0d7ff; font-weight: 900; font-size: 12px; letter-spacing: .08em; box-shadow: 0 3px 0 #070a10; cursor: pointer; }
 body.is-admin .admin-toggle { display: block; }
-.admin-panel { position: absolute; z-index: 30; pointer-events: auto; top: calc(max(12px, env(safe-area-inset-top)) + 84px); left: 12px; width: min(330px, calc(100vw - 24px)); max-height: calc(100vh - 130px); display: flex; flex-direction: column; border: 2px solid #ac83c5; border-radius: 10px; background: #1b1428f2; color: #f0d7ff; box-shadow: 0 8px 0 #070a10, 0 14px 40px #000a; overflow: hidden; }
-.admin-panel[hidden] { display: none; }
-.admin-tabs { display: flex; background: #2b1d3f; border-bottom: 2px solid #ac83c5; }
-.admin-tabs button { flex: 1; padding: 9px 4px; border: 0; background: none; color: #cdb2e6; font-weight: 800; font-size: 12px; cursor: pointer; }
-.admin-tabs button.on { background: #ac83c5; color: #1b1428; }
-.admin-body { overflow-y: auto; padding: 8px 10px 12px; touch-action: pan-y; }
-.admin-body section { margin-bottom: 9px; } .admin-body h4 { margin: 0 0 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #ac83c5; }
-.admin-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.admin-act { min-height: 34px; padding: 6px 10px; border: 1px solid #7e5da0; border-radius: 6px; background: #35264b; color: #f0d7ff; font-weight: 700; font-size: 12px; cursor: pointer; }
-.admin-act.on { background: #7fe0b4; color: #0b2a1d; border-color: #bff5da; }
-.admin-act.danger { background: #5a2234; border-color: #c4627a; }
-.admin-input { display: flex; gap: 5px; width: 100%; } .admin-input input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 16px; border: 1px solid #7e5da0; border-radius: 6px; background: #120d1c; color: #fff; }
-.admin-player { padding: 7px; margin-bottom: 6px; border: 1px solid #5a4378; border-radius: 7px; background: #241a35; }
-.admin-player small { margin-left: 8px; color: #cdb2e6; } .admin-player .admin-row { margin-top: 6px; }
 .outfit-catalog { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
 .outfit-catalog button { padding:9px; color:#e4fffa; background:#203f48; border:1px solid #70bdb2; border-radius:6px; cursor:pointer; }
 .gps-destination { display:block; width:100%; text-align:left; margin:6px 0; padding:10px 12px; background:#1c3547; color:#d5fff3; border:1px solid #5b998f; border-radius:6px; cursor:pointer; }
@@ -579,3 +565,57 @@ body.decorating .chat, body.decorating #chat { opacity: .35; }
 .house-friend b { color: #ffd166; font-size: 12px; }
 .house-friend i { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; }
 .house-friend i.on { background: #57e389; }
+
+/* ---------- home model cards (exterior pictures, interior swatches) ---------- */
+.my-profile-button { display: none !important; }
+.house-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ext-pic { position: relative; height: 104px; overflow: hidden; border-radius: 10px; margin: 0 auto 6px; width: 100%; max-width: 190px;
+  background: linear-gradient(180deg, #2a4a6e 0%, #4d7fa8 38%, #3f7d3a 38%, #356b32 100%); image-rendering: pixelated; }
+.ext-b { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); }
+.ext-roof, .ext-wall { position: absolute; left: 0; right: 0; background-repeat: repeat; }
+.ext-roof { top: 0; box-shadow: inset 0 -3px 0 rgba(0,0,0,.3); }
+.ext-piece { position: absolute; height: auto; image-rendering: pixelated; }
+.house-card .ext-pic { max-width: none; }
+.style-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.style-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; height: auto; padding: 6px; background: #1c2536 !important; }
+.style-chip span { position: static; background: none; font-size: 11px; line-height: 1.1; text-align: center; }
+.int-pic { width: 100%; height: 48px; border-radius: 6px; overflow: hidden; display: grid; grid-template-rows: 22px 1fr; border: 1px solid #0006; }
+.int-wall, .int-floor { background-size: 32px; background-repeat: repeat; image-rendering: pixelated; }
+.house-leave { width: 100%; margin-top: 8px; }
+.style-chip { width: auto; }
+
+.profile-stats { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+
+/* admin console (phone first) */
+.admin-panel { position: absolute; inset: 0; z-index: 60; pointer-events: auto; display: flex; background: #120d1cf7; color: #f0d7ff; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.admin-panel[hidden] { display: none; }
+.admin-rail { display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; width: 92px; flex: none; background: #2b1d3f; border-right: 2px solid #ac83c5; overflow-y: auto; }
+.admin-rail button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border: 2px solid transparent; border-radius: 10px; background: none; color: #cdb2e6; font-weight: 800; font-size: 11px; cursor: pointer; }
+.admin-rail button i { font-style: normal; font-size: 22px; }
+.admin-rail button.on { background: #ac83c5; color: #1b1428; }
+.admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.admin-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 2px solid #3b2a55; }
+.admin-title { margin: 0; font-size: 18px; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.admin-x { width: 44px; height: 40px; border: 2px solid #c4627a; border-radius: 10px; background: #5a2234; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
+.admin-body { flex: 1; overflow-y: auto; padding: 10px 12px 24px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.admin-body section { margin-bottom: 14px; }
+.admin-body h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #ac83c5; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.admin-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 66px; padding: 8px 4px; border: 2px solid #7e5da0; border-radius: 12px; background: linear-gradient(#41305c, #2d2143); color: #f0d7ff; font-weight: 800; font-size: 12px; text-align: center; box-shadow: 0 3px 0 #070a10; cursor: pointer; }
+.admin-tile i { font-style: normal; font-size: 22px; }
+.admin-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 #070a10; }
+.admin-tile.on { background: linear-gradient(#8ff0c4, #55c995); color: #0b2a1d; border-color: #bff5da; }
+.admin-tile.danger { background: linear-gradient(#7a2c42, #521a2c); border-color: #c4627a; }
+.admin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-col { display: flex; flex-direction: column; gap: 8px; }
+.admin-chip { min-height: 42px; padding: 8px 14px; border: 2px solid #7e5da0; border-radius: 10px; background: #35264b; color: #f0d7ff; font-weight: 800; font-size: 13px; cursor: pointer; }
+.admin-chip.on { background: #7fe0b4; color: #0b2a1d; border-color: #bff5da; }
+.admin-chip.danger { background: #5a2234; border-color: #c4627a; }
+.admin-input { display: flex; gap: 6px; width: 100%; }
+.admin-input input, .admin-search { flex: 1; min-width: 0; padding: 10px; font-size: 16px; border: 2px solid #7e5da0; border-radius: 10px; background: #120d1c; color: #fff; }
+.admin-search { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.admin-player { padding: 9px; margin-bottom: 8px; border: 2px solid #5a4378; border-radius: 12px; background: #241a35; }
+.admin-phead { display: flex; justify-content: space-between; margin-bottom: 7px; }
+.admin-phead small { color: #cdb2e6; }
+.admin-toggle { padding: 9px 14px; min-height: 40px; }
+body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px; } .admin-rail { gap: 4px; }
