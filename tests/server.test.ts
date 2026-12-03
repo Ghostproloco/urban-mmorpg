@@ -813,3 +813,89 @@ describe("gang raids", () => {
     game.leave(p.id);
   });
 });
+
+describe("gang turf and base hours", () => {
+  const mk = async () => {
+    const store = new FileStore(`/tmp/urban-turf-${Date.now()}-${Math.random()}.json`); await store.init();
+    const user = await store.createUser("Boss", "hash", { head: "default", body: "default" });
+    const gang = await store.createGang("Turf Kings", "TURF", user.id);
+    const game = new Game(map, meta, store); await game.initializeBase();
+    return { store, user, gang, game };
+  };
+  it("a gang alone on a flag takes the district after 20 s, then collects tax and hold time", async () => {
+    const { user, gang, game } = await mk(), c = fakeConn();
+    const t = game.turf; t.list();
+    const flag = t.points.get("Eastside")!; expect(flag).toBeTruthy();
+    const p = new Player("boss", user.name, user.look, c, flag.x, flag.y, user.id); game.join(p);
+    p.gangId = gang.id; p.tag = "TURF"; p.money = 0;
+    for (let i = 0; i < 19; i++) t.tick();
+    expect(t.owners.Eastside).toBeUndefined();
+    t.tick();
+    expect(t.owners.Eastside).toMatchObject({ gangId: gang.id, tag: "TURF" });
+    for (let i = 0; i < 5; i++) t.tick();
+    const rank = t.ranking(); expect(rank[0]).toMatchObject({ tag: "TURF", turfs: 1 });
+    expect(rank[0].turfMs).toBeGreaterThanOrEqual(5000);
+    (t as unknown as { lastTax: number }).lastTax = 0; t.tick();
+    expect(p.money).toBe(40);
+    expect(c.got.some((m) => m.t === "turfs")).toBe(true);
+  });
+  it("a contested flag does not move, and the base counts hours for its owner", async () => {
+    const { user, gang, game } = await mk(), a = fakeConn(), b = fakeConn();
+    const t = game.turf, flag = (t.list(), t.points.get("Skatepark")!);
+    const p = new Player("p1", user.name, user.look, a, flag.x, flag.y, user.id), q = new Player("p2", "Rival", { head: "default", body: "default" }, b, flag.x, flag.y, null);
+    game.join(p); game.join(q); p.gangId = gang.id; p.tag = "TURF"; q.gangId = "other"; q.tag = "OTH";
+    for (let i = 0; i < 30; i++) t.tick();
+    expect(t.owners.Skatepark).toBeUndefined();
+    (game as unknown as { baseOwner: string }).baseOwner = gang.id; t.noteBase(gang.id, "TURF");
+    for (let i = 0; i < 3; i++) t.tick();
+    expect(t.ranking()[0]).toMatchObject({ tag: "TURF", baseOwner: true });
+    expect(t.ranking()[0].baseMs).toBe(3000);
+  });
+  it("hold times survive a restart", async () => {
+    const { store, gang, game } = await mk();
+    (game as unknown as { baseOwner: string }).baseOwner = gang.id; game.turf.noteBase(gang.id, "TURF");
+    for (let i = 0; i < 4; i++) game.turf.tick();
+    game.turf.flush(); await new Promise((r) => setTimeout(r, 600));
+    const again = new FileStore((store as unknown as { file: string }).file); await again.init();
+    const g2 = new Game(map, meta, again); await g2.initializeBase();
+    expect(g2.turf.stats[gang.id].baseMs).toBe(4000);
+  });
+});
+
+describe("police and wanted level", () => {
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-police-${Date.now()}-${Math.random()}.json`)), c = fakeConn();
+    const z = map.zones.find((q) => q.name === "Industrial Zone")!;
+    const p = new Player("crook", "Crook", { head: "default", body: "default" }, c, z.x + 5 * map.tile, z.y + 11 * map.tile, null);
+    game.join(p); p.money = 1000;
+    return { game, p, c };
+  };
+  const tickPolice = (g: Game) => (g as unknown as { tickPolice(): void }).tickPolice();
+  it("a crime gives a star and officers who come for that player only", () => {
+    const { game, p, c } = mk();
+    game.addWanted(p);
+    expect(p.wanted).toBe(1); expect(c.got.some((m) => m.t === "wanted" && m.stars === 1)).toBe(true);
+    tickPolice(game); tickPolice(game); tickPolice(game);
+    expect(game.mobs.copsOf(p.id)).toBe(2);
+    tickPolice(game);
+    expect(game.mobs.copsOf(p.id)).toBe(2);                     // no more than 2 per star
+  });
+  it("stars wear off, officers leave, and being taken down costs a fine", () => {
+    const { game, p } = mk();
+    game.addWanted(p, 2); tickPolice(game);
+    p.wantedUntil = 0; tickPolice(game);
+    expect(p.wanted).toBe(1);
+    p.wantedUntil = 0; tickPolice(game);
+    expect(p.wanted).toBe(0); expect(game.mobs.copsOf(p.id)).toBe(0);
+    game.addWanted(p, 3); const before = p.money;
+    game.kill(p);
+    expect(p.wanted).toBe(0); expect(p.money).toBeLessThan(before);
+  });
+  it("police do not come into a safe zone", () => {
+    const { game, p } = mk();
+    const safe = map.zones.find((z) => z.safe)!; p.x = safe.x + safe.w / 2; p.y = safe.y + safe.h / 2;
+    game.addWanted(p, 3); tickPolice(game);
+    expect(game.mobs.copsOf(p.id)).toBe(0);
+  });
+});
+

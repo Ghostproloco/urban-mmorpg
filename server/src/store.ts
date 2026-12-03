@@ -45,13 +45,16 @@ export interface Store {
   topGangs(n: number): Promise<{ name: string; tag: string; members: number }[]>;
   loadBase(): Promise<BaseOwner | null>;
   saveBase(owner: BaseOwner | null): Promise<void>;
+  /** small shared JSON values (gang turf, hold times) */
+  loadKv(key: string): Promise<unknown | null>;
+  saveKv(key: string, value: unknown): Promise<void>;
 }
 
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 export class FileStore implements Store {
   private data = { users: [] as UserRow[], sessions: {} as Record<string, { user: string; exp: number }>,
-    friends: [] as FriendRow[], blocks: [] as { by: string; who: string }[], gangs: [] as GangRow[], base: null as BaseOwner | null };
+    friends: [] as FriendRow[], blocks: [] as { by: string; who: string }[], gangs: [] as GangRow[], base: null as BaseOwner | null, kv: {} as Record<string, unknown> };
   private timer: NodeJS.Timeout | null = null;
   constructor(private file: string) {}
   async init() {
@@ -126,6 +129,8 @@ export class FileStore implements Store {
   }
   async loadBase() { return this.data.base; }
   async saveBase(owner: BaseOwner | null) { this.data.base = owner; this.flush(); }
+  async loadKv(key: string) { return this.data.kv[key] ?? null; }
+  async saveKv(key: string, value: unknown) { this.data.kv[key] = structuredClone(value); this.flush(); }
 }
 
 export class PgStore implements Store {
@@ -165,6 +170,7 @@ export class PgStore implements Store {
       CREATE TABLE IF NOT EXISTS gang_members (
         gang_id TEXT NOT NULL REFERENCES gangs(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         rank TEXT NOT NULL, PRIMARY KEY (user_id));
+      CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v JSONB NOT NULL);
       CREATE TABLE IF NOT EXISTS city_base (
         id INTEGER PRIMARY KEY CHECK (id = 1), gang_id TEXT, tag TEXT);
     `);
@@ -256,6 +262,8 @@ export class PgStore implements Store {
     const r = (await this.pool.query("SELECT gang_id, tag FROM city_base WHERE id=1")).rows[0];
     return r?.gang_id && r?.tag ? { gangId: r.gang_id, tag: r.tag } : null;
   }
+  async loadKv(key: string) { return (await this.pool.query("SELECT v FROM kv WHERE k=$1", [key])).rows[0]?.v ?? null; }
+  async saveKv(key: string, value: unknown) { await this.pool.query("INSERT INTO kv (k,v) VALUES ($1,$2) ON CONFLICT (k) DO UPDATE SET v=$2", [key, JSON.stringify(value)]); }
   async saveBase(owner: BaseOwner | null) {
     await this.pool.query("INSERT INTO city_base (id,gang_id,tag) VALUES (1,$1,$2) ON CONFLICT (id) DO UPDATE SET gang_id=$1,tag=$2",
       [owner?.gangId ?? null, owner?.tag ?? null]);

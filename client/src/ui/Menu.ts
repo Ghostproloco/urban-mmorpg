@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { CAR_MODELS, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { CAR_MODELS, holdText, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -50,6 +50,26 @@ export class Menu {
   weapons: () => { owned: string[]; equipped: string } = () => ({ owned: [], equipped: "fists" });
   leaderboardUrl = "";
   social: SocialState | null = null;
+  turfs: { list: TurfInfo[]; ranking: GangRank[] } = { list: [], ranking: [] };
+  setTurfs(list: TurfInfo[], ranking: GangRank[]) { this.turfs = { list, ranking }; if (this.isOpen() && (this.tab === "trophy" || this.tab === "fight")) this.show(this.tab); }
+  /** how long every gang has held the Industrial Base / the districts, plus who owns which district */
+  private holdsBlock(ic: (n: string) => string) {
+    const box = el("div", "holds"), h = el("p", "big"); h.innerHTML = `${ic("gang")}Base &amp; turf hours`; box.append(h);
+    const { ranking, list } = this.turfs;
+    if (!ranking.length) box.append(el("p", "muted", "No gang holds the base yet. Stand on the flag with your gang to take it."));
+    const ol = el("ol", "lb");
+    for (const r of ranking) {
+      const li = el("li"); li.append(el("b", "gang-tag", `[${r.tag}]`), el("span", "", `${r.name}${r.baseOwner ? " ⚑ base" : ""}${r.turfs ? ` · ${r.turfs} district${r.turfs > 1 ? "s" : ""}` : ""}`),
+        el("b", "", `Base ${holdText(r.baseMs)} · Turf ${holdText(r.turfMs)}`));
+      ol.append(li);
+    }
+    box.append(ol);
+    if (list.length) {
+      const t = el("p", "muted", "Districts: " + list.map((z) => `${z.zone} ${z.owner ? `[${z.owner}]` : "free"}`).join(" · "));
+      box.append(t);
+    }
+    return box;
+  }
   onFriend: (op: "add" | "accept" | "decline" | "remove" | "block" | "unblock", name: string) => void = () => {};
   onGang: (op: string, a?: string, b?: string) => void = () => {};
   onPm: (name: string) => void = () => {};
@@ -222,6 +242,7 @@ export class Menu {
       d.addEventListener("click", () => { if (confirm(`Disband [${g.tag}] ${g.name} for everyone?`)) this.onGang("disband"); });
       this.body.append(d);
     }
+    this.body.append(this.holdsBlock(ic));
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
@@ -358,6 +379,7 @@ export class Menu {
     } else if (t === "trophy") {
       this.body.innerHTML = `<p class="big">${ic("trophy")}Richest players</p><ol class="lb"><li class="muted">Loading...</li></ol>
         <p class="muted">Registered accounts only. Guests are not saved.</p>`;
+      this.body.prepend(this.holdsBlock(ic));
       fetch(this.leaderboardUrl).then((r) => r.json()).then((d: { rich: { name: string; money: number }[]; gangs?: { name: string; tag: string; members: number }[] }) => {
         const ol = this.body.querySelector(".lb"); if (!ol) return;
         ol.innerHTML = d.rich.length ? "" : `<li class="muted">No accounts yet.</li>`;

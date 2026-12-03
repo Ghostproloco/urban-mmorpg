@@ -1,10 +1,10 @@
 // Fighting NPCs: they patrol their district, chase nearby players, hit them and respawn after being beaten.
-import { MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
+import { advanceContract, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Mob {
   id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
-  raid?: number; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
+  raid?: number; cop?: string; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -74,6 +74,21 @@ export class MobWorld {
     this.mobs.set(m.id, m);
   }
 
+  /** officers currently after a player */
+  copsOf(id: string) { let n = 0; for (const m of this.mobs.values()) if (m.cop === id && !m.deadUntil) n++; return n; }
+  dropCops(id: string) { for (const [k, m] of [...this.mobs]) if (m.cop === id) this.mobs.delete(k); }
+  /** an officer appears out of sight of the wanted player (400-560 px away) and runs at them */
+  spawnCop(p: Player) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, r = rand(400, 560), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+      if (this.g.world.playerBlocked(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(this.g.map, x, y) >= 0) continue;
+      const look = this.g.looks, def = MOB_KINDS.cop;
+      const body = look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
+      const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp: def.hp, maxHp: def.hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
+      this.mobs.set(m.id, m); return true;
+    }
+    return false;
+  }
   /** Mobs a player can see (the city only: homes are private spaces). */
   snapFor(p: Player): MobSnap[] {
     if (homeAreaAt(this.g.map, p.x, p.y) >= 0) return [];
@@ -106,11 +121,13 @@ export class MobWorld {
   damage(p: Player, m: Mob, dmg: number) {
     if (m.deadUntil) return;
     m.hp = Math.max(0, m.hp - dmg);
+    if (m.cop) this.g.addWanted(p, m.hp <= 0 ? 2 : 1);
     this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
     if (m.hp > 0) return;
     const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1])) * (m.raid ? RAID_REWARD_X : 1);
     m.deadUntil = Date.now() + MOB_RESPAWN_MS;
     p.npcKills++; p.money += reward;
+    if (p.userId) { advanceContract(p.inv, "fighter"); if (m.raid) advanceContract(p.inv, "raid"); }
     this.g.wallet(p, reward);
     this.g.broadcastNear(m.x, m.y, { t: "mobdie", id: m.id, by: p.id, reward });
   }
@@ -122,10 +139,15 @@ export class MobWorld {
       if (!left) this.endRaid(true); else if (now >= this.raidUntil) this.endRaid(false);
     }
     for (const m of this.mobs.values()) {
+      if (m.cop) {
+        const t0 = this.g.players.get(m.cop);
+        if (m.deadUntil || !t0 || t0.wanted <= 0) { this.mobs.delete(m.id); continue; }
+      }
       if (m.deadUntil) { if (m.raid) continue; if (now >= m.deadUntil) this.spawn(m.kind, m.zone, m); continue; }
       const def = MOB_KINDS[m.kind];
       let target: Player | null = null, td = def.aggro;
-      for (const p of players) {
+      for (const p of m.cop ? players.filter((q) => q.id === m.cop) : players) {
+        if (m.cop) { if (p.deadUntil || p.god || p.invisible || homeAreaAt(this.g.map, p.x, p.y) >= 0 || this.g.inSafeZone(p.x, p.y)) continue; target = p; td = Math.hypot(p.x - m.x, p.y - m.y); continue; }
         if (p.deadUntil || p.invisible || p.god || homeAreaAt(this.g.map, p.x, p.y) >= 0 || this.g.inSafeZone(p.x, p.y)) continue;
         const d = Math.hypot(p.x - m.x, p.y - m.y);
         if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) < MOB_LEASH) { target = p; td = d; }

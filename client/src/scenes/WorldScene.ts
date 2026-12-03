@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel,
+  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -89,6 +89,10 @@ export class WorldScene extends Phaser.Scene {
   private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
   private baseTitle?: Phaser.GameObjects.Text;
   private baseRing?: Phaser.GameObjects.Arc;
+  private baseMsg: Extract<ServerMsg, { t: "base" }> | null = null;
+  private turfList: TurfInfo[] = [];
+  private turfRanking: GangRank[] = [];
+  private turfViews = new Map<string, { ring: Phaser.GameObjects.Arc; title: Phaser.GameObjects.Text; flag: Phaser.GameObjects.Text }>();
   private npcs: { ch: Character; x: number; y: number; line: string }[] = [];
 
   constructor() { super("world"); }
@@ -446,11 +450,20 @@ export class WorldScene extends Phaser.Scene {
         if (m.invite && m.invite.from !== this.lastInviteFrom) { this.lastInviteFrom = m.invite.from; }
         break;
       }
-      case "base": {
-        const label = m.tag ? `[${m.tag}]` : "UNCLAIMED";
-        this.baseTitle?.setText(m.challenger ? `${label}  •  Capturing ${m.progress}/${m.required}` : `INDUSTRIAL BASE  •  ${label}`);
-        this.baseRing?.setStrokeStyle(3, m.challenger ? 0xffd166 : m.owner ? 0x70deba : 0xffffff, 0.9);
+      case "wanted": {
+        let el = document.getElementById("wanted");
+        if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
+        el.hidden = m.stars <= 0; el.textContent = "WANTED " + "★".repeat(m.stars) + "☆".repeat(5 - m.stars);
+        if (m.stars > 0) this.hud.addChat("", `Police are after you! Run to a safe zone (${"★".repeat(m.stars)})`, true);
         break;
+      }
+      case "turfs": {
+        this.turfList = m.list; this.turfRanking = m.ranking; this.menu.setTurfs(m.list, m.ranking); this.drawTurfs();
+        this.refreshBaseTitle();
+        break;
+      }
+      case "base": {
+        this.baseMsg = m; this.refreshBaseTitle(); break;
       }
       case "pm": {
         const mine = m.from === this.player.playerName;
@@ -796,6 +809,32 @@ export class WorldScene extends Phaser.Scene {
       const hit = this.renderer_.pick(pt.x, pt.y); if (!hit) return;
       const o = this.map[hit.layer][hit.index];
       if (o && this.home && furnitureIn(this.map, this.home.plot).includes(o)) this.net.send({ t: "decor", op: "remove", type: o.type, x: o.x, y: o.y });
+    }
+  }
+
+  /** title over the Industrial Base: owner and how long their gang has held it in total */
+  private refreshBaseTitle() {
+    const m = this.baseMsg; if (!m) return;
+    const label = m.tag ? `[${m.tag}]` : "UNCLAIMED";
+    const held = m.tag ? this.turfRanking.find((r) => r.baseOwner)?.baseMs : 0;
+    this.baseTitle?.setText(m.challenger ? `${label}  •  Capturing ${m.progress}/${m.required}` : `INDUSTRIAL BASE  •  ${label}${held ? `  •  ${holdText(held)}` : ""}`);
+    this.baseRing?.setStrokeStyle(3, m.challenger ? 0xffd166 : m.owner ? 0x70deba : 0xffffff, 0.9);
+  }
+  /** flags of the four districts: ring colour = free / owned / being taken */
+  private drawTurfs() {
+    for (const t of this.turfList) {
+      let v = this.turfViews.get(t.zone);
+      if (!v) {
+        const pad = this.add.ellipse(0, 0, 106, 50, 0x2b1b3e, 0.6).setStrokeStyle(3, 0xc58bff);
+        const ring = this.add.circle(0, 0, 57, 0xc58bff, 0.1).setStrokeStyle(3, 0xffffff);
+        const flag = this.add.text(0, -57, "⚑", { fontSize: "32px", color: "#c58bff", stroke: "#1d1030", strokeThickness: 5 }).setOrigin(0.5);
+        const title = this.add.text(0, -88, t.zone.toUpperCase(), { fontFamily: "Inter, sans-serif", fontSize: "11px", color: "#ffffff", backgroundColor: "#1d1030dd", padding: { x: 7, y: 3 } }).setOrigin(0.5);
+        this.add.container(t.x, t.y, [pad, ring, flag, title]).setDepth(t.y - 1);
+        this.tweens.add({ targets: flag, y: -63, yoyo: true, repeat: -1, duration: 900, ease: "Sine.InOut" });
+        v = { ring, title, flag }; this.turfViews.set(t.zone, v);
+      }
+      v.title.setText(t.challenger ? `${t.zone.toUpperCase()}  •  [${t.challenger}] taking ${t.progress}/${t.required}` : `${t.zone.toUpperCase()}  •  ${t.owner ? `[${t.owner}]` : "FREE"}`);
+      v.ring.setStrokeStyle(3, t.challenger ? 0xffd166 : t.owner ? 0x70deba : 0xffffff, 0.9);
     }
   }
 

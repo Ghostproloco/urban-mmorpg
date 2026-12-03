@@ -1,6 +1,8 @@
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
+import { TurfWorld } from "./turf";
+import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, OUTFIT_PRICE, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
@@ -35,6 +37,9 @@ export class Player {
   admin = false;
   status = "";
   npcKills = 0;
+  driveAcc = 0;
+  wanted = 0;
+  wantedUntil = 0;
   /** owner id of the car this player is sitting in */
   carOf: string | null = null;
   sawMobs = false;
@@ -80,10 +85,33 @@ export class Game {
   mobs = new MobWorld(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
+  turf = new TurfWorld(this);
+  baseOwnerId() { return this.baseOwner; }
+
+  /** a crime (killing or running over a player, fighting police): stars go up, officers start to come */
+  addWanted(p: Player, n = 1) {
+    if (p.god || p.deadUntil) return;
+    p.wanted = Math.min(WANTED_MAX, p.wanted + n); p.wantedUntil = Date.now() + WANTED_DECAY_MS;
+    p.conn.send({ t: "wanted", stars: p.wanted });
+  }
+  /** every 2 s: officers for wanted players, and a star less after a quiet spell */
+  private tickPolice() {
+    const now = Date.now();
+    for (const p of this.players.values()) {
+      if (p.wanted <= 0) continue;
+      if (now >= p.wantedUntil || p.deadUntil) {
+        p.wanted = p.deadUntil ? 0 : p.wanted - 1; p.wantedUntil = now + WANTED_DECAY_MS;
+        p.conn.send({ t: "wanted", stars: p.wanted });
+        if (p.wanted <= 0) { this.mobs.dropCops(p.id); continue; }
+      }
+      if (this.inSafeZone(p.x, p.y) || homeAreaAt(this.map, p.x, p.y) >= 0) continue;
+      if (this.mobs.copsOf(p.id) < p.wanted * COPS_PER_STAR) this.mobs.spawnCop(p);
+    }
+  }
 
   readonly social: Social;
 
-  constructor(public map: MapData, private meta: WorldMeta, private store: Store) {
+  constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
     this.world = new CollisionWorld(map, meta);
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
@@ -114,6 +142,8 @@ export class Game {
     this.timers.push(setInterval(() => { for (const p of this.players.values()) p.tokens = Math.min(40, p.tokens + 20); }, 1000));
     this.timers.push(setInterval(() => this.saveAll(), 30_000));
     this.timers.push(setInterval(() => this.tickBase(), 1000));
+    this.timers.push(setInterval(() => this.turf.tick(), 1000));
+    this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => this.tickBullets(), 25));
     this.mobs.spawnAll();
@@ -134,6 +164,7 @@ export class Game {
       this.baseOwner = owner.gangId;
       this.baseTag = owner.tag;
     } else if (owner) await this.store.saveBase(null);
+    await this.turf.init();
   }
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
@@ -155,7 +186,7 @@ export class Game {
     this.arsenal(p);
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
-    p.conn.send(this.baseMessage());
+    p.conn.send(this.baseMessage()); p.conn.send(this.turf.message());
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
@@ -767,7 +798,7 @@ export class Game {
     best.x = kb.x; best.y = kb.y; best.lastMoveAt = Date.now();
     best.conn.send({ t: "correct", x: best.x, y: best.y, seq: -1 });
     this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg, hp: best.hp });
-    if (best.hp <= 0) { p.kills++; this.kill(best); }
+    if (best.hp <= 0) { p.kills++; this.addWanted(p); this.kill(best); }
   }
 
   /** Small swept steps prevent bullets tunnelling through players or walls. */
@@ -790,7 +821,7 @@ export class Game {
           const dmg=Math.ceil(w.damage / (w.pellets ?? 1));
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
-          if(target.hp<=0){shooter.kills++;this.kill(target);}
+          if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.kill(target);}
           stop=true; break;
         }
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});break;}
@@ -813,7 +844,7 @@ export class Game {
       const dmg=damageAt(target.x,target.y); if(!dmg) continue;
       target.hp=Math.max(0,target.hp-dmg);
       this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
-      if(!target.hp){if(target!==shooter)shooter.kills++;this.kill(target);}
+      if(!target.hp){if(target!==shooter){shooter.kills++;this.addWanted(shooter);}this.kill(target);}
     }
     for(const mob of this.mobs.mobs.values()) { if(mob.deadUntil)continue;const dmg=damageAt(mob.x,mob.y);if(dmg)this.mobs.damage(shooter,mob,dmg); }
   }
@@ -822,6 +853,11 @@ export class Game {
     this.cancelCollection(p);
     this.cars.leaveCar(p);
     for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y});}
+    if (p.wanted > 0) {                         // taken down while wanted: pay a fine and the record is wiped
+      const fine = Math.min(500, Math.floor(p.money * 0.1) + p.wanted * 20);
+      if (fine > 0 && p.money >= fine) { p.money -= fine; this.wallet(p, -fine); p.conn.send({ t: "notice", text: `Police fine: -$${fine}` }); }
+      p.wanted = 0; this.mobs.dropCops(p.id); p.conn.send({ t: "wanted", stars: 0 });
+    }
     p.deaths++;
     p.anim = "dead";
     p.deadUntil = Date.now() + RESPAWN_MS;
@@ -876,6 +912,7 @@ export class Game {
         this.baseOwner = challenger;
         this.baseTag = present[0].tag ?? null;
         void this.store.saveBase({ gangId: challenger, tag: this.baseTag ?? "Gang" }).catch((e) => console.error("save base", e));
+        this.turf.noteBase(challenger, this.baseTag ?? "Gang");
         this.baseChallenger = null;
         this.baseProgress = 0;
         this.broadcast({ t: "notice", text: `[${this.baseTag ?? "Gang"}] captured the Industrial Base!` });

@@ -628,3 +628,10 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 .car-stats i { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #ff8a3d); }
 .car-stats.hp i { background: linear-gradient(90deg, #6be4c4, #3a9bff); }
 .car-stats em { position: absolute; left: 5px; top: -2px; font-size: 8px; font-style: normal; font-weight: 900; letter-spacing: .1em; color: #fff; text-shadow: 0 1px 2px #000; }
+
+#wanted { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 4px 12px; border-radius: 999px; font: 900 13px/1 Inter, sans-serif; letter-spacing: .12em;
+  color: #fff; background: linear-gradient(90deg, #c1121f, #1d3fb8); border: 2px solid #fff; text-shadow: 0 1px 2px #000; animation: wantedPulse .8s infinite alternate; pointer-events: none; }
+#wanted[hidden] { display: none; }
+@keyframes wantedPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+.holds { margin-top: 10px; }
+.holds .lb li { flex-wrap: wrap; }

@@ -1,6 +1,6 @@
 // Drivable cars. One active car per owner (taken out of the garage), parked where it was left. The driver's own
 // movement is validated by Game.onMove with the car's speed; this class keeps seats, run-over damage and car HP.
-import { CAR_HIT_RADIUS, CAR_HIT_SPEED, CAR_RANGE, VIEW_RADIUS, carModel, homeAreaAt, type CarSnap } from "@urban/shared";
+import { advanceContract, CAR_HIT_RADIUS, CAR_HIT_SPEED, CAR_RANGE, VIEW_RADIUS, carModel, homeAreaAt, type CarSnap } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Car {
@@ -123,7 +123,8 @@ export class CarWorld {
     for (const c of this.cars.values()) {
       const drv = c.driver ? this.g.players.get(c.driver) : undefined;
       if (c.pax) { const q = this.g.players.get(c.pax); if (q) { q.x = c.x; q.y = c.y; q.lastMoveAt = now; } }
-      const v = Math.hypot(c.x - c.lx, c.y - c.ly) / dt; c.lx = c.x; c.ly = c.y;
+      const moved = Math.hypot(c.x - c.lx, c.y - c.ly), v = moved / dt; c.lx = c.x; c.ly = c.y;
+      if (drv?.userId && moved < 80) { drv.driveAcc += moved; while (drv.driveAcc >= 1500) { drv.driveAcc -= 1500; advanceContract(drv.inv, "driver"); } }
       if (!drv || v < CAR_HIT_SPEED) continue;
       const dmg = Math.round(8 + v / 12);
       let crashed = 0;
@@ -132,7 +133,7 @@ export class CarWorld {
         if (Math.hypot(o.x - c.x, o.y - c.y) > CAR_HIT_RADIUS) continue;
         if ((c.hitAt.get(o.id) ?? 0) > now) continue;
         c.hitAt.set(o.id, now + 700);
-        o.hp = Math.max(0, o.hp - dmg); crashed++;
+        o.hp = Math.max(0, o.hp - dmg); crashed++; this.g.addWanted(drv);
         this.g.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: drv.id, dmg, hp: o.hp });
         if (o.hp <= 0) { drv.kills++; this.g.kill(o); }
       }

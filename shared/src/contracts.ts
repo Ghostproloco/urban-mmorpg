@@ -2,7 +2,10 @@
 export const CONTRACTS = [
   { id: "cleanup", title: "Clean streets", description: "Collect 5 trash bags", target: 5, reward: 100 },
   { id: "courier", title: "City courier", description: "Complete 2 pizza deliveries", target: 2, reward: 150 },
-  { id: "territory", title: "Gang territory", description: "Capture the Industrial Base with your gang", target: 1, reward: 200 },
+  { id: "territory", title: "Gang territory", description: "Capture the Industrial Base or a district with your gang", target: 1, reward: 200 },
+  { id: "fighter", title: "Street fighter", description: "Defeat 5 street fighters (NPC)", target: 5, reward: 250 },
+  { id: "raid", title: "Raid breaker", description: "Defeat 3 raiders during a gang raid", target: 3, reward: 400 },
+  { id: "driver", title: "Wheelman", description: "Drive around the city (about 12,000 px)", target: 8, reward: 180 },
 ] as const;
 export type ContractId = typeof CONTRACTS[number]["id"];
 export function contractDay(now = Date.now()) { return Math.floor(now / 86_400_000); }
