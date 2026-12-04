@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 interface ArtView { w: number; h: number; grip: P; tip?: P }
-interface WeaponArt extends ArtView { holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
+interface WeaponArt extends ArtView { twoHand?: boolean; holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
 const FEET: P = [40, 68];
 const WEAPON_SCALE = 1.9;
 
@@ -139,6 +139,10 @@ export class Held {
           .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
       }
     } else this.weapon.setVisible(false);
+    if (!gun && armed && this.meta[i.weapon]?.twoHand && i.mode !== "windup") {          // two-handed grip: the other hand sits on the pommel
+      const r = Phaser.Math.DegToRad(screen);
+      other = [hand[0] - Math.cos(r) * 7, hand[1] - Math.sin(r) * 7]; otherPose = "grip_h";
+    }
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
     if(gun && otherPose) {
       const compact = ["pistol","revolver","laser"].includes(i.weapon);

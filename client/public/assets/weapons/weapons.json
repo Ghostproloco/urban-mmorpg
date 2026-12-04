@@ -593,7 +593,8 @@
    ],
    "kind": "melee",
    "sc": 1.5,
-   "holdDelta": -28
+   "holdDelta": -28,
+   "twoHand": true
   }
  },
  "hands": {

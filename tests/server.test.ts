@@ -1184,7 +1184,7 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
   });
   it("ECLIPSE: $1,000,000, 100 copies, and its three buttons (dash, crescent wave, eclipse burst)", () => {
     const g = mkg(), arm = map.shops!.find((q) => q.kind === "armory")!;
-    expect(WEAPONS.eclipse.price).toBe(1_000_000); expect(WEAPONS.eclipse.limited).toBe(100); expect(WEAPONS.eclipse.abilities).toHaveLength(3);
+    expect(WEAPONS.eclipse.price).toBe(1_000_000); expect(WEAPONS.eclipse.limited).toBe(100); expect(WEAPONS.eclipse.abilities).toHaveLength(4);
     const a = mkp("ea", arm.x, arm.y + 20); g.join(a);
     a.money = 1_000_000; g.handle(a, { t: "weapon", op: "buy", id: "eclipse" });
     expect(a.weapons).toContain("eclipse"); expect(a.inv.serial_eclipse).toBe(1); g.leave(a.id);
@@ -1210,6 +1210,23 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     s.pending!.at = Date.now() - 1; (g as unknown as { tickAbilities(): void }).tickAbilities();
     expect(v3.hp).toBeLessThan(hp3); expect(s.pending).toBeNull();
     for (const p of [s, v1, v2, v3]) g.leave(p.id);
+  });
+  it("ECLIPSE: 10 dmg and fast; a hit curses (slow walk), steals life; Círculo Maldito and Tormenta tick on people inside", () => {
+    const g = mkg(), zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+    const s = mkp("cs", x, y), v = mkp("cv", x + 60, y), w = mkp("cw", x + 40, y + 80), t = mkp("ct", x + 170, y);
+    for (const p of [s, v, w, t]) g.join(p);
+    g.mobs.clear(); s.weapons.push("eclipse", "tempest"); s.equipped = "eclipse"; s.dir = "east";
+    expect(WEAPONS.eclipse.damage).toBe(10); expect(WEAPONS.eclipse.cooldown).toBeLessThan(400); expect(WEAPONS.eclipse.abilities).toHaveLength(4);
+    s.hp = 20; g.handle(s, { t: "attack", dir: "east" });
+    expect(v.hp).toBe(40); expect(v.curseUntil).toBeGreaterThan(Date.now()); expect(s.hp).toBeGreaterThan(20);
+    g.handle(s, { t: "ability", n: 3 }); expect(s.zone).not.toBeNull();
+    const hp = w.hp; s.zone!.next = 0; (g as unknown as { tickAbilities(): void }).tickAbilities();
+    expect(w.hp).toBeLessThan(hp); expect(w.curseUntil).toBeGreaterThan(Date.now());
+    s.equipped = "tempest"; s.dir = "east"; g.handle(s, { t: "ability", n: 2 }); expect(s.storm).not.toBeNull();
+    for (let i = 0; i < 60; i++) { s.storm!.next = 0; (g as unknown as { tickAbilities(): void }).tickAbilities(); }
+    expect(t.hp).toBeLessThan(50);                                                              // the storm falls in front of you
+    for (const p of [s, v, w, t]) g.leave(p.id);
   });
   it("the weapon on the back is shared in the snapshot and only if you own it", () => {
     const g = mkg(), p = mkp("tbk", 100, 100); g.join(p);

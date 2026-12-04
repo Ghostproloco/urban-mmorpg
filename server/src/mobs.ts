@@ -3,7 +3,7 @@ import { advanceContract, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_
 import type { Game, Player } from "./game";
 
 interface Mob {
-  burnUntil?: number;
+  burnUntil?: number; curseUntil?: number;
   id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
   raid?: number; cop?: string; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
 }
@@ -153,7 +153,7 @@ export class MobWorld {
         const d = Math.hypot(p.x - m.x, p.y - m.y);
         if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) < MOB_LEASH) { target = p; td = d; }
       }
-      let gx: number | null = null, gy: number | null = null, speed = def.speed;
+      let gx: number | null = null, gy: number | null = null, speed = def.speed * (Date.now() < (m.curseUntil ?? 0) ? 0.55 : 1);
       if (target) {
         if (td > 36) { gx = target.x; gy = target.y; }
         else {

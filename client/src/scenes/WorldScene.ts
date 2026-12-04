@@ -46,7 +46,8 @@ export class WorldScene extends Phaser.Scene {
   private abilityBar!: AbilityBar;
   private slashFlip = false;
   private dashLeft = 0; private dashUntil = 0; private lastDashSend = 0;
-  private drainAt = 0;
+  private drainAt = 0; private slowUntil = 0;
+  private curseTimers = new Map<Character, Phaser.Time.TimerEvent>();
   private chargedUntil = 0;
   /** players whose Sobrecarga is on: ground ring + electric skin follow them */
   private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
@@ -449,6 +450,14 @@ export class WorldScene extends Phaser.Scene {
           if (m.from === this.myId) this.cameras.main.shake(260, 0.006);
         } else if (m.id === "eclipse") this.eclipseShow(ch, m.x, m.y, m.ms, dist);
         else if (m.id === "beam") this.audio.tempest("beam", dist);
+        else if (m.id === "curse") { ch?.playAttack("swing"); this.audio.eclipse("show", dist); }
+        else if (m.id === "storm") {
+          const v = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] }[m.dir ?? "south"];
+          const ring = this.add.sprite(m.x + v[0] * 170, m.y + v[1] * 170 - 6, "tx_ring").setBlendMode(Phaser.BlendModes.ADD).setScale(1.1, .72).setDepth(OVERLAY_DEPTH - 1);
+          ring.play("tx_ring_in"); ring.chain("tx_ring_loop");
+          this.time.delayedCall(m.ms, () => { ring.play("tx_ring_out"); ring.once("animationcomplete", () => ring.destroy()); });
+          this.audio.tempest("overcharge", dist);
+        }
         else if (m.id === "dash") {                                  // Corte Lunar armed: the next 3 attacks are dashes
           const puff = this.add.sprite(m.x, m.y - 12, "ex_puff").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3);
           puff.play("ex_puff"); puff.once("animationcomplete", () => puff.destroy());
@@ -465,6 +474,16 @@ export class WorldScene extends Phaser.Scene {
         if (m.from === this.myId) { this.dashLeft = m.left; this.abilityBar.setCount("dash", m.left); }
         break;
       case "drain": this.drainFx(m); break;
+      case "curse": {
+        const ch = m.who === "p" ? (m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch) : this.mobLayer.char(Number(m.id));
+        if (m.who === "p" && m.id === this.myId) this.slowUntil = Date.now() + m.ms;
+        if (ch) {
+          this.curseTimers.get(ch)?.remove(); ch.setCurse(true);
+          this.curseTimers.set(ch, this.time.delayedCall(m.ms, () => { if (ch.active) ch.setCurse(false); this.curseTimers.delete(ch); }));
+        }
+        break;
+      }
+      case "zone": this.zoneFx(m.x, m.y, m.radius, m.ms); break;
       case "wave": this.waveFx(m.id, m.x, m.y - 26, m.dir, m.range, m.speed); break;
       case "cut": this.cutFx(m.x, m.y - 26); break;
       case "arc": this.arcFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22); break;
@@ -743,7 +762,7 @@ export class WorldScene extends Phaser.Scene {
         this.sitting = false;
         const run = this.controls.running();
         const swim = !this.carRole && this.world.isWater(p.x, p.y);
-        const speed = (planted ? this.plantF : 1) * (this.carRole === "driver" ? this.carSpeed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1));
+        const speed = (planted ? this.plantF : 1) * (this.carRole === "driver" ? this.carSpeed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1)) * (Date.now() < this.slowUntil ? 0.55 : 1);
         const next = this.admin && this.adminPowers.noclip
           ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
@@ -790,7 +809,7 @@ export class WorldScene extends Phaser.Scene {
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
     const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
-    for (const [i, a] of (["ability", "ability2", "ability3"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
+    for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
@@ -923,11 +942,39 @@ export class WorldScene extends Phaser.Scene {
     s.play("ex_cut"); s.once("animationcomplete", () => s.destroy());
     this.audio.melee(Math.hypot(x - this.player.x, y - this.player.y), "sword");
   }
+  /** Círculo Maldito: the rune circle burns on the ground with purple flames around it */
+  private zoneFx(x: number, y: number, radius: number, ms: number) {
+    const k = radius * 2.2 / 192;
+    const rune = this.add.sprite(x, y - 2, "ex_rune").setDepth(OVERLAY_DEPTH - 1).setBlendMode(Phaser.BlendModes.ADD).setScale(k, k * .7);
+    rune.play("ex_rune"); rune.once("animationcomplete", () => { if (rune.active) rune.setFrame(3); });
+    const things: Phaser.GameObjects.Sprite[] = [rune];
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2, f = this.add.sprite(x + Math.cos(a) * radius * .9, y + Math.sin(a) * radius * .6, "ex_aura").setOrigin(.5, .9).setScale(.8)
+        .setDepth(1_000_021).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.9);
+      f.play({ key: "ex_aura", startFrame: i % 6 }); things.push(f);
+    }
+    this.tweens.add({ targets: rune, alpha: { from: 1, to: .65 }, yoyo: true, repeat: -1, duration: 500 });
+    this.time.delayedCall(ms - 400, () => this.tweens.add({ targets: things, alpha: 0, duration: 400, onComplete: () => things.forEach((t) => t.destroy()) }));
+  }
   /** Eclipse, part 1 — the show-off: spin with the sword, flames and a rune circle at the feet */
   private eclipseShow(ch: Character | undefined, x: number, y: number, ms: number, dist: number) {
     this.audio.eclipse("show", dist);
     if (!ch) return;
     ch.spin(ms); ch.setCharged(true, "ex");
+    // the sword leaves the hand, spins up high and comes down stuck in the ground
+    const sw = this.add.image(x, y - 40, "wp_eclipse").setDepth(1_000_028).setScale(2.4);
+    this.tweens.add({ targets: sw, y: y - 140, duration: 300, ease: "Quad.easeOut" });
+    this.tweens.add({ targets: sw, rotation: Math.PI * 6, duration: 520, ease: "Cubic.easeOut" });
+    this.time.delayedCall(520, () => {
+      this.tweens.killTweensOf(sw);
+      sw.setOrigin(1, .5).setRotation(Math.PI / 2).setPosition(x, y - 150);
+      this.tweens.add({ targets: sw, y: y + 4, duration: 150, ease: "Quad.easeIn", onComplete: () => {
+        const dust = this.add.sprite(x, y - 6, "ex_puff").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3);
+        dust.play("ex_puff"); dust.once("animationcomplete", () => dust.destroy());
+        this.cameras.main.shake(120, 0.004);
+      } });
+    });
+    this.time.delayedCall(ms + 1100, () => this.tweens.add({ targets: sw, alpha: 0, duration: 400, onComplete: () => sw.destroy() }));
     const rune = this.add.sprite(x, y - 2, "ex_rune").setDepth(ch.depth - 1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.15, .72);
     rune.play("ex_rune"); this.tweens.add({ targets: rune, alpha: 0, delay: ms - 100, duration: 400, onComplete: () => rune.destroy() });
     this.time.delayedCall(ms + 1300, () => { if (ch.active) ch.setCharged(false, "ex"); });

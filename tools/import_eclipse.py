@@ -70,7 +70,7 @@ def main():
     def small(im, length): s = length / max(im.size); return im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.Resampling.LANCZOS)
     e = small(east, 78); w, h = e.size
     e.save(OUT / 'eclipse.png'); small(east, 84).save(OUT / 'eclipse_icon.png')
-    meta['weapons']['eclipse'] = {'w': w, 'h': h, 'grip': [round(w * .1), round(h * .5)], 'kind': 'melee', 'sc': 1}
+    meta['weapons']['eclipse'] = {'w': w, 'h': h, 'grip': [round(w * .1), round(h * .5)], 'kind': 'melee', 'sc': 1.5, 'holdDelta': -28, 'twoHand': True}
     meta_path.write_text(json.dumps(meta, indent=1) + '\n')
 
     # ---- sword effects ------------------------------------------------------------------------------------------------
@@ -94,7 +94,8 @@ def main():
     ring = [with_core(f) for f in T.frames_at(ab, centres, 150, 597, 897)]
     strip(ring, 192, 192, 'ring', strips)
     strip(T.frames_at(ab, centres[:6], 150, 897, 1197), 128, 112, 'aura', strips)
-    strip(T.frames_at(ab, centres[:6], 150, 1197, 1497), 192, 192, 'rune', strips)
+    rune = T.frames_at(ab, centres[:6], 150, 1197, 1497)
+    strip(rune, 192, 192, 'rune', strips)
 
     # ---- the skin overlay (black background = additive): eyes, hand flames and ribbons --------------------------------
     sk = load('skin'); frames = []
@@ -113,6 +114,8 @@ def main():
         'eclipse_wave': icon(wave[1]),
         'eclipse_eclipse': icon(ring[4]),
         'tempest_overcharge': icon(frame_of(OUT / 'tempest_fx/strike.png', 7, 3)),
+        'eclipse_curse': icon(rune[3]),
+        'tempest_storm': icon(frame_of(OUT / 'tempest_fx/ring.png', 8, 4)),
         'tempest_beam': icon(frame_of(OUT / 'tempest_fx/beam.png', 5, 2), rot=40),
     }
     for k, im in icons.items(): im.save(OUT / f'ab_{k}.png')

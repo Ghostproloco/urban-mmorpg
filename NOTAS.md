@@ -489,3 +489,9 @@
 - ECLIPSE: automática (mantener ataque), espada ×1.5 y agarre más alto (`holdDelta` en weapons.json), alcance 112.
 - Corte Lunar: el botón (Q) ARMA 3 dashes durante 6 s; cada ATAQUE hace dash en esa dirección (230 px, 330 ms entre dashes, corta lo que cruza). Contador de cargas en el botón. Recarga 7 s al gastarlos/expirar.
 - Probado: `npm test` (dash armado, 3 cargas, dirección libre, robo de vida) y navegador (ver abajo). NO probado en iPhone ni sonido.
+
+## ECLIPSE v3 + Tormenta (5 dic 2026)
+- ECLIPSE: 10 de daño, cooldown 280 ms (rápida, automática), agarre a dos manos (`twoHand` en weapons.json/WeaponDef; mano de apoyo en el pomo), 4º botón **Círculo Maldito** (G: zona de runas 4,5 s, radio 110, tick 500 ms de 2 dmg que maldice y roba vida). **Eclipse (F)** ahora es el show: la espada sale girando, cae clavada en el suelo y estalla.
+- **Maldición** (`WeaponDef.curse`): al golpear, la víctima (jugador o NPC) queda maldita 2,5 s: llamas/cintas de la hoja skin pegadas (`Character.setCurse`) y camina al 55 % (`Player.curseUntil` en `onMove`, `Mob.curseUntil` en `mobs.ts`; el cliente de la víctima también se frena con `slowUntil`). Mensaje `curse`.
+- TEMPESTAD: 3er botón **Tormenta** (F: 1,8 s de rayos sobre la zona 170 px delante, 5 de daño por rayo).
+- Probado: `npm test` 162 OK; navegador de escritorio con 2 jugadores: maldición visible y robo de vida, círculo con llamas, show con la espada clavada, 4 botones. NO probado: Tormenta en navegador (solo test de servidor), iPhone, sonido, que la víctima camine realmente lenta en cliente.

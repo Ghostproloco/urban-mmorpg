@@ -48,6 +48,7 @@ export class Character extends Phaser.GameObjects.Container {
   private skinFx?: Phaser.GameObjects.Sprite;
   private chargeKind: "tx" | "ex" = "tx";
   private auraFx?: Phaser.GameObjects.Sprite;
+  private curseFx?: Phaser.GameObjects.Sprite; private curseTick?: Phaser.Time.TimerEvent;
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
   private muzzle: [number, number] | null = null;
@@ -155,6 +156,14 @@ export class Character extends Phaser.GameObjects.Container {
     this.auraFx.play(`${kind}_aura`);
     this.skinFx = this.scene.add.sprite(0, 3, `${kind}_skin`, 0).setOrigin(.5, 1).setScale(kind === "ex" ? .7 : .62).setBlendMode(Phaser.BlendModes.ADD);
     this.add([this.auraFx, this.skinFx]);
+  }
+  /** Eclipse curse: flames and ribbons wrap the victim */
+  setCurse(on: boolean) {
+    this.curseFx?.destroy(); this.curseTick?.remove(); this.curseFx = undefined; this.curseTick = undefined;
+    if (!on || !this.scene.textures.exists("ex_skin")) return;
+    const fx = this.scene.add.sprite(0, 3, "ex_skin", 0).setOrigin(.5, 1).setScale(.62).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.85);
+    this.add(fx); this.curseFx = fx; let flip = 0;
+    this.curseTick = this.scene.time.addEvent({ delay: 190, loop: true, callback: () => { if (fx.active) fx.setFrame(++flip % 2); } });
   }
   muzzleWorld(): [number, number] | null {
     return this.muzzle ? [this.x + this.muzzle[0] * this.scaleX, this.y + this.muzzle[1] * this.scaleY] : null;

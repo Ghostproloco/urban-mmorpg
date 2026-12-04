@@ -28,6 +28,7 @@ export class MobLayer {
     for (const [id, v] of this.views) if (v.seen !== this.stamp) this.remove(id);
   }
 
+  char(id: number) { return this.views.get(id)?.ch; }
   private remove(id: number) {
     const v = this.views.get(id); if (!v) return;
     this.views.delete(id); v.bar.destroy(); v.ch.destroy();

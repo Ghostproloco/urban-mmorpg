@@ -3,6 +3,13 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-eclipse3", date: "5 Dec 2026", title: "ECLIPSE: maldición, Círculo y show; TEMPESTAD: Tormenta", items: [
+    "ECLIPSE ahora pega 10 pero mucho más rápido, y se agarra con las dos manos.",
+    "Los golpes de ECLIPSE dejan MALDITOS a jugadores y NPC: llamas moradas encima y caminan flojos (más lentos) durante 2,5 s.",
+    "Nuevo botón CÍRCULO MALDITO (G): un círculo de runas en el suelo que maldice, ralentiza y te roba vida.",
+    "El botón ECLIPSE (F) ahora es un show: tiras la espada girando, se clava en el suelo y estalla el eclipse.",
+    "TEMPESTAD tiene un tercer botón: TORMENTA (F), una lluvia de rayos sobre la zona de delante.",
+  ] },
   { id: "2026-12-05-eclipse2", date: "5 Dec 2026", title: "ECLIPSE más bestia y robo de vida", items: [
     "ECLIPSE es más grande, se sujeta en alto y ahora es automática: mantén el botón de ataque.",
     "Maldición: cada golpe de ECLIPSE (a jugadores y NPC) lanza llamas y cintas moradas sobre la víctima y te roba vida. La TEMPESTAD también roba vida, con efecto azul.",

@@ -26,7 +26,9 @@ export interface WeaponDef {
   spread?: number;            // full cone in radians
   blastRadius?: number;
   flightMs?: number;
+  curse?: boolean;             // victims are cursed: purple flames and they walk slowly for a few seconds
   lifesteal?: number;          // fraction of the damage dealt that heals the attacker
+  twoHand?: boolean;           // both hands on the weapon
   auto?: boolean;              // keep the button pressed to keep firing
   shop?: "armory";             // sold at the Armory (Southside) instead of the Gun Shop
   limited?: number;            // limited edition: only this many copies are ever sold (the server counts them)
@@ -75,12 +77,14 @@ Object.assign(WEAPONS, {
     abilities: [
       { id: "overcharge", name: "Sobrecarga", desc: "3 s: ráfagas más rápidas que perforan y saltan en cadena, munición gratis y tormenta de rayos alrededor.", cooldown: 20_000, duration: 3_000, key: "Q" },
       { id: "beam", name: "Riel", desc: "Un rayo larguísimo que atraviesa a todos los que están en línea.", cooldown: 9_000, duration: 0, key: "R" },
+      { id: "storm", name: "Tormenta", desc: "Una tormenta de rayos cae durante 1,8 s sobre la zona de delante.", cooldown: 18_000, duration: 0, key: "F" },
     ] },
-  eclipse: { id: "eclipse", name: "ECLIPSE", kind: "melee", style: "swing", damage: 22, range: 112, cooldown: 470, price: 1_000_000, magazine: 0, reload: 0, tolerance: 42, shop: "armory", limited: 100, auto: true, lifesteal: .5,
+  eclipse: { id: "eclipse", name: "ECLIPSE", kind: "melee", style: "swing", damage: 10, range: 112, cooldown: 280, price: 1_000_000, magazine: 0, reload: 0, tolerance: 42, shop: "armory", limited: 100, auto: true, lifesteal: .5, curse: true, twoHand: true,
     abilities: [
       { id: "dash", name: "Corte Lunar", desc: "Pulsa y luego ATACA hacia donde quieras: 3 dashes seguidos (6 s) que cortan a todos los que cruzas.", cooldown: 13_000, duration: 6_000, key: "Q" },
       { id: "wave", name: "Media Luna", desc: "Lanza una media luna que atraviesa a todos en su camino.", cooldown: 6_000, duration: 0, key: "R" },
-      { id: "eclipse", name: "Eclipse", desc: "Giras con tu espada y un eclipse estalla a tu alrededor.", cooldown: 22_000, duration: 0, key: "F" },
+      { id: "eclipse", name: "Eclipse", desc: "Show: lanzas la espada girando, se clava en el suelo y un eclipse estalla a tu alrededor.", cooldown: 22_000, duration: 0, key: "F" },
+      { id: "curse", name: "Círculo Maldito", desc: "Un círculo de runas en el suelo durante 4,5 s: los que pisan se maldicen, andan flojos y te roban vida.", cooldown: 16_000, duration: 0, key: "G" },
     ] },
 });
 export const START_WEAPONS = ["fists", "knife"];
@@ -92,7 +96,7 @@ export const ROOT_MS: Record<string, number> = {
   fists: 120, knife: 140, pan: 200, bat: 280, skateboard: 220, wrench: 260, sword: 300,
   pistol: 260, laser: 150, shotgun: 520, revolver: 420, smg: 130, rifle: 200,
   flamer: 80, acid: 180, tesla: 110, grenadier: 420, cryo: 100,
-  tempest: 100, eclipse: 240, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
+  tempest: 100, eclipse: 110, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
 };
 export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
 /** how fast you can still walk while planted: quick weapons (fists, knife, SMGs...) only slow you down so mashing the
