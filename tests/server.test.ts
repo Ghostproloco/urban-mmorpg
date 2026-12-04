@@ -1264,3 +1264,71 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     g.leave(p.id);
   });
 });
+
+describe("trading swords between players", () => {
+  const mk = (id: string, x = map.spawns[0].x, y = map.spawns[0].y) => { const c = fakeConn(); const p = new Player(id, id, { head: "default", body: "default" }, c, x, y, null); return { p, c }; };
+  const setup = () => {
+    const g = new Game(map, meta, new FileStore(`/tmp/urban-trade-${Date.now()}-${Math.random()}.json`));
+    const A = mk("seller"), B = mk("buyer", map.spawns[0].x + 60, map.spawns[0].y);
+    g.join(A.p); g.join(B.p); return { g, A, B };
+  };
+  const send = (g: Game, p: Player, m: ClientMsg) => g.handle(p, m);
+  const last = (c: { got: ServerMsg[] }, ev: string) => c.got.filter((m) => m.t === "trade" && m.ev === ev).pop() as Extract<ServerMsg, { t: "trade" }> | undefined;
+  it("sells a limited sword with its serial number for money", () => {
+    const { g, A, B } = setup();
+    A.p.weapons.push("eclipse"); A.p.inv.serial_eclipse = 7; A.p.equipped = "eclipse"; B.p.money = 2_000_000; A.p.money = 10;
+    send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "eclipse", askMoney: 900_000 });
+    const inc = last(B.c, "incoming")!; expect(inc).toMatchObject({ give: "eclipse", askMoney: 900_000, serial: 7 });
+    send(g, A.p, { t: "trade", op: "accept", id: inc.id }); expect(B.p.weapons).not.toContain("eclipse");                         // only the buyer can accept
+    send(g, B.p, { t: "trade", op: "accept", id: inc.id });
+    expect(B.p.weapons).toContain("eclipse"); expect(A.p.weapons).not.toContain("eclipse");
+    expect(B.p.inv.serial_eclipse).toBe(7); expect(A.p.inv.serial_eclipse).toBeFalsy(); expect(A.p.equipped).toBe("fists");
+    expect(B.p.money).toBe(1_100_000); expect(A.p.money).toBe(900_010);
+    expect(last(A.c, "done")).toBeTruthy(); expect(last(B.c, "done")).toBeTruthy();
+    send(g, B.p, { t: "trade", op: "accept", id: inc.id }); expect(B.p.money).toBe(1_100_000);                                    // an offer cannot be used twice
+  });
+  it("only swords: guns, other melee and made-up ids are refused", () => {
+    const { g, A, B } = setup();
+    A.p.weapons.push("pistol", "bat"); B.p.money = 99999;
+    for (const give of ["pistol", "bat", "knife", "nonsense"]) { send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give, askMoney: 1 }); expect(last(B.c, "incoming")).toBeUndefined(); }
+    A.p.weapons.push("sword"); send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askWeapon: "pistol", askMoney: 0 });
+    expect(last(B.c, "incoming")).toBeUndefined();                                                                                  // asking for a gun in return is refused too
+    send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askMoney: 120 });
+    expect(last(B.c, "incoming")).toBeTruthy();
+  });
+  it("needs both players close, enough money, and a sword the buyer does not own", () => {
+    const { g, A, B } = setup();
+    A.p.weapons.push("sword"); B.p.money = 100;
+    send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askMoney: 420 });
+    const id = last(B.c, "incoming")!.id;
+    send(g, B.p, { t: "trade", op: "accept", id }); expect(B.p.weapons).not.toContain("sword"); expect(last(B.c, "gone")?.reason).toMatch(/no tiene/);
+    B.p.money = 1000; B.p.x += 600;
+    send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askMoney: 420 }); expect(A.c.got.some((m) => m.t === "notice" && /lejos/.test(m.text))).toBe(true);
+    B.p.x -= 600; B.p.weapons.push("sword");
+    send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askMoney: 420 }); expect(A.c.got.some((m) => m.t === "notice" && /ya tiene/.test(m.text))).toBe(true);
+    expect(B.p.money).toBe(1000);
+  });
+  it("swaps sword for sword and expires old offers", () => {
+    vi.useFakeTimers();
+    try {
+      const { g, A, B } = setup();
+      A.p.weapons.push("sword"); B.p.weapons.push("eclipse"); B.p.inv.serial_eclipse = 3;
+      send(g, A.p, { t: "trade", op: "offer", to: B.p.id, give: "sword", askWeapon: "eclipse", askMoney: 0 });
+      send(g, B.p, { t: "trade", op: "accept", id: last(B.c, "incoming")!.id });
+      expect(A.p.weapons).toContain("eclipse"); expect(B.p.weapons).toContain("sword"); expect(A.p.inv.serial_eclipse).toBe(3);
+      send(g, B.p, { t: "trade", op: "offer", to: A.p.id, give: "sword", askMoney: 5 });
+      const id = last(A.c, "incoming")!.id; vi.advanceTimersByTime(31_000); (g as unknown as { expireTrades(): void }).expireTrades();
+      expect(last(A.c, "gone")?.reason).toMatch(/caducó/); send(g, A.p, { t: "trade", op: "accept", id }); expect(A.p.weapons).not.toContain("sword");
+    } finally { vi.useRealTimers(); }
+  });
+  it("tutorial reward: registered accounts, after buying a first weapon, once", async () => {
+    const store = new FileStore(`/tmp/urban-tut-${Date.now()}.json`); await store.init();
+    const user = await store.createUser("Newbie", "hash", { head: "default", body: "default" });
+    const g = new Game(map, meta, store), c = fakeConn();
+    const p = new Player("nb", user.name, user.look, c, map.spawns[0].x, map.spawns[0].y, user.id); g.join(p); p.money = 100;
+    send(g, p, { t: "tutorial" }); expect(p.money).toBe(100);                       // no weapon bought yet
+    p.weapons.push("bat"); send(g, p, { t: "tutorial" }); expect(p.money).toBe(250);
+    send(g, p, { t: "tutorial" }); expect(p.money).toBe(250);                       // only once
+    const guest = mk("guesty"); g.join(guest.p); guest.p.weapons.push("bat"); guest.p.money = 5; send(g, guest.p, { t: "tutorial" }); expect(guest.p.money).toBe(5);
+  });
+});

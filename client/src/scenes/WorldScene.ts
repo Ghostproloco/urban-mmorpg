@@ -1,7 +1,7 @@
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
 import {
-  CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
+  CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, plantFactor, runSpeed, aimRoot, levelOfInv,
@@ -25,6 +25,8 @@ import { MobLayer } from "../char/MobLayer";
 import { CarLayer } from "../char/CarLayer";
 import { DecorPanel } from "../ui/DecorPanel";
 import { PlayerPanel } from "../ui/PlayerPanel";
+import { Trade } from "../ui/Trade";
+import { Tutorial } from "../ui/Tutorial";
 import { helpSeen, showHelp } from "../ui/Help";
 import { isTouchDevice } from "../device";
 import { Net } from "../net/Net";
@@ -55,6 +57,8 @@ export class WorldScene extends Phaser.Scene {
   private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
   private menu!: Menu;
   private panel!: PlayerPanel;
+  private trade!: Trade;
+  private tutorial!: Tutorial;
   private myArsenal = { owned: [] as string[], equipped: "fists" };
   private ammo = 0;
   private reloadUntil = 0;
@@ -168,6 +172,10 @@ export class WorldScene extends Phaser.Scene {
     this.menu.isAdmin = () => this.admin;
     this.menu.onAdmin = () => this.adminPanel?.toggle(true);
     this.panel = new PlayerPanel();
+    this.trade = new Trade(); this.trade.send = (m) => this.net.send(m); this.trade.owned = () => this.myArsenal.owned;
+    this.trade.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
+    this.tutorial = new Tutorial(); this.tutorial.onClaim = () => this.net.send({ t: "tutorial" });
+    this.tutorial.account = () => !!this.menu?.social?.account;
     this.panel.onOpenChange = (open) => { this.controls.enabled = !open && !this.recycler.isOpen() && !this.menu.isOpen() && !this.shopWin.isOpen(); };
     this.panel.chars = { head: this.chars.head.list, body: this.chars.body.list, meta: this.chars };
     this.panel.inv=()=>this.inv;
@@ -175,6 +183,7 @@ export class WorldScene extends Phaser.Scene {
     this.panel.onLook = (look) => this.net.send({ t: "outfit", shop: "self", look });
     this.panel.onStatus = (text) => this.net.send({ t: "status", text });
     this.panel.onFriend = (name) => { if (name !== this.player.playerName) this.net.send({ t: "friend", op: "add", name }); this.panel.close(); };
+    this.panel.onTrade = (id, name) => this.trade.offer(id, name);
     this.panel.onMessage = (name) => { this.panel.close(); this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.menu.onChat = () => { this.hud.setChannel("pm"); this.hud.setChatOpen(true); };
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
@@ -277,7 +286,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onPm = (name) => { this.hud.setChannel("pm", name); document.querySelector<HTMLInputElement>(".chat input")?.focus(); };
     this.hud.onFriendsTab = () => this.menu.open("people");
     this.menu.onlineUrl = `${session.httpUrl}/api/health`;
-    this.menu.onOpenChange = (open) => { if (open) this.weaponDock.close(); this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
+    this.menu.onOpenChange = (open) => { if (open) { this.weaponDock.close(); this.tutorial.done("phone"); } this.controls.enabled = !open && !this.recycler.isOpen() && !this.shopWin?.isOpen() && !this.panel.isOpen(); };
     this.menu.onSettings = (s) => this.applySettings(s);
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
@@ -411,7 +420,8 @@ export class WorldScene extends Phaser.Scene {
         window.setTimeout(() => this.menu.showNewsIfNew(), 1500);
         break;
       }
-      case "profile": this.panel.showProfile(m.profile); break;
+      case "profile": this.panel.showProfile(m.profile); if (m.profile.id !== this.myId) this.tutorial.done("card"); break;
+      case "trade": this.trade.onMsg(m, (t) => this.hud.addChat("", t, true)); break;
       case "home": this.home = m.home; this.menu.refreshHome(); break;
       case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); this.player.setAlpha(m.invisible ? 0.45 : 1); this.adminPanel?.setState(m); break;
       case "rcplayers": this.remote?.setData(m); break;
@@ -422,6 +432,7 @@ export class WorldScene extends Phaser.Scene {
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
+        if (m.owned.some((w) => !START_WEAPONS.includes(w))) this.tutorial.done("buy");
         this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil); this.abilityBar.setWeapon(m.equipped);
         break;
       }
@@ -674,6 +685,7 @@ export class WorldScene extends Phaser.Scene {
       } break;
       case "notice":
         this.hud.addChat("", m.text, true);
+        if (m.text.startsWith("¡Tutorial completado") || m.text.startsWith("Ya cobraste la recompensa")) this.tutorial.claimed();
         if (m.text.startsWith("🏁 STREET RACE opens")) this.audio.voice("race_open");
         else if (m.text.startsWith("🏆")) this.audio.voice("race_win");
         else if (m.text.startsWith("🚨 GANG RAID")) this.audio.voice("raid");
@@ -799,7 +811,7 @@ export class WorldScene extends Phaser.Scene {
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
       if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole && wNow.id === "eclipse" && this.dashLeft > 0 && Date.now() < this.dashUntil) {
         const now = Date.now();                                                       // Corte Lunar armed: attacking = dashing that way
-        if (now - this.lastDashSend >= 330 && this.net.online) { this.lastDashSend = now; this.net.send({ t: "attack", dir }); }
+        if (now - this.lastDashSend >= 330 && this.net.online) { this.lastDashSend = now; this.net.send({ t: "attack", dir }); this.tutorial.done("attack"); }
       } else if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
         const hot = !!w.abilities?.some(a => a.id === "overcharge") && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
@@ -807,7 +819,7 @@ export class WorldScene extends Phaser.Scene {
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.plantF = plantFactor(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
-        if (this.net.online) this.net.send({ t: "attack", dir });
+        if (this.net.online) this.net.send({ t: "attack", dir }); this.tutorial.done("attack");
         if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }
       }
@@ -856,6 +868,7 @@ export class WorldScene extends Phaser.Scene {
     const room = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
     if (room !== this.currentRoom) {
       this.currentRoom = room;
+      if (room?.title === "Gun Shop") this.tutorial.done("gunshop"); else if (room?.title === "Armory") this.tutorial.done("armory");
       this.applyCameraBounds();
       this.roomMask.clear().setVisible(!!room);
       if (room) {
@@ -879,6 +892,7 @@ export class WorldScene extends Phaser.Scene {
     const ls = this.lastSent;
     const changed = Math.abs(ls.x - p.x) > 0.5 || Math.abs(ls.y - p.y) > 0.5 || ls.dir !== p.dir || ls.anim !== p.anim;
     if (this.net.online && changed && now - ls.t > 66) {
+      this.tutorial.done("move");
       this.net.send({ t: "move", seq: ++this.seq, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, dir: p.dir, anim: p.anim });
       Object.assign(ls, { x: p.x, y: p.y, dir: p.dir, anim: p.anim, t: now });
     }

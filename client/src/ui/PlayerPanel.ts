@@ -23,6 +23,7 @@ export class PlayerPanel {
   onLook: (look: Appearance) => void = () => {};
   onStatus: (text: string) => void = () => {};
   onInventory: () => void = () => {};
+  onTrade: (id: string, name: string) => void = () => {};
 
   constructor() {
     this.backdrop.className = "player-panel city-profile";
@@ -154,7 +155,8 @@ export class PlayerPanel {
       }, "footer-hide"));
     if (mine) footer.append(this.button("Editar", () => { this.editing = true; this.draft = { ...p.look }; this.render(); }, "footer-edit"));
     else footer.append(this.button("Añadir amigo", () => this.onFriend(p.name), "footer-edit"),
-      this.button("Mensaje", () => this.onMessage(p.name), "footer-message"));
+      this.button("Mensaje", () => this.onMessage(p.name), "footer-message"),
+      ...(p.online ? [this.button("Intercambiar espada", () => { this.close(); this.onTrade(p.id, p.name); }, "footer-trade")] : []));
     this.backdrop.querySelector(".player-card")!.append(footer);
   }
 

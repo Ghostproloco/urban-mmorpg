@@ -900,3 +900,14 @@ body.typing .ability-bar, body.chat-open .ability-bar, body.editing .ability-bar
 .rc-left .admin-search { flex: none; height: 40px; }
 
 button, input, select, textarea, a, [role=button] { touch-action: manipulation; }
+.rc-line.trade { color: #ffd98a; }
+.tutorial { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 224px); right: 14px; width: 210px; max-width: 42vw; background: rgba(12,18,30,.88); border: 1px solid #6be4c4; border-radius: 10px; color: #dff; font-size: 12px; padding: 6px 8px; z-index: 19; }
+.tutorial[hidden] { display: none; }
+.tutorial-head { width: 100%; background: none; border: 0; color: #b6ffe9; font-weight: bold; text-align: left; padding: 2px 0; cursor: pointer; }
+.tutorial ul { list-style: none; margin: 4px 0 0; padding: 0; } .tutorial li { padding: 1px 0; opacity: .85; } .tutorial li.ok { color: #7fe0b4; text-decoration: line-through; opacity: .7; }
+.tutorial-claim { width: 100%; margin-top: 6px; border: 1px solid #f0c477; border-radius: 6px; background: #614d2c; color: #fff7db; font-weight: bold; padding: 6px; cursor: pointer; }
+.trade-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+.trade-modal[hidden] { display: none; }
+.trade-card { width: min(340px, 90vw); max-height: 90vh; overflow: auto; background: #151c2c; border: 2px solid #f0c477; border-radius: 12px; padding: 14px; color: #fff; display: flex; flex-direction: column; gap: 8px; }
+.trade-card h3 { margin: 0; color: #f0c477; } .trade-card p { margin: 0; font-size: 13px; }
+.trade-card label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; } .trade-card select, .trade-card input { font-size: 16px; padding: 6px; border-radius: 6px; border: 1px solid #555; background: #0c111c; color: #fff; }

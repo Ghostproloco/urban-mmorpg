@@ -25,6 +25,8 @@ export type ClientMsg =
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload" | "back"; id?: string }
+  | { t: "trade"; op: "offer" | "accept" | "decline" | "cancel"; to?: string; give?: string; askWeapon?: string; askMoney?: number; id?: number }
+  | { t: "tutorial" }
   | { t: "ability"; n?: number }                                                                          // press button n (0 = first) of the weapon in the hand
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
@@ -65,7 +67,7 @@ export interface RcPlayer {
   id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean; x: number; y: number; zone: string; weapon: string;
   level: number; kills: number; deaths: number; npcKills: number; wanted: number; mutedSec: number; frozenSec: number; sessionMin: number; tag: string; inCar: boolean; dead: boolean;
 }
-export interface RcLogEntry { at: number; kind: "join" | "leave" | "cmd" | "chat" | "rc" | "pm"; text: string }
+export interface RcLogEntry { at: number; kind: "join" | "leave" | "cmd" | "chat" | "rc" | "pm" | "trade"; text: string }
 
 export type ServerMsg =
   | { t: "gates"; list: import("./siege").GateState[] }
@@ -73,6 +75,7 @@ export type ServerMsg =
   | { t: "adminstate"; noclip: boolean; speed: number; scale: number; god?: boolean; invisible?: boolean; infAmmo?: boolean }
   | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
   | { t: "rcplayers"; list: RcPlayer[]; bans: { name: string; mins: number }[]; stats: { players: number; upMin: number; ramMb: number; mobs: number; cars: number } }
+  | { t: "trade"; ev: "incoming" | "sent" | "done" | "gone"; id: number; fromName?: string; toName?: string; give?: string; askWeapon?: string; askMoney?: number; serial?: number; reason?: string }
   | { t: "rclog"; entries: RcLogEntry[]; add?: boolean }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }

@@ -10,7 +10,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, TRADE_RANGE, TRADE_TTL_MS, TRADE_MAX_MONEY, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -79,6 +79,7 @@ export class Player {
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
+const TUTORIAL_REWARD = 150;
 export class Game {
   world: CollisionWorld;
   /** called after the map changed (index.ts saves it to disk) */
@@ -190,6 +191,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => this.race.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
+    this.timers.push(setInterval(() => this.expireTrades(), 1000));
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll();
@@ -280,6 +282,8 @@ export class Game {
       case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
+      case "trade": return this.onTrade(p, m);
+      case "tutorial": return this.onTutorial(p);
       case "ability": return this.onAbility(p, m.n);
       case "home": return this.onHome(p, m);
       case "hat": return this.onHat(p, m.op, m.id);
@@ -823,6 +827,88 @@ export class Game {
     p.delivery = { x, y, label: "Pizza delivery", until: now + DELIVERY_TIME_MS, started: now,
       minMs: (tiles * this.map.tile / RUN_SPEED) * 1000 * 0.6, reward };
     p.conn.send({ t: "job", target: { x, y, label: "Deliver the pizza" }, until: p.delivery.until, reward });
+  }
+
+  // ------------------------------------------------------------------ trading swords between players
+  private trades = new Map<number, { id: number; from: string; to: string; give: string; askWeapon?: string; askMoney: number; until: number }>();
+  private tradeSeq = 1;
+  private tradeGone(t: { id: number; from: string; to: string }, reason: string) {
+    this.trades.delete(t.id);
+    for (const pid of [t.from, t.to]) this.players.get(pid)?.conn.send({ t: "trade", ev: "gone", id: t.id, reason });
+  }
+  private expireTrades() { const now = Date.now(); for (const t of [...this.trades.values()]) if (t.until <= now) this.tradeGone(t, "La oferta caducó."); }
+  /** why this trade cannot happen right now (null = fine); checked again when the offer is accepted */
+  private tradeProblem(seller: Player, buyer: Player, t: { give: string; askWeapon?: string; askMoney: number }): string | null {
+    if (!WEAPONS[t.give]?.tradable || (t.askWeapon && !WEAPONS[t.askWeapon]?.tradable)) return "Solo se pueden intercambiar espadas.";
+    if (!seller.weapons.includes(t.give)) return `${seller.name} ya no tiene esa espada.`;
+    if (buyer.weapons.includes(t.give)) return `${buyer.name} ya tiene esa espada.`;
+    if (t.askWeapon) {
+      if (!buyer.weapons.includes(t.askWeapon)) return `${buyer.name} no tiene la espada que se pide a cambio.`;
+      if (seller.weapons.includes(t.askWeapon)) return `${seller.name} ya tiene la espada que pide a cambio.`;
+    }
+    if (buyer.money < t.askMoney) return `${buyer.name} no tiene $${t.askMoney.toLocaleString("en-US")}.`;
+    if (seller.id === buyer.id) return "No puedes tradear contigo.";
+    if (Date.now() < seller.deadUntil || Date.now() < buyer.deadUntil) return "Alguien está inconsciente.";
+    if (Math.hypot(seller.x - buyer.x, seller.y - buyer.y) > TRADE_RANGE || homeAreaAt(this.map, seller.x, seller.y) !== homeAreaAt(this.map, buyer.x, buyer.y)) return "Estáis demasiado lejos.";
+    return null;
+  }
+  /** move one sword from `a` to `b`; a limited edition keeps its serial number with the sword */
+  private moveSword(a: Player, b: Player, id: string) {
+    a.weapons = a.weapons.filter((w) => w !== id); b.weapons.push(id);
+    if (a.equipped === id) a.equipped = DEFAULT_WEAPON;
+    if (a.back === id) a.back = "";
+    const key = `serial_${id}`;
+    if (a.inv[key]) { b.inv[key] = a.inv[key]; a.inv[key] = 0; }
+  }
+  private onTrade(p: Player, m: Extract<ClientMsg, { t: "trade" }>) {
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    if (m.op === "offer") {
+      const to = this.players.get(String(m.to ?? "")), give = String(m.give ?? ""), askWeapon = m.askWeapon ? String(m.askWeapon) : undefined;
+      const askMoney = Math.floor(Number(m.askMoney ?? 0));
+      if (!to || to === p) return say("Jugador no encontrado.");
+      if (!Number.isFinite(askMoney) || askMoney < 0 || askMoney > TRADE_MAX_MONEY) return say("Precio no válido.");
+      const t = { give, askWeapon, askMoney };
+      // the buyer's money is only checked when they accept, so the price may be above what they carry; everything else must hold now
+      const problem = this.tradeProblem(p, to, { ...t, askMoney: 0 }); if (problem) return say(problem);
+      for (const o of [...this.trades.values()]) if (o.from === p.id) this.tradeGone(o, "Cancelaste la oferta anterior.");
+      if ([...this.trades.values()].some((o) => o.to === to.id)) return say(`${to.name} está atendiendo otra oferta.`);
+      const trade = { id: this.tradeSeq++, from: p.id, to: to.id, give, askWeapon, askMoney, until: Date.now() + TRADE_TTL_MS };
+      this.trades.set(trade.id, trade);
+      const serial = p.inv[`serial_${give}`] || undefined;
+      to.conn.send({ t: "trade", ev: "incoming", id: trade.id, fromName: p.name, give, askWeapon, askMoney, serial });
+      p.conn.send({ t: "trade", ev: "sent", id: trade.id, toName: to.name, give, askWeapon, askMoney });
+      return;
+    }
+    const t = this.trades.get(Number(m.id));
+    if (!t) return;
+    if (m.op === "cancel") { if (t.from === p.id) this.tradeGone(t, "Oferta cancelada."); return; }
+    if (m.op === "decline") { if (t.to === p.id) this.tradeGone(t, `${p.name} rechazó la oferta.`); return; }
+    if (m.op !== "accept" || t.to !== p.id) return;
+    const seller = this.players.get(t.from);
+    if (!seller) return this.tradeGone(t, "El otro jugador se fue.");
+    const problem = this.tradeProblem(seller, p, t);
+    if (problem) { this.tradeGone(t, problem); return; }
+    // everything checked: the swap happens in one step (nothing awaits in between)
+    const serial = seller.inv[`serial_${t.give}`] || undefined;
+    this.moveSword(seller, p, t.give);
+    if (t.askWeapon) this.moveSword(p, seller, t.askWeapon);
+    p.money -= t.askMoney; seller.money += t.askMoney;
+    this.trades.delete(t.id);
+    for (const me of [seller, p]) {
+      me.conn.send({ t: "trade", ev: "done", id: t.id, fromName: seller.name, toName: p.name, give: t.give, askWeapon: t.askWeapon, askMoney: t.askMoney, serial });
+      this.arsenal(me); this.wallet(me, me === seller ? t.askMoney : undefined); this.save(me);
+    }
+    this.rcAdd("trade", `${seller.name} → ${p.name}: ${WEAPONS[t.give].name}${serial ? ` #${serial}` : ""}${t.askWeapon ? ` ⇄ ${WEAPONS[t.askWeapon].name}` : ""}${t.askMoney ? ` por $${t.askMoney}` : ""}`);
+  }
+
+  /** the first-steps reward: once per registered account, after buying a first weapon */
+  private onTutorial(p: Player) {
+    const say = (text: string) => p.conn.send({ t: "notice", text });
+    if (!p.userId) return say("Regístrate para cobrar la recompensa del tutorial.");
+    if (p.inv.tutorial_done) return say("Ya cobraste la recompensa del tutorial.");
+    if (!p.weapons.some((w) => !START_WEAPONS.includes(w))) return say("Compra tu primera arma para cobrar la recompensa.");
+    p.inv.tutorial_done = 1; p.money += TUTORIAL_REWARD; this.wallet(p, TUTORIAL_REWARD); this.save(p);
+    say(`¡Tutorial completado! +$${TUTORIAL_REWARD}`);
   }
 
   private expireDeliveries(){

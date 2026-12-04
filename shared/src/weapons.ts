@@ -7,6 +7,8 @@ export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice";
 /** one button of a weapon: `duration` > 0 for timed powers (Sobrecarga), 0 for instant ones; `key` is the keyboard key */
 export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number; key: string }
 export interface WeaponDef {
+  /** swords only: these can be traded between players (see the trade system in game.ts) */
+  tradable?: boolean;
   id: string;
   name: string;
   kind: "melee" | "gun";
@@ -42,7 +44,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   bat:        { id: "bat",        name: "Bate",     kind: "melee", style: "swing",  damage: 13, range: 68,  cooldown: 780,  price: 120,  magazine: 0,  reload: 0,    tolerance: 36 },
   skateboard: { id: "skateboard", name: "Tabla",       kind: "melee", style: "swing",  damage: 12, range: 64,  cooldown: 650,  price: 150,  magazine: 0,  reload: 0,    tolerance: 36 },
   wrench:     { id: "wrench",     name: "Llave de tubo",      kind: "melee", style: "swing",  damage: 14, range: 62,  cooldown: 760,  price: 200,  magazine: 0,  reload: 0,    tolerance: 34 },
-  sword:      { id: "sword",      name: "Espada urbana",     kind: "melee", style: "thrust", damage: 16, range: 85,  cooldown: 840,  price: 420,  magazine: 0,  reload: 0,    tolerance: 30 },
+  sword:      { id: "sword",      name: "Espada urbana",     tradable: true, kind: "melee", style: "thrust", damage: 16, range: 85,  cooldown: 840,  price: 420,  magazine: 0,  reload: 0,    tolerance: 30 },
   pistol:     { id: "pistol",     name: "Pistola UC-9",   kind: "gun",   style: "shoot",  damage: 7, range: 440, cooldown: 360,  price: 180,  magazine: 12, reload: 1400, tolerance: 19 },
   laser:      { id: "laser",      name: "Láser L-9", kind: "gun",  style: "shoot",  damage: 6, range: 400, cooldown: 200,  price: 700,  magazine: 30, reload: 1800, tolerance: 19, auto: true },
   shotgun:    { id: "shotgun", pellets: 5, spread: 0.30,    name: "Escopeta SP-12",     kind: "gun",   style: "shoot",  damage: 19, range: 260, cooldown: 1100, price: 900,  magazine: 6,  reload: 2300, tolerance: 40 },
@@ -79,7 +81,7 @@ Object.assign(WEAPONS, {
       { id: "beam", name: "Riel", desc: "Un rayo larguísimo que atraviesa a todos los que están en línea.", cooldown: 9_000, duration: 0, key: "R" },
       { id: "storm", name: "Tormenta", desc: "Una tormenta de rayos cae durante 1,8 s sobre la zona de delante.", cooldown: 18_000, duration: 0, key: "F" },
     ] },
-  eclipse: { id: "eclipse", name: "ECLIPSE", kind: "melee", style: "swing", damage: 10, range: 112, cooldown: 280, price: 1_000_000, magazine: 0, reload: 0, tolerance: 42, shop: "armory", limited: 100, auto: true, lifesteal: .5, curse: true, twoHand: true,
+  eclipse: { id: "eclipse", name: "ECLIPSE", tradable: true, kind: "melee", style: "swing", damage: 10, range: 112, cooldown: 280, price: 1_000_000, magazine: 0, reload: 0, tolerance: 42, shop: "armory", limited: 100, auto: true, lifesteal: .5, curse: true, twoHand: true,
     abilities: [
       { id: "dash", name: "Corte Lunar", desc: "Pulsa y luego ATACA hacia donde quieras: 3 dashes seguidos (6 s) que cortan a todos los que cruzas.", cooldown: 13_000, duration: 6_000, key: "Q" },
       { id: "wave", name: "Media Luna", desc: "Lanza una media luna que atraviesa a todos en su camino.", cooldown: 6_000, duration: 0, key: "R" },
@@ -119,3 +121,9 @@ export function weaponLine(w: WeaponDef): string {
 export function armoryShowcaseOrder(): string[] {
   return Object.values(WEAPONS).filter((w) => w.shop === "armory").sort((a, b) => a.price - b.price || a.id.localeCompare(b.id)).map((w) => w.id);
 }
+
+/** player-to-player trading: only weapons flagged `tradable` (the swords) can change hands */
+export const TRADE_RANGE = 170;          // px between the two players
+export const TRADE_TTL_MS = 30_000;      // an offer disappears after this long
+export const TRADE_MAX_MONEY = 1_000_000_000;
+export const tradableWeapons = () => Object.values(WEAPONS).filter((w) => w.tradable).map((w) => w.id);

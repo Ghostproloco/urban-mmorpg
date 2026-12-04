@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-trade", date: "6 Dec 2026", title: "Tutorial e intercambio de espadas", items: [
+    "Nuevo tutorial de primeros pasos (tarjeta bajo el botón CIUDAD). Al completarlo con una cuenta registrada cobras $150.",
+    "Intercambio entre jugadores: abre la ficha de alguien cercano y pulsa «Intercambiar espada». Solo se pueden intercambiar espadas, por dinero y/o por otra espada; las ediciones limitadas conservan su número de serie.",
+  ] },
   { id: "2026-12-06-shops", date: "6 Dec 2026", title: "Tiendas con vendedores en su sitio", items: [
     "Los vendedores ya están detrás de su mostrador, barra o recepción, mirando al cliente.",
     "Tiendas con decoración propia: la Armería de las pistolas (Gun Shop) con mostrador, vitrinas y munición; el concesionario con mesas de venta y sofás; y PK Rewards con trofeos y estatuas.",

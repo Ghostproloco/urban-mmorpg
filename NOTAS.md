@@ -533,3 +533,11 @@
 - Nuevos interiores en `city.ts`: `gunshop` (Gun Shop: mostrador, vitrina, estantes, diana), `carshop` (Car Dealership: recepción, mesas, sofá), `trophy` (PK Rewards: trofeos, vitrinas, estatuas). Hat Shop y Clothing Store siguen con el interior de ropa (vendedor tras la caja).
 - **Probado**: tests (166 OK), Playwright: los 10 interiores en pantalla; vendedores tras el mostrador en tienda de ropa, sombreros, cafetería, hospital, Gun Shop, PK Rewards, concesionario y Armería.
 - **NO probado**: iPhone real; el vendedor del restaurante/diner queda al extremo de la barra (el sprite de la barra lo tapaba detrás); la Hat Shop sigue pareciéndose a la de ropa (falta decoración propia de gorras).
+
+## Tutorial y trade de espadas (6 dic 2026)
+- **Trade** (`server/src/game.ts` `onTrade`, `shared/src/weapons.ts` `tradable`, `TRADE_*`): solo espadas (`sword`, `eclipse`). Oferta del vendedor → el comprador acepta en 30 s. Se pide dinero y/o otra espada. Se revalida todo al aceptar (cercanía ≤170 px y misma zona, dinero, posesión) y el cambio es atómico. Las ediciones limitadas conservan su `serial_<id>`. El arma equipada se resetea a puños. Queda en el log del RC (`trade`).
+- **Tutorial** (`client/src/ui/Tutorial.ts`): 7 pasos, estado en `localStorage urban.tutorial.v1`; el servidor paga $150 una vez por cuenta registrada (`inv.tutorial_done`) y solo si compró un arma (`onTutorial`). Los invitados ven "Regístrate para cobrar".
+- UI: `client/src/ui/Trade.ts`, botón "Intercambiar espada" en la ficha de otro jugador en línea.
+- Probado: `npm test` (171 + 5 nuevos de trade/tutorial), typecheck, Playwright con 2 invitados (oferta → aceptar → eclipse cambia de dueño, tarjeta del tutorial).
+- NO probado: iPhone real, trade con cuentas registradas en PostgreSQL, el cobro del tutorial desde el navegador (solo en test de servidor), expiración de 30 s en navegador.
+- Pendiente: pasos del tutorial detectados solo en cliente (se pueden marcar sin hacerlos, la recompensa exige igualmente comprar un arma).
