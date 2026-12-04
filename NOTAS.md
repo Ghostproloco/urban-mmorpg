@@ -432,10 +432,17 @@
 - **Idiomas** (`client/src/i18n.ts`): es / en / pt / fr. Un traductor recorre el texto de la página y sustituye las frases conocidas (tabla `ROWS`); lo que no esté en la tabla se queda como estaba. Selector en Configuración (por defecto, el idioma del navegador).
 - **Botones táctiles**: Configuración > tamaño (S/M/L), transparencia y modo zurdo (`applyTouchPrefs`).
 **Cómo se probó**: ver el final de la sesión (tests, Playwright).
-**Pendiente / no probado**: iPhone real; PostgreSQL; las traducciones cubren solo las pantallas principales (los textos del servidor y los de los PNJ siguen en su idioma original); arte propio de las bases y de las casas (solo hay prompt); `/ban` no sobrevive a un reinicio.
+**Pendiente / no probado**: iPhone real; PostgreSQL; las traducciones cubren solo las pantallas principales (los textos del servidor y los de los PNJ siguen en su idioma original); `/ban` no sobrevive a un reinicio.
 
 ### Arte de bases, Casa de Eventos y Casa de Admins (6 dic 2026)
 - Hojas de ChatGPT guardadas en `raw/` (`bases_interior`, `events_exterior`, `events_interior`, `admin_interior`) e importadas con `python3 tools/import_hall_art.py` (suelos `fl_bs_*`/`fl_ev_*`/`fl_ad_*`, paredes `wall_in_bs*`/`ev*`/`ad*`, objetos `bs_*`/`ev_*`/`ad_*`, fachadas `hall_events_front`/`hall_admin_front`).
 - `shared/src/hallart.ts` (`refreshHallArt`): repinta suelos/paredes y recoloca el mobiliario de las 5 bases, la Casa de Eventos (escenario, pista de baile, DJ, bufé, alfombra roja) y la Casa de Admins; cambia el edificio generado por la fachada. Se aplica una vez (`map.art`), también a mapas guardados por admins.
 - Verificado en navegador (capturas del exterior de la Casa de Eventos y del interior de las 3 clases de sala). Los tests pasan (142).
 - NO hecho: la fachada exterior de las 5 bases (falta la hoja `bases_exterior`); la caja fuerte aún no cambia de sprite según su vida (hay 4 estados: `bs_safe_0..3`); la fachada de la Casa de Admins no se ha mirado de cerca.
+
+
+## Fachadas exteriores de las bases (6 dic 2026)
+- Hoja `raw/bases_exterior.png` (5 filas x 16 piezas) cortada por `tools/import_hall_art.py` en `basex_front_i` (pared+puerta compuestas), `basex_crest_i`, `basex_lamp_i`, `basex_crates_i`, `basex_barrels_i`, `basex_sandbags_i`.
+- `refreshBaseFronts` (shared/src/hallart.ts, marca `base-fronts-v1`) sustituye el edificio generado de cada base por la fachada con escudo, farolas y cajas/barriles junto a la pared (la puerta queda libre). Eastside conserva su edificio Gang HQ. Se aplica una vez a mapas guardados por admins al arrancar el servidor.
+- Probado: `npm test` (142 OK) y capturas en Playwright de Industrial y Harbor Front. NO probado: iPhone real, Skatepark/Nightlife de cerca.
+- Pendiente: el sprite de la caja fuerte no cambia con la vida (solo `bs_safe_0..3` importados); la fachada es baja (~1 tile); el viejo rótulo "BASE" se solapa un poco.

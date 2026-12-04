@@ -120,8 +120,26 @@ def main():
     put(im, R, "hall_topiary", (2, 0), 40, body=(.6, 8)); put(im, R, "hall_rope", (2, 2), 46, body=(.8, 6))
     put(im, R, "hall_carpet", (2, 4), 200, "decal"); put(im, R, "hall_floodlight", (2, 5), 40, body=(.5, 8))
 
+    # ---------------- gang base facades (5 rows of 16 pieces: 4 wall, door, 2 windows, 3 roof, crest, lamp, ground, crates, barrels, sandbags) ----------------
+    im, R = sheet("bases_exterior")
+    full = np.asarray(im).copy(); full[..., 3] = np.where(full[..., 3] > 200, 255, 0)
+    for i, row in enumerate(R):
+        if len(row) < 16: continue
+        parts = [row[0], row[1], row[4], row[2], row[3]]                       # left edge, wall, double door, wall, right edge
+        W = sum(b[2] - b[0] for b in parts); H = max(b[3] - b[1] for b in parts)
+        canvas = np.zeros((H, W, 4), np.uint8); x = 0
+        for b in parts:
+            piece = full[b[1]:b[3], b[0]:b[2]].copy(); piece[~b[4][b[1]:b[3], b[0]:b[2]]] = 0   # only this blob's pixels
+            h = b[3] - b[1]; canvas[H - h:H, x:x + b[2] - b[0]] = np.where(piece[..., 3:4] > 0, piece, canvas[H - h:H, x:x + b[2] - b[0]]); x += b[2] - b[0]
+        ia.obj(f"basex_front_{i}", canvas, "prop", width=190, body=(1.0, 14))
+        ia.obj(f"basex_crest_{i}", ia.cut(im, row[10]), "decal", width=30)
+        ia.obj(f"basex_lamp_{i}", ia.cut(im, row[11]), "decal", width=24)
+        ia.obj(f"basex_crates_{i}", ia.cut(im, row[13]), "prop", width=44, body=(.9, 12))
+        ia.obj(f"basex_barrels_{i}", ia.cut(im, row[14]), "prop", width=46, body=(.9, 12))
+        ia.obj(f"basex_sandbags_{i}", ia.cut(im, row[15]), "prop", width=48, body=(.9, 10))
+
     json.dump(META, open(os.path.join(OUT, "world.json"), "w"), indent=1)
-    n = sum(1 for k in META["objects"] if k.split("_")[0] in ("bs", "ev", "ad", "hall"))
+    n = sum(1 for k in META["objects"] if k.split("_")[0] in ("bs", "ev", "ad", "hall", "basex"))
     print("ok:", n, "objects")
 
 

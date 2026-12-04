@@ -6,7 +6,7 @@ import { ensureHousing } from "./housing";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
 import { ensureHalls } from "./halls";
-import { refreshHallArt } from "./hallart";
+import { refreshHallArt, refreshBaseFronts } from "./hallart";
 
 const T = 48;
 const M = 3;           // outer margin (tiles)
@@ -572,5 +572,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   ensureSafehouses(map, meta);
   ensureHalls(map, meta);       // Admin House + Events Hall near the plaza
   refreshHallArt(map, meta);    // their art, and the art of the five gang bases
+  refreshBaseFronts(map, meta); // the outside of the gang bases
   return map;
 }

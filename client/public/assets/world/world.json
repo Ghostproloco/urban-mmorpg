@@ -3276,6 +3276,266 @@
     20,
     8
    ]
+  },
+  "basex_front_0": {
+   "file": "objects/basex_front_0.png",
+   "w": 190,
+   "h": 45,
+   "kind": "prop",
+   "body": [
+    190,
+    14
+   ]
+  },
+  "basex_crest_0": {
+   "file": "objects/basex_crest_0.png",
+   "w": 30,
+   "h": 32,
+   "kind": "decal"
+  },
+  "basex_lamp_0": {
+   "file": "objects/basex_lamp_0.png",
+   "w": 24,
+   "h": 18,
+   "kind": "decal"
+  },
+  "basex_crates_0": {
+   "file": "objects/basex_crates_0.png",
+   "w": 44,
+   "h": 44,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "basex_barrels_0": {
+   "file": "objects/basex_barrels_0.png",
+   "w": 46,
+   "h": 46,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "basex_sandbags_0": {
+   "file": "objects/basex_sandbags_0.png",
+   "w": 48,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    43,
+    10
+   ]
+  },
+  "basex_front_1": {
+   "file": "objects/basex_front_1.png",
+   "w": 190,
+   "h": 42,
+   "kind": "prop",
+   "body": [
+    190,
+    14
+   ]
+  },
+  "basex_crest_1": {
+   "file": "objects/basex_crest_1.png",
+   "w": 30,
+   "h": 30,
+   "kind": "decal"
+  },
+  "basex_lamp_1": {
+   "file": "objects/basex_lamp_1.png",
+   "w": 24,
+   "h": 19,
+   "kind": "decal"
+  },
+  "basex_crates_1": {
+   "file": "objects/basex_crates_1.png",
+   "w": 44,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "basex_barrels_1": {
+   "file": "objects/basex_barrels_1.png",
+   "w": 46,
+   "h": 47,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "basex_sandbags_1": {
+   "file": "objects/basex_sandbags_1.png",
+   "w": 48,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    43,
+    10
+   ]
+  },
+  "basex_front_2": {
+   "file": "objects/basex_front_2.png",
+   "w": 190,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    190,
+    14
+   ]
+  },
+  "basex_crest_2": {
+   "file": "objects/basex_crest_2.png",
+   "w": 30,
+   "h": 28,
+   "kind": "decal"
+  },
+  "basex_lamp_2": {
+   "file": "objects/basex_lamp_2.png",
+   "w": 24,
+   "h": 15,
+   "kind": "decal"
+  },
+  "basex_crates_2": {
+   "file": "objects/basex_crates_2.png",
+   "w": 44,
+   "h": 42,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "basex_barrels_2": {
+   "file": "objects/basex_barrels_2.png",
+   "w": 46,
+   "h": 44,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "basex_sandbags_2": {
+   "file": "objects/basex_sandbags_2.png",
+   "w": 48,
+   "h": 31,
+   "kind": "prop",
+   "body": [
+    43,
+    10
+   ]
+  },
+  "basex_front_3": {
+   "file": "objects/basex_front_3.png",
+   "w": 190,
+   "h": 42,
+   "kind": "prop",
+   "body": [
+    190,
+    14
+   ]
+  },
+  "basex_crest_3": {
+   "file": "objects/basex_crest_3.png",
+   "w": 30,
+   "h": 28,
+   "kind": "decal"
+  },
+  "basex_lamp_3": {
+   "file": "objects/basex_lamp_3.png",
+   "w": 24,
+   "h": 85,
+   "kind": "decal"
+  },
+  "basex_crates_3": {
+   "file": "objects/basex_crates_3.png",
+   "w": 44,
+   "h": 32,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "basex_barrels_3": {
+   "file": "objects/basex_barrels_3.png",
+   "w": 46,
+   "h": 44,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "basex_sandbags_3": {
+   "file": "objects/basex_sandbags_3.png",
+   "w": 48,
+   "h": 28,
+   "kind": "prop",
+   "body": [
+    43,
+    10
+   ]
+  },
+  "basex_front_4": {
+   "file": "objects/basex_front_4.png",
+   "w": 190,
+   "h": 36,
+   "kind": "prop",
+   "body": [
+    190,
+    14
+   ]
+  },
+  "basex_crest_4": {
+   "file": "objects/basex_crest_4.png",
+   "w": 30,
+   "h": 27,
+   "kind": "decal"
+  },
+  "basex_lamp_4": {
+   "file": "objects/basex_lamp_4.png",
+   "w": 24,
+   "h": 25,
+   "kind": "decal"
+  },
+  "basex_crates_4": {
+   "file": "objects/basex_crates_4.png",
+   "w": 44,
+   "h": 42,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "basex_barrels_4": {
+   "file": "objects/basex_barrels_4.png",
+   "w": 46,
+   "h": 43,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "basex_sandbags_4": {
+   "file": "objects/basex_sandbags_4.png",
+   "w": 48,
+   "h": 29,
+   "kind": "prop",
+   "body": [
+    43,
+    10
+   ]
   }
  },
  "building": {

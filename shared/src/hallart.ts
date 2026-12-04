@@ -82,3 +82,25 @@ export function refreshHallArt(map: MapData, meta: WorldMeta): boolean {
   map.art = [...(map.art ?? []), HALL_ART];
   return true;
 }
+
+export const BASE_FRONT_ART = "base-fronts-v1";
+/** the outside of the gang bases: a facade picture per district (Eastside keeps its Gang HQ building), crest, lamps and props */
+export function refreshBaseFronts(map: MapData, meta: WorldMeta): boolean {
+  if (map.art?.includes(BASE_FRONT_ART)) return false;
+  if (!meta.objects.basex_front_0 || !map.safehouses?.length) return false;
+  const T = map.tile, pal = (name: string) => { let i = map.palette.indexOf(name); if (i < 0) { i = map.palette.length; map.palette.push(name); } return i; };
+  const mass = ["wall_in_bssteel_t", "wall_in_bsbrick_t", "wall_in_bsconcrete_t", "wall_in_bsneon_t", "wall_in_bscontainer_t"];
+  for (let i = 0; i < map.safehouses.length; i++) {
+    const bi = map.buildings.findIndex((b) => b.id === `safehouse_${i}`); if (bi < 0) continue;     // Eastside uses the HQ building
+    const b = map.buildings[bi], cx = (b.x + b.w / 2) * T, base = (b.y + b.h) * T;
+    map.buildings.splice(bi, 1);
+    for (let dy = 0; dy < b.h; dy++) for (let dx = 0; dx < b.w; dx++) map.ground[(b.y + dy) * map.width + b.x + dx] = pal(mass[i]);
+    const put = (type: string, x: number, y: number) => map.objects.push({ type, x: Math.round(x), y: Math.round(y) });
+    put(`basex_front_${i}`, cx, base);
+    put(`basex_crest_${i}`, cx, base - 36);
+    put(`basex_lamp_${i}`, cx - 80, base - 12); put(`basex_lamp_${i}`, cx + 80, base - 12);
+    put(`basex_crates_${i}`, cx - 100, base + 2); put(`basex_barrels_${i}`, cx + 100, base + 2);   // against the wall: the doorstep stays open
+  }
+  map.art = [...(map.art ?? []), BASE_FRONT_ART];
+  return true;
+}
