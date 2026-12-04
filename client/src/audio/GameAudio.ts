@@ -9,7 +9,7 @@ const SAMPLES = ["shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "s
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
   "voice_wanted_1", "voice_wanted_2", "voice_wanted_3", "voice_wanted_4", "voice_wanted_5", "voice_wanted_clear", "voice_cop_1", "voice_cop_2", "voice_cop_3", "voice_cop_4",
-  "voice_race_open", "voice_race_win", "voice_raid"];
+  "voice_race_open", "voice_race_win", "voice_raid", "shot_tempest", "tempest_overcharge", "tempest_thunder", "tempest_arc", "tempest_shock", "tempest_ready"];
 interface SampleEngine { a: AudioBufferSourceNode; b: AudioBufferSourceNode; ga: GainNode; gb: GainNode; key: string }
 
 /** Game SFX: recorded samples when they are loaded, otherwise synthesised locally with Web Audio. */
@@ -153,6 +153,7 @@ export class GameAudio {
     const P: Record<string, () => void> = {
       flamer: () => { this.burst(.19, .23*v, 1200); this.tone(80, .16, .08*v, "sawtooth"); },
       acid: () => { this.tone(360, .2, .14*v, "sine"); this.tone(140, .3, .1*v, "triangle", .035); this.burst(.12, .09*v, 900); },
+      tempest: () => { this.tone(1900, .06, .14*v, "sawtooth"); this.tone(150, .12, .14*v, "triangle"); this.burst(.1, .12*v, 7500); },
       tesla: () => { this.tone(1600, .07, .13*v, "sawtooth"); this.tone(300, .14, .11*v, "square", .02); this.burst(.08, .08*v, 7000); },
       grenadier: () => { this.burst(.12, .24*v, 800); this.tone(65, .25, .22*v, "triangle"); this.tone(240, .08, .06*v, "square", .08); },
       cryo: () => { this.burst(.16, .12*v, 5200); this.tone(1800, .14, .09*v, "sine"); this.tone(2400, .2, .04*v, "sine", .03); },
@@ -197,6 +198,14 @@ export class GameAudio {
     else { this.burst(.04, .12, 2000); this.tone(260, .05, .07, "square", mid); }
     const end = Math.max(.25, ms / 1000 - .08);
     this.tone(700, .04, .09, "square", end); this.burst(.03, .16, 3000);
+  }
+  /** Tempestad ability sounds (recorded; the synthesised fallbacks keep it audible without the files) */
+  tempest(kind: "overcharge" | "thunder" | "arc" | "shock" | "ready", distance = 0) {
+    const v = Math.max(0, 1 - distance / (kind === "overcharge" || kind === "shock" ? 900 : 700)); if (!v) return;
+    const vol = { overcharge: .95, thunder: .8, arc: .5, shock: .95, ready: .6 }[kind];
+    if (this.play(`tempest_${kind}`, v * vol, kind === "arc" ? .94 + Math.random() * .12 : 1)) return;
+    if (kind === "ready") { this.tone(880, .08, .1, "sine"); this.tone(1320, .12, .1, "sine", .09); return; }
+    this.burst(kind === "shock" ? .4 : .15, .3 * v, 3000); this.tone(kind === "overcharge" ? 220 : 120, .3, .2 * v, "sawtooth");
   }
   explosion(distance = 0) {
     const v = Math.max(0, 1 - distance / 900);

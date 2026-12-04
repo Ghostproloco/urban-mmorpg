@@ -44,7 +44,7 @@ export class ShopWindow {
   }
 
   isOpen() { return this.root.classList.contains("open"); }
-  close() { this.root.classList.remove("open"); this.stopPreview(); this.onOpenChange(false); }
+  close() { this.root.classList.remove("open"); this.stopPreview(); this.pick = ""; this.root.querySelector(".wpop")?.remove(); this.onOpenChange(false); }
 
   open(shop: ShopDef, currentLook: Appearance) {
     this.shop = shop;
@@ -68,6 +68,7 @@ export class ShopWindow {
   private render() {
     const s = this.shop!;
     this.stopPreview();
+    if (s.kind !== "weapons" && s.kind !== "armory") this.root.querySelector(".wpop")?.remove();
     if (s.kind === "clothes") return this.renderClothes();
     if (s.kind === "weapons" || s.kind === "armory") return this.renderWeapons(s.kind);
     if (s.kind === "cars") return this.renderCars();
@@ -179,21 +180,48 @@ export class ShopWindow {
     this.updateMoney();
   }
 
+  /** weapon tile that is open in the buy card */
+  private pick = "";
   private renderWeapons(kind: "weapons" | "armory" = "weapons") {
     const a = this.arsenal;
-    const rows = Object.values(WEAPONS).filter((w) => w.id !== "fists" && (kind === "armory" ? w.shop === "armory" : !w.shop)).map((w) => {
-      const owned = a?.owned.includes(w.id), equipped = a?.equipped === w.id;
-      const stats = weaponLine(w);
-      const btn = equipped ? `<button class="ui-btn small" disabled>Equipped</button>`
-        : owned ? `<button class="ui-btn small yellow" data-equip="${w.id}">Equip</button>`
-        : `<button class="ui-btn small" data-wbuy="${w.id}" data-price="${w.price}">$${w.price}</button>`;
-      return `<div class="shop-row weapon-row">
-        <div class="slot item weapon-slot"><img src="assets/weapons/${w.id}_icon.png" alt="" /></div>
-        <div class="shop-info"><b>${w.name}</b><span class="muted">${stats}</span></div>${btn}</div>`;
-    }).join("");
-    this.body.innerHTML = rows;
-    this.body.querySelectorAll<HTMLButtonElement>("[data-wbuy]").forEach((b) => b.addEventListener("click", () => this.onWeapon("buy", b.dataset.wbuy!)));
-    this.body.querySelectorAll<HTMLButtonElement>("[data-equip]").forEach((b) => b.addEventListener("click", () => this.onWeapon("equip", b.dataset.equip!)));
+    const list = Object.values(WEAPONS).filter((w) => w.id !== "fists" && (kind === "armory" ? w.shop === "armory" : !w.shop));
+    if (this.pick && !list.some((w) => w.id === this.pick)) this.pick = "";
+    const art = (id: string) => WEAPONS[id].limited ? `assets/weapons/${id}_card_0.png` : `assets/weapons/${id}_icon.png`;
+    const money = (n: number) => "$" + n.toLocaleString("en-US");
+    // a grid of weapons with their price (tap one to open its card)
+    this.body.innerHTML = `<p class="wtip">Toca un arma para comprarla</p><div class="wgrid">` + list.map((w) => {
+      const owned = a?.owned.includes(w.id), eq = a?.equipped === w.id, left = a?.left?.[w.id];
+      const soldOut = !!w.limited && left === 0 && !owned;
+      return `<button class="wtile${w.limited ? " limited" : ""}${owned ? " owned" : ""}${eq ? " equipped" : ""}${soldOut ? " soldout" : ""}${this.pick === w.id ? " sel" : ""}" data-pick="${w.id}">
+        <span class="wart"><img src="${art(w.id)}" alt="" />${w.limited ? `<em class="wltd">${soldOut ? "AGOTADA" : "LIMITADA"}</em>` : ""}${owned ? `<i class="wmark">✓</i>` : ""}</span>
+        <span class="wname">${w.name}</span><b class="wprice">${eq ? "En la mano" : owned ? "Tuya" : money(w.price)}</b></button>`;
+    }).join("") + `</div>`;
+    this.body.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((b) => b.addEventListener("click", () => { this.pick = b.dataset.pick!; this.renderWeapons(kind); }));
+    this.root.querySelector(".wpop")?.remove();
+    const w = this.pick ? WEAPONS[this.pick] : null;
+    if (w) {
+      const owned = a?.owned.includes(w.id), eq = a?.equipped === w.id, left = a?.left?.[w.id], serial = a?.serial?.[w.id];
+      const soldOut = !!w.limited && left === 0 && !owned;
+      const pop = document.createElement("div"); pop.className = "wpop";
+      pop.innerHTML = `<div class="wcard${w.limited ? " limited" : ""}">
+        <button class="wclose" aria-label="Cerrar">×</button>
+        <div class="wc-art"><img src="${art(w.id)}" alt="" />${w.limited ? `<img class="wc-badge" src="assets/weapons/${w.id}_badge.png" alt="" />` : ""}</div>
+        <h3>${w.name}</h3>
+        ${w.limited ? `<p class="wc-ltd">EDICIÓN LIMITADA · ${soldOut ? "agotada" : `quedan <b>${left ?? w.limited}</b> de ${w.limited}`}${serial ? ` · la tuya es la <b>#${serial}</b>` : ""}</p>` : ""}
+        <p class="muted wc-stats">${weaponLine(w)}</p>
+        ${w.ability ? `<div class="wc-ability"><img src="assets/weapons/${w.id}_btn_ready.png" alt="" /><span><b>${w.ability.name}</b> · botón de habilidad (Q)<br>${w.ability.desc}<br><i>Recarga ${Math.round(w.ability.cooldown / 1000)} s · dura ${Math.round(w.ability.duration / 1000)} s</i></span></div>` : ""}
+        ${eq ? `<button class="ui-btn yellow" disabled>En la mano</button>`
+          : owned ? `<button class="ui-btn yellow" data-equip="${w.id}">Equipar</button>`
+          : soldOut ? `<button class="ui-btn" disabled>Agotada</button>`
+          : `<button class="ui-btn yellow" data-wbuy="${w.id}" data-price="${w.price}">Comprar · ${money(w.price)}</button>`}
+      </div>`;
+      this.root.querySelector(".shop-win")!.append(pop);
+      pop.addEventListener("click", (e) => { if (e.target === pop) { this.pick = ""; this.renderWeapons(kind); } });
+      pop.querySelector(".wclose")!.addEventListener("click", () => { this.pick = ""; this.renderWeapons(kind); });
+      pop.querySelectorAll<HTMLButtonElement>("[data-wbuy]").forEach((b) => b.addEventListener("click", () => this.onWeapon("buy", b.dataset.wbuy!)));
+      pop.querySelectorAll<HTMLButtonElement>("[data-equip]").forEach((b) => b.addEventListener("click", () => { this.onWeapon("equip", b.dataset.equip!); }));
+      pop.querySelectorAll<HTMLButtonElement>("[data-price]").forEach((b) => { b.disabled = this.money() < Number(b.dataset.price); });
+    }
     this.updateMoney();
   }
 }

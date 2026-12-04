@@ -266,7 +266,7 @@ Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, ori
 ```
 Cuando las tengas, súbelas a `raw/` y las integro (`tools/build_world_assets.py`): cada base usa su fachada y la sala común con la caja fuerte de 4 estados; la Casa de Eventos gana escenario, pista de baile y marcador.
 
-## 24. Arma limitada "Tempestad" (carabina de riel eléctrica) + habilidad
+## 24. Arma limitada "Tempestad" (carabina de riel eléctrica) + habilidad  ·  HECHO: las 6 hojas ya están integradas (`tools/import_tempest.py`)
 Diseño original: carabina negra y cobre con bobinas azul eléctrico. Arma de **edición limitada** (numerada, ej. 250 unidades). Disparo normal = rayo rápido. **Botón de habilidad** (cooldown ~20 s): *Sobrecarga* → 3 s de ráfagas que perforan y saltan en cadena entre enemigos cercanos, con tormenta de rayos alrededor del jugador.
 
 **A) Icono del arma + variantes (inventario/tienda) → `raw/tempest_icons.png`**

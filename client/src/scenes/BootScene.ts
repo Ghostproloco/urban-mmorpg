@@ -7,6 +7,13 @@ import { session } from "../session";
 const BASE = "assets/";
 
 /** Loads metadata, then every texture it references, then the map. */
+/** Tempestad effect strips (tools/import_tempest.py): name -> [frame width, frame height, frames, fps, loops] */
+const TEMPEST_FX: Record<string, [number, number, number, number, boolean]> = {
+  muzzle: [64, 64, 5, 30, false], dart: [72, 24, 4, 20, true], spark: [72, 72, 5, 24, false], arc: [128, 20, 3, 10, false],
+  ring: [192, 192, 8, 14, false], strike: [64, 192, 7, 26, false], aura: [96, 96, 6, 14, true], beam: [128, 32, 5, 20, false],
+  shock: [256, 256, 7, 16, false], scorch: [64, 64, 4, 3, false], skin: [96, 144, 8, 1, false],
+};
+
 export class BootScene extends Phaser.Scene {
   constructor() { super("boot"); }
 
@@ -50,6 +57,7 @@ export class BootScene extends Phaser.Scene {
       for (const effect of ["shot", "trail", "impact", "ammo"]) this.load.image(`fx_${w.id}_${effect}`, `assets/weapons/${w.id}_${effect}.png`);
     }
     this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });
+    for (const [name, [fw, fh]] of Object.entries(TEMPEST_FX)) this.load.spritesheet(`tx_${name}`, `assets/weapons/tempest_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
@@ -57,6 +65,10 @@ export class BootScene extends Phaser.Scene {
       grenade.fillStyle(0x172b24).fillRoundedRect(2,4,10,10,3).fillStyle(0x88aa60).fillRect(4,5,6,6).fillStyle(0xb9c4cb).fillRect(5,1,6,3);
       grenade.generateTexture("grenade",16,16);grenade.destroy();
       this.makeGlowTexture();
+      for (const [name, [, , n, fps, loop]] of Object.entries(TEMPEST_FX)) if (name !== "skin") this.anims.create({ key: `tx_${name}`, frames: this.anims.generateFrameNumbers(`tx_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
+      this.anims.create({ key: "tx_ring_in", frames: this.anims.generateFrameNumbers("tx_ring", { start: 0, end: 3 }), frameRate: 14 });
+      this.anims.create({ key: "tx_ring_loop", frames: this.anims.generateFrameNumbers("tx_ring", { start: 3, end: 6 }), frameRate: 12, repeat: -1 });
+      this.anims.create({ key: "tx_ring_out", frames: this.anims.generateFrameNumbers("tx_ring", { start: 6, end: 7 }), frameRate: 10 });
       const map=(this.cache.json.get("map") ?? this.cache.json.get("mapFallback")) as MapData;
       if(!this.cache.json.get("map")) tidyStreetTrees(map,world);
       this.scene.start("world", { map, world, chars });

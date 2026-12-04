@@ -42,6 +42,11 @@ export class Character extends Phaser.GameObjects.Container {
   private attackStyle: WeaponStyle = "punch";
   private held: Held;
   private heldNorth = false;
+  private backImg: Phaser.GameObjects.Image;
+  private backId = "";
+  private backNorth = false;
+  private skinFx?: Phaser.GameObjects.Sprite;
+  private auraFx?: Phaser.GameObjects.Sprite;
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
   private muzzle: [number, number] | null = null;
@@ -66,7 +71,8 @@ export class Character extends Phaser.GameObjects.Container {
       .setOrigin(meta.head.chin[0] / meta.head.frameWidth, meta.head.chin[1] / meta.head.frameHeight);
     this.hat = scene.add.sprite(0, 0, look.hat ? `hat_${look.hat}` : "__MISSING", 0)
       .setOrigin((meta.head.chin[0] + HAT_PAD) / HAT_FRAME, (meta.head.chin[1] + HAT_PAD) / HAT_FRAME).setVisible(!!look.hat);
-    this.add([this.shadow, this.body_, this.head, this.hat]);
+    this.backImg = scene.add.image(0, -30, "wp_bat").setVisible(false);
+    this.add([this.shadow, this.backImg, this.body_, this.head, this.hat]);
     this.waterFx = scene.add.graphics().setVisible(false);
     this.held = new Held(scene);
     this.add(this.held.objects);
@@ -129,6 +135,24 @@ export class Character extends Phaser.GameObjects.Container {
   playPickup(ms:number){this.pickupUntil=this.scene.time.now+ms;}
 
   setWeapon(id: string) { this.weapon = WEAPONS[id] ? id : "fists"; }
+  /** the weapon slung on the back (seen by everybody); "" = none */
+  setBack(id?: string) {
+    const want = id && WEAPONS[id] && id !== "fists" && this.scene.textures.exists(`wp_${id}`) ? id : "";
+    if (want === this.backId) return;
+    this.backId = want;
+    if (want) this.backImg.setTexture(`wp_${want}`);
+    this.backImg.setVisible(!!want);
+  }
+  /** Sobrecarga: electric hair, eyes and sparks over the character, plus a flame of lightning at the feet */
+  setCharged(on: boolean) {
+    if (on === !!this.skinFx) return;
+    if (!on) { this.skinFx?.destroy(); this.auraFx?.destroy(); this.skinFx = this.auraFx = undefined; return; }
+    if (!this.scene.textures.exists("tx_skin")) return;
+    this.auraFx = this.scene.add.sprite(0, 4, "tx_aura").setOrigin(.5, .92).setScale(1.25).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.9);
+    this.auraFx.play("tx_aura");
+    this.skinFx = this.scene.add.sprite(0, 3, "tx_skin", 0).setOrigin(.5, 1).setScale(.62).setBlendMode(Phaser.BlendModes.ADD);
+    this.add([this.auraFx, this.skinFx]);
+  }
   muzzleWorld(): [number, number] | null {
     return this.muzzle ? [this.x + this.muzzle[0] * this.scaleX, this.y + this.muzzle[1] * this.scaleY] : null;
   }
@@ -236,6 +260,23 @@ export class Character extends Phaser.GameObjects.Container {
       if (north) for (const o of [...this.held.objects,...this.work.objects]) this.moveTo(o, this.getIndex(this.head));
       else for (const o of [...this.held.objects,...this.work.objects]) this.bringToTop(o);
       this.moveAbove(this.hat as never, this.head as never);
+    }
+    // weapon slung on the back: behind the body, except when we look at the character's back
+    if (this.backId) {
+      const b = this.backImg, hide = this.anim === "dead" || this.anim === "sit" || !!this.carry || this.backId === this.weapon;
+      b.setVisible(!hide);
+      const sc = (this.scene.cache.json.get("weapons") as { weapons: Record<string, { kind: string }> }).weapons[this.backId]?.kind === "melee" ? 0.85 : 0.6;
+      b.setScale(sc).setFlipX(this.dir === "west");
+      if (this.dir === "east") b.setPosition(-11, -35).setRotation(Phaser.Math.DegToRad(-76));
+      else if (this.dir === "west") b.setPosition(11, -35).setRotation(Phaser.Math.DegToRad(76));
+      else if (this.dir === "south") b.setPosition(11, -43).setRotation(Phaser.Math.DegToRad(-32));
+      else b.setPosition(0, -30).setRotation(Phaser.Math.DegToRad(-38));
+      if (north !== this.backNorth) { this.backNorth = north; if (north) this.moveTo(b, this.getIndex(this.head)); else this.moveTo(b, 1); }
+    }
+    if (this.skinFx) {
+      const col = { south: 0, north: 1, east: 2, west: 3 }[this.dir] ?? 0;
+      this.skinFx.setFrame(col + 4 * (Math.floor(now / 110) % 2));
+      this.auraFx?.setDepth(0);
     }
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
