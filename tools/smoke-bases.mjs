@@ -16,8 +16,8 @@ try{
  const map=await fetch(origin+'/api/map').then(r=>r.json());assert.equal(map.safehouses.length,5);
  for(const [name,size,mobile,engine] of [['iphone',{width:844,height:390},true,webkit],['iphone-bars',{width:844,height:270},true,webkit],['desktop',{width:1280,height:720},false,chromium]]){
   const browser=await engine.launch({headless:true,...(!mobile?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {})});browsers.push(browser);
-  const context=await browser.newContext({viewport:size,isMobile:mobile,hasTouch:mobile});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(({token,name})=>{localStorage.setItem('urban.token',token);localStorage.setItem('urban.name',name);localStorage.setItem('urban.help.v1','1');},account);
+  const context=await browser.newContext({locale:"es-ES",viewport:size,isMobile:mobile,hasTouch:mobile});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(({token,name})=>{localStorage.setItem('urban.token',token);localStorage.setItem('urban.name',name);localStorage.setItem('urban.help.v1','1');localStorage.setItem('urban.lang','es');},account);
   await page.goto(origin);await page.waitForSelector('.menu.open[data-tab="news"]',{timeout:60000});await page.click('.menu-close');await page.waitForFunction(()=>window.__game?.online());
   await page.evaluate(()=>{window.__events=[];window.__game.scene.net.on(m=>window.__events.push(m));});
   await send(page,{t:'chat',text:'/god'});await wait(100);await send(page,{t:'chat',text:'/arms'});await wait(100);

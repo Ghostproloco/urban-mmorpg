@@ -300,3 +300,38 @@ Pixel-art overlay sheet, transparent background, 64x64 px frames matching a 3/4 
 ```
 
 Sonidos (disparo, sobrecarga, trueno, "listo") los puedo generar yo con ElevenLabs. Cuando subas las hojas a `raw/`, las integro: arma limitada con stock en el servidor, botón de habilidad con cooldown validado en el servidor, cadena de rayos y efectos.
+
+## 25. Espada limitada "Eclipse" (katana curva) + habilidad "Corte Lunar"
+Diseño original: hoja curva negro obsidiana con filo violeta-carmesí brillante, empuñadura dorada, funda a la espalda. Edición limitada numerada (propongo 100 copias, $1.000.000). Golpe normal = tajo rápido con estela. **Botón de habilidad "Corte Lunar"** (cooldown ~15 s): embestida hacia delante que atraviesa y corta todo en la línea y lanza una onda de media luna; al terminar, un eclipse (anillo oscuro con corona violeta) golpea alrededor.
+
+**A) Iconos y variantes → `raw/eclipse_icons.png`**
+```
+Pixel-art sheet, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down game style. A limited-edition curved katana called "Eclipse": obsidian-black blade with a glowing violet-crimson cutting edge, gold guard shaped like a crescent moon, black wrapped handle, small gold serial plate. 4 framed icons 96x96 px in a row inside dark metal square frames: 1) normal, 2) charged (edge blazing, violet sparks), 3) golden collector variant, 4) ability icon: a crescent moon cut by a slash inside a hexagon. Plus a 64x64 "LIMITED EDITION" badge with no text, only a star, wings and a number slot "001".
+```
+
+**B) Espada en la mano → `raw/eclipse_hand.png`**
+```
+Pixel-art sprite sheet, transparent background, same style as a 3/4 top-down city game character, 1px dark outline. The Eclipse curved katana (obsidian blade, violet-crimson glowing edge, gold crescent guard). Rows: 1) pointing right (east), idle, 64x64; 2) pointing up (north), 3) pointing down (south), 4) blade raised for a wind-up, 5) blade swung down mid-slash, 6) thrust forward. Extra row: the same sword charged, edge blazing white-violet with small sparks, 4 poses. Plus the sword sheathed diagonally on a character's back, seen from behind and from the side, 64x64.
+```
+
+**C) Efectos de los golpes → `raw/eclipse_fx.png`**
+```
+Pixel-art VFX sprite sheet, transparent background, bright violet, crimson and white, no outline needed, original design. Row 1: slash arc trail, a crescent sweep, 5 frames 96x96 (appear, peak, fade). Row 2: crescent moon wave projectile flying right, 4 loop frames 96x48. Row 3: hit impact, violet-crimson cut sparks, 6 frames 64x64. Row 4: thin diagonal slash lines on the target, 3 variants 64x64. Row 5: dust and spark puff when swinging, 4 frames 48x48.
+```
+
+**D) Efectos de la habilidad "Corte Lunar" → `raw/eclipse_ability.png`**
+```
+Pixel-art VFX sprite sheet, transparent background, violet, crimson, white and a touch of gold, original design. Row 1: dash streak, a long horizontal motion blur with afterimage slashes, 5 frames 192x48. Row 2: big crescent moon wave, 6 frames 160x96. Row 3: eclipse ring on the ground, a dark disc with a glowing violet corona expanding, 8 frames 256x256. Row 4: aura around a character, swirling violet flames, 6 loop frames 96x96. Row 5: summoning rune circle on the floor, 6 frames 192x192. Row 6: slash scar left on the ground that fades, 4 frames 64x64. Row 7: falling petals-of-light sparks, 6 frames 64x64.
+```
+
+**E) Botón de habilidad → `raw/eclipse_button.png`**
+```
+Pixel-art UI sheet, transparent background, 96x96 px each. A round ability button: dark metal ring, gold rivets, central crescent-moon-with-slash icon in violet. 4 states: ready (glowing, pulsing), pressed, cooldown (greyed with a darker sector, then 8 progressive fill frames in a second row), and active (white-gold glow while the ability lasts). No text.
+```
+
+**F) Piel del jugador mientras dura la habilidad → `raw/eclipse_skin.png`**
+```
+Pixel-art overlay sheet on a pure black background (it will be added over the character), 64x64 frames matching a 3/4 top-down character: glowing violet eyes, a wisp of violet fire on the shoulders, trailing ribbons of light, 4 directions (down, up, left, right) x 2 loop frames. Original design, no real characters.
+```
+
+Cuando las tengas, súbelas a `raw/` y las integro igual que la Tempestad: arma melee limitada con stock en el servidor, botón de habilidad con embestida y cooldown validados en el servidor, onda de media luna, efectos y sonidos (los genero yo con ElevenLabs).

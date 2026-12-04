@@ -42,9 +42,9 @@ try{
   ['iphone-full',{width:844,height:390},true,wb],
   ['desktop',{width:1280,height:720},false,cb],
  ]){
-  const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1});
+  const context=await browser.newContext({locale:"es-ES",viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1});
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(({token,name})=>{localStorage.setItem('urban.help.v1','1');localStorage.setItem('urban.token',token);localStorage.setItem('urban.name',name);},account);
+  await page.addInitScript(({token,name})=>{localStorage.setItem('urban.help.v1','1');localStorage.setItem('urban.lang','es');localStorage.setItem('urban.token',token);localStorage.setItem('urban.name',name);},account);
   await page.goto(origin);await page.waitForSelector('.menu.open[data-tab="news"]',{timeout:60000});await page.click('.menu-close');
   await page.waitForFunction(()=>window.__game?.online());await assertHud(page,touch);
   await page.screenshot({path:`out/profile-phone/${name}-hud.png`});
