@@ -3,6 +3,7 @@ import { advanceContract, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_
 import type { Game, Player } from "./game";
 
 interface Mob {
+  burnUntil?: number;
   id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
   raid?: number; cop?: string; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
 }
@@ -70,7 +71,7 @@ export class MobWorld {
     if (!spot || !def) return;
     const look = this.g.looks;
     const m: Mob = keep ?? { id: this.seq++, kind, x: 0, y: 0, hx: 0, hy: 0, dir: "south", hp: 0, maxHp: def.hp, head: pickOf(look.head), body: pickOf(look.body), atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone };
-    m.x = m.hx = spot.x; m.y = m.hy = spot.y; m.hp = def.hp; m.deadUntil = 0; m.mv = false;
+    m.x = m.hx = spot.x; m.y = m.hy = spot.y; m.hp = def.hp; m.deadUntil = 0; m.burnUntil=0; m.mv = false;
     this.mobs.set(m.id, m);
   }
 
@@ -95,7 +96,7 @@ export class MobWorld {
     const out: MobSnap[] = [];
     for (const m of this.mobs.values()) {
       if (m.deadUntil || Math.abs(m.x - p.x) > VIEW_RADIUS || Math.abs(m.y - p.y) > VIEW_RADIUS) continue;
-      out.push({ id: m.id, k: m.kind, x: Math.round(m.x), y: Math.round(m.y), dir: m.dir, hp: m.hp, maxHp: m.maxHp, head: m.head, body: m.body, atk: m.atk, mv: m.mv });
+      out.push({ id: m.id, burnUntil:m.burnUntil, k: m.kind, x: Math.round(m.x), y: Math.round(m.y), dir: m.dir, hp: m.hp, maxHp: m.maxHp, head: m.head, body: m.body, atk: m.atk, mv: m.mv });
     }
     return out;
   }
@@ -125,7 +126,7 @@ export class MobWorld {
     this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
     if (m.hp > 0) return;
     const def = MOB_KINDS[m.kind], reward = Math.round(rand(def.reward[0], def.reward[1])) * (m.raid ? RAID_REWARD_X : 1);
-    m.deadUntil = Date.now() + MOB_RESPAWN_MS;
+    m.deadUntil = Date.now() + MOB_RESPAWN_MS; m.burnUntil=0;
     p.npcKills++; p.money += reward; this.g.addXp(p, Math.max(8, Math.round(reward / 3)));
     if (p.userId) { advanceContract(p.inv, "fighter"); if (m.raid) advanceContract(p.inv, "raid"); }
     this.g.wallet(p, reward);

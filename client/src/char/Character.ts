@@ -47,6 +47,8 @@ export class Character extends Phaser.GameObjects.Container {
   private muzzle: [number, number] | null = null;
   private waterFx!: Phaser.GameObjects.Graphics;
   swimming = false;
+  burning=false;
+  private flames:Phaser.GameObjects.Image[]=[];
   weapon = "fists";
   reloading = false;
   look: Appearance;
@@ -70,6 +72,10 @@ export class Character extends Phaser.GameObjects.Container {
     this.add(this.held.objects);
     this.work=new WorkProps(scene);this.add(this.work.objects);
     this.add(this.waterFx);
+    if(scene.textures.exists('fx_flamer_shot'))for(const x of [-12,0,12]){
+      const flame=scene.add.image(x,x===0?-20:-9,'fx_flamer_shot').setDisplaySize(28,16).setRotation(-Math.PI/2).setAlpha(.8).setVisible(false);
+      this.flames.push(flame);this.add(flame);
+    }
     // Keep a compact street scale while preserving the original sprite-frame anchors.
     this.setScale(0.72);
     this.label = scene.add.text(x, y, name, {
@@ -159,6 +165,8 @@ export class Character extends Phaser.GameObjects.Container {
 
   /** Per-frame update: choose body and head frames, attach the head, y-sort. */
   refresh(dtMs: number) {
+    for(const [i,f] of this.flames.entries())f.setVisible(this.burning&&!this.swimming&&this.anim!=='dead').setAlpha(.7+.15*Math.sin(this.scene.time.now*.02+i)).setDisplaySize(27+4*Math.sin(this.scene.time.now*.016+i),16);
+
     if (this.swimming) this.drawWater();
     const now = this.scene.time.now;
     this.animTime += dtMs;

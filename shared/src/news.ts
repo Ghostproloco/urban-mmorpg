@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-04-breach-and-burn", date: "4 Dec 2026", title: "Asalta, flanquea y quema", items: [
+    "Las cinco bases tienen paredes, dos accesos de asalto y una puerta interior antes de la caja fuerte. Rompe las puertas de 60 HP con tus armas; se reconstruyen tras 45 segundos cuando el paso está libre. Si la base es de tu pandilla, USAR abre sus puertas durante 5 segundos.",
+    "Los lanzagranadas trazan una parábola sobre las paredes bajas, las puertas y la cobertura. La explosión sigue respetando paredes: la granada debe caer del otro lado para alcanzar a quienes se esconden allí. Los muros exteriores y las zonas seguras siguen bloqueando el tiro.",
+    "BRASA F-40: más alcance, combustible y cadencia, con quemadura de 3 segundos sobre jugadores y NPC de combate. Las quemaduras se renuevan sin acumularse y se apagan en el agua o en zona segura.",
+    "Lanzallamas, lanzagranadas, fusiles y escopetas seleccionados se ven más grandes, con manos y boca de fuego alineadas. Las cajas fuertes muestran su deterioro al perder vida.",
+  ] },
   { id: "2026-12-06-staff-halls-lang", date: "6 Dec 2026", title: "Casa de Eventos, Admin y más idiomas", items: [
     "Idiomas: español, inglés, portugués y francés. Cámbialo en Menú > Configuración > Idioma.",
     "Nueva CASA DE EVENTOS cerca de la plaza: los admins organizan concursos y reparten premios. También hay una CASA DE ADMINS (solo staff).",

@@ -14,6 +14,7 @@ export interface PlayerProfile {
 }
 
 export type ClientMsg =
+  | { t: "gate"; id: string }
   | { t: "selltrash" }
   | { t: "contract"; id: string }
   | { t: "hello"; token?: string; guest?: { name: string; look: Appearance } }
@@ -55,10 +56,11 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
-  tag?: string; weapon?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
+  burnUntil?: number; tag?: string; weapon?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
 }
 
 export type ServerMsg =
+  | { t: "gates"; list: import("./siege").GateState[] }
   | { t: "work"; from: string; until: number }
   | { t: "adminstate"; noclip: boolean; speed: number; scale: number; god?: boolean; invisible?: boolean; infAmmo?: boolean }
   | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
