@@ -116,6 +116,12 @@ export class WorldRenderer {
     for (const d of this.map.decals) this.imgs.decals.push(this.makeImage("decals", d));
   }
 
+  safeHealth(x:number,y:number,hp:number){
+    const i=this.map.objects.findIndex(o=>/^(bs_safe_|safe$)/.test(o.type)&&Math.hypot(o.x-x,o.y-y)<4);
+    const img=this.imgs.objects[i],frame=hp>37?0:hp>25?1:hp>12?2:3;
+    if(img&&this.scene.textures.exists(`obj_bs_safe_${frame}`))img.setTexture(`obj_bs_safe_${frame}`);
+  }
+
   private buildObjects() {
     for (const o of this.map.objects) this.imgs.objects.push(this.makeImage("objects", o));
   }

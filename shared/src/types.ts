@@ -42,6 +42,8 @@ export interface Door {
 export interface Zone extends Rect { name: string; safe?: boolean }
 
 export interface MapData {
+  baseGates?: import("./siege").BaseGate[];
+  lowWalls?: Rect[];
   safehouses?: import("./safehouses").Safehouse[];
   /** art passes already applied to this map (see hallart.ts) */
   art?: string[];

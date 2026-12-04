@@ -157,3 +157,7 @@ body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }
 
 .urban.lefty #joy { left: auto; right: max(var(--edge), env(safe-area-inset-right)); transform-origin: bottom right; }
 .urban.lefty #btns { right: auto; left: max(var(--edge), env(safe-area-inset-left)); transform-origin: bottom left; }
+
+/* A short action hint stays above the weapon dock and leaves the breach itself visible. */
+.urban .prompt { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); min-width: 0; max-width: min(360px, 45vw); border-image: none; border: 1px solid var(--uc-line); padding: 6px 10px !important; color: #d7eee9; font-size: 12px; box-shadow: 0 3px 12px #0005; }
+.urban .prompt::before { display: none; }

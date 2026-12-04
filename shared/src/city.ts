@@ -3,6 +3,7 @@
 // modular pieces (wall patch, roof patch, windows, door, cornice, roof props).
 import type { Building, Dir, MapData, Placed, WorldMeta, Zone } from "./types";
 import { ensureHousing } from "./housing";
+import { ensureBaseSiege } from "./siege";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
 import { ensureHalls } from "./halls";
@@ -573,5 +574,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   ensureHalls(map, meta);       // Admin House + Events Hall near the plaza
   refreshHallArt(map, meta);    // their art, and the art of the five gang bases
   refreshBaseFronts(map, meta); // the outside of the gang bases
+  ensureBaseSiege(map, meta);
   return map;
 }

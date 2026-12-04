@@ -10,7 +10,7 @@ export class MobLayer {
   private stamp = 0;
   constructor(private scene: Phaser.Scene, private meta: CharMeta) {}
 
-  apply(list: MobSnap[]) {
+  apply(list: MobSnap[],serverOffset=0) {
     this.stamp++;
     for (const s of list) {
       const def = MOB_KINDS[s.k]; if (!def) continue;
@@ -21,6 +21,7 @@ export class MobLayer {
         v = { ch, tx: s.x, ty: s.y, atk: s.atk, hp: s.hp, maxHp: s.maxHp, mv: s.mv, dir: s.dir, bar: this.scene.add.graphics().setDepth(1_000_011), seen: this.stamp };
         this.views.set(s.id, v);
       }
+      v.ch.burning=(s.burnUntil??0)>Date.now()+serverOffset;
       if (s.atk !== v.atk) { v.atk = s.atk; v.ch.playAttack("punch"); }
       v.tx = s.x; v.ty = s.y; v.hp = s.hp; v.maxHp = s.maxHp; v.mv = s.mv; v.dir = s.dir; v.seen = this.stamp;
     }

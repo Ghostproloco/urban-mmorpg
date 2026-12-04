@@ -12,6 +12,7 @@ const isWaterName = (n: string) => n.startsWith("water") && n !== "water_shore";
 export const SWIM_SPEED = 0.55;
 
 export class CollisionWorld {
+  readonly barriers = new Map<string, Rect>();
   readonly tile: number;
   readonly cols: number;
   readonly rows: number;
@@ -21,6 +22,7 @@ export class CollisionWorld {
   private buckets = new Map<number, Rect[]>();
 
   constructor(map: MapData, meta: Pick<WorldMeta, "objects">) {
+    for(const d of map.baseGates??[])this.barriers.set(d.id,d.rect);
     this.tile = map.tile;
     this.cols = map.width;
     this.rows = map.height;
@@ -41,6 +43,13 @@ export class CollisionWorld {
       const [w, h] = m.body;
       this.addRect({ x: o.x - w / 2, y: o.y - h, w, h });
     }
+  }
+
+  /** Arcing grenades clear props, breach gates and low interior walls, but never solid buildings or room boundaries. */
+  lobBlocked(x:number,y:number,map:MapData) {
+    const tx=Math.floor(x/this.tile),ty=Math.floor(y/this.tile);
+    if(!this.isSolidTile(tx,ty))return false;
+    return !(map.lowWalls??[]).some(r=>x>r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h);
   }
 
   setSolid(tx: number, ty: number, v = 1) {
@@ -71,7 +80,8 @@ export class CollisionWorld {
   }
 
   /** Does a box (px) overlap anything solid? */
-  boxBlocked(x: number, y: number, w: number, h: number): boolean {
+  boxBlocked(x: number, y: number, w: number, h: number, ignoreBarrier?: string): boolean {
+    for(const [id,r] of this.barriers)if(id!==ignoreBarrier && x<r.x+r.w && x+w>r.x && y<r.y+r.h && y+h>r.y)return true;
     const t = this.tile;
     const x0 = Math.floor(x / t), x1 = Math.floor((x + w - 0.001) / t);
     const y0 = Math.floor(y / t), y1 = Math.floor((y + h - 0.001) / t);
@@ -86,8 +96,8 @@ export class CollisionWorld {
   }
 
   /** Is a player standing at feet (fx, fy) colliding? */
-  playerBlocked(fx: number, fy: number): boolean {
-    return this.boxBlocked(fx - PLAYER_BOX.w / 2, fy - PLAYER_BOX.h, PLAYER_BOX.w, PLAYER_BOX.h);
+  playerBlocked(fx: number, fy: number, ignoreBarrier?: string): boolean {
+    return this.boxBlocked(fx - PLAYER_BOX.w / 2, fy - PLAYER_BOX.h, PLAYER_BOX.w, PLAYER_BOX.h, ignoreBarrier);
   }
 
   /** Move with axis-separated sliding collision. Returns the new feet position. */

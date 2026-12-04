@@ -18,6 +18,7 @@ export interface WeaponDef {
   magazine: number;            // 0 for melee weapons
   reload: number;              // ms
   tolerance: number;           // sideways tolerance of the hit (px)
+  visualScale?: number;
   element?: WeaponElement;
   ammoName?: string;
   projectileSpeed?: number;
@@ -57,12 +58,15 @@ export const WEAPONS: Record<string, WeaponDef> = {
 };
 // Visuals and sound are original; the labels use familiar weapon classes.
 Object.assign(WEAPONS, {
-  flamer: { id: "flamer", name: "BRASA F-40", kind: "gun", style: "shoot", element: "fire", ammoName: "Combustible", damage: 9, range: 170, cooldown: 180, price: 3200, magazine: 40, reload: 2100, tolerance: 28, pellets: 3, spread: .25, auto: true, projectileSpeed: 480, shop: "armory" },
+  flamer: { id: "flamer", name: "BRASA F-40", kind: "gun", style: "shoot", element: "fire", ammoName: "Combustible", damage: 9, range: 210, cooldown: 160, price: 3200, magazine: 50, reload: 2100, tolerance: 28, pellets: 3, spread: .25, auto: true, projectileSpeed: 480, shop: "armory" },
   acid: { id: "acid", name: "VÍBORA A-12", kind: "gun", style: "shoot", element: "acid", ammoName: "Reactivo", damage: 14, range: 330, cooldown: 550, price: 3600, magazine: 12, reload: 1900, tolerance: 22, projectileSpeed: 360, shop: "armory" },
   tesla: { id: "tesla", name: "ARCO T-24", kind: "gun", style: "shoot", element: "electric", ammoName: "Células", damage: 8, range: 400, cooldown: 220, price: 4100, magazine: 24, reload: 2200, tolerance: 20, auto: true, projectileSpeed: 900, shop: "armory" },
-  grenadier: { id: "grenadier", name: "Lanzagranadas MGL-6", kind: "gun", style: "shoot", element: "explosive", ammoName: "Granadas", damage: 33, range: 340, cooldown: 1100, price: 4800, magazine: 6, reload: 2800, tolerance: 30, blastRadius: 76, flightMs: 750, shop: "armory" },
+  grenadier: { id: "grenadier", name: "Lanzagranadas MGL-6", kind: "gun", style: "shoot", element: "explosive", ammoName: "Granadas", damage: 32, range: 340, cooldown: 1100, price: 4800, magazine: 6, reload: 2800, tolerance: 30, blastRadius: 76, flightMs: 750, shop: "armory" },
   cryo: { id: "cryo", name: "CERO K-20", kind: "gun", style: "shoot", element: "ice", ammoName: "Criocápsulas", damage: 6, range: 310, cooldown: 190, price: 3800, magazine: 20, reload: 1800, tolerance: 22, auto: true, projectileSpeed: 480, shop: "armory" },
 });
+// Only substantial weapons grow; grip/tip and support-hand transforms use this same multiplier.
+for(const id of ['flamer','grenadier','launcher'])WEAPONS[id].visualScale=1.28;
+for(const id of ['rifle','battle','hunter','pump','shotgun'])WEAPONS[id].visualScale=1.15;
 // Limited editions (numbered): TEMPESTAD (electric rail carbine, 250) and ECLIPSE (katana, 100), each with ability buttons.
 Object.assign(WEAPONS, {
   tempest: { id: "tempest", name: "TEMPESTAD", kind: "gun", style: "shoot", element: "electric", ammoName: "Células", damage: 10, range: 470, cooldown: 150, price: 1_500_000,
@@ -98,8 +102,10 @@ export const plantFactor = (id: string) => rootMs(id) <= 150 ? 0.4 : 0;
 export const rpm = (w: WeaponDef) => Math.round(60000 / w.cooldown);
 /** one-line stats for the shop and the phone: damage, rate of fire, magazine and reload */
 export function weaponLine(w: WeaponDef): string {
-  const parts = [`${w.damage}${w.pellets ? `×${w.pellets}` : ""} dmg`, `RoF ${rpm(w)} rpm`, `plants ${(rootMs(w.id) / 1000).toFixed(2)}s`];
+  const parts = [`${w.pellets ? `${Math.ceil(w.damage/w.pellets)}×${w.pellets}` : w.damage} dmg`, `RoF ${rpm(w)} rpm`, `plants ${(rootMs(w.id) / 1000).toFixed(2)}s`];
   if (w.kind === "gun") parts.push(`${w.magazine} ${w.ammoName ?? "balas"}`, `reload ${(w.reload / 1000).toFixed(1)}s`, w.auto ? "AUTO (hold)" : "semi-auto");
   else parts.push("melee");
+  if(w.element === "fire")parts.push("Quemadura 3 s · se apaga en el agua");
+  if(w.blastRadius)parts.push("Parábola sobre cobertura baja");
   return parts.join(" · ");
 }
