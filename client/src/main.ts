@@ -15,6 +15,7 @@ document.addEventListener("dblclick", (e) => e.preventDefault());
 import { NAME_RE } from "@urban/shared";
 import { BootScene } from "./scenes/BootScene";
 import { WorldScene } from "./scenes/WorldScene";
+import { prepareFirebase, googleLogin, emailLogin, firebaseIdToken, hasFirebaseUser, resetFirebasePassword, friendlyAuthError, logoutFirebase } from "./net/firebaseAuth";
 import { serverBase } from "./net/Net";
 import { session } from "./session";
 import { isTouchDevice, tagDevice } from "./device";
@@ -56,6 +57,7 @@ const msg = $<HTMLDivElement>("#l-msg");
 $("#l-ver").textContent = `build ${__BUILD__}`;
 
 function startGame() {
+  if (!login.isConnected) return;
   login.remove();
   void lockLandscape();
   // Render at the device pixel ratio so text and sprites stay sharp on phones,
@@ -78,7 +80,36 @@ function startGame() {
   window.addEventListener("orientationchange", () => setTimeout(fit, 200));
 }
 
+let firebaseEnabled = false;
+let authReady = false;
+let authBusy = false;
+function authStatus(text: string) { if (login.isConnected) msg.textContent = text; }
+function saveLogin(data: { token: string; name: string }) {
+  if (!login.isConnected) return;
+  session.token = data.token; session.name = data.name;
+  try { if (!firebaseEnabled) { localStorage.setItem("urban.token", data.token); localStorage.setItem("urban.name", data.name); } else { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } } catch { /* ignore */ }
+  startGame();
+}
+async function exchangeIdentity() {
+  const idToken = await firebaseIdToken();
+  const r = await fetch(`${http}/api/auth/firebase`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken, name: $<HTMLInputElement>("#l-name").value.trim(), look: session.look,
+      linkLegacy: $<HTMLInputElement>("#l-link").checked, legacyPassword: $<HTMLInputElement>("#l-legacy-pass").value }) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error ?? "No se ha podido entrar.");
+  saveLogin(data);
+}
 async function auth(kind: "login" | "register") {
+  if (!authReady || authBusy) return;
+  if (firebaseEnabled) {
+    authBusy = true; authStatus("Conectando…");
+    try {
+      if (!hasFirebaseUser() && $<HTMLInputElement>("#l-pass").value.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+      if (!hasFirebaseUser()) await emailLogin($<HTMLInputElement>("#l-email").value.trim(), $<HTMLInputElement>("#l-pass").value, kind === "register");
+      await exchangeIdentity();
+    } catch (e) { authStatus(friendlyAuthError(e)); } finally { authBusy = false; }
+    return;
+  }
   const name = $<HTMLInputElement>("#l-name").value.trim();
   const password = $<HTMLInputElement>("#l-pass").value;
   if (!NAME_RE.test(name)) { msg.textContent = "Username: 3-16 letters, numbers or _"; return; }
@@ -125,16 +156,41 @@ fetch(`${http}/api/health`).then((r) => r.json()).then((d) => {
   $(".l-online").classList.add("up");
 }).catch(() => { if (!login.isConnected) return; $("#l-online").textContent = "Server offline · guest mode still works"; $(".l-online").classList.add("down"); });
 
-// saved account: go straight into the game (the phone has a "Log out" app). A bad token sends you back here.
-try {
-  const t = localStorage.getItem("urban.token"), n = localStorage.getItem("urban.name");
-  if (t && n) {
-    session.token = t; session.name = n;
-    const splash = $("#l-splash"); splash.hidden = false;
-    setTimeout(() => splash.remove(), 2500);
-    startGame();
-  }
-} catch { /* storage unavailable */ }
+// Fetch runtime configuration before restoring sessions: deployment can switch safely after migration.
+$("#l-google").addEventListener("click", () => {
+  if (!firebaseEnabled || authBusy) return;
+  authBusy = true; authStatus("Abriendo Google…");
+  void googleLogin().then(() => exchangeIdentity()).catch(e => authStatus(friendlyAuthError(e))).finally(() => { authBusy = false; });
+});
+$("#l-link").addEventListener("change", () => {
+  $<HTMLInputElement>("#l-legacy-pass").hidden = !$<HTMLInputElement>("#l-link").checked;
+});
+$("#l-change").addEventListener("click", () => { void logoutFirebase().then(() => location.reload()); });
+$("#l-reset").addEventListener("click", () => {
+  void resetFirebasePassword($<HTMLInputElement>("#l-email").value.trim()).then(() => authStatus("Si existe la cuenta, recibirás instrucciones por correo.")).catch(e => authStatus(friendlyAuthError(e)));
+});
+void (async () => {
+  try {
+    const response = await fetch(`${http}/api/auth/config`, { cache: "no-store" });
+    if (!response.ok) throw new Error("No se ha podido comprobar el acceso. Recarga la página.");
+    const config = await response.json();
+    if (!login.isConnected) return;
+    if (config.firebase) {
+      firebaseEnabled = true;
+      $("#l-firebase").hidden = false;
+      $("#l-login").textContent = "Entrar"; $("#l-register").textContent = "Crear cuenta con correo";
+      $("#l-name").setAttribute("placeholder", "Apodo (solo para cuenta nueva o anterior)");
+      const user = await prepareFirebase(config.firebase);
+      if (!login.isConnected) return;
+      authReady = true;
+      if (user?.emailVerified) await exchangeIdentity();
+    } else {
+      authReady = true;
+      const t = localStorage.getItem("urban.token"), n = localStorage.getItem("urban.name");
+      if (t && n) { session.token = t; session.name = n; startGame(); }
+    }
+  } catch (e) { authStatus(friendlyAuthError(e)); }
+})();
 // character creator: animated preview (head + body composed like in game) with pickers
 (async function preview() {
   if (!login.isConnected) return;

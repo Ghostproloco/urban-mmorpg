@@ -1,6 +1,21 @@
 {
-  "name": "@urban/server", "version": "0.1.0", "private": true, "type": "module",
-  "scripts": { "dev": "tsx watch src/index.ts", "start": "tsx src/index.ts" },
-  "dependencies": { "ws": "8.18.0", "pg": "8.13.1", "@urban/shared": "0.1.0" },
-  "devDependencies": { "@types/ws": "8.5.13", "@types/pg": "8.11.10", "@types/node": "22.10.1" }
+  "name": "@urban/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@urban/shared": "0.1.0",
+    "firebase-admin": "^14.5.1",
+    "pg": "8.13.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.1",
+    "@types/pg": "8.11.10",
+    "@types/ws": "8.5.13"
+  }
 }

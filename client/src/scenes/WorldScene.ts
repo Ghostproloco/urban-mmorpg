@@ -1,3 +1,4 @@
+import { logoutFirebase } from "../net/firebaseAuth";
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
 import {
@@ -297,7 +298,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onLogout = () => {
       try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
       this.net.close();
-      location.reload();
+      void logoutFirebase().finally(() => location.reload());
     };
     this.applySettings(this.menu.settings);
     this.hud.onEmote = (e) => {

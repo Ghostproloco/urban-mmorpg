@@ -161,3 +161,11 @@ body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }
 /* A short action hint stays above the weapon dock and leaves the breach itself visible. */
 .urban .prompt { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); min-width: 0; max-width: min(360px, 45vw); border-image: none; border: 1px solid var(--uc-line); padding: 6px 10px !important; color: #d7eee9; font-size: 12px; box-shadow: 0 3px 12px #0005; }
 .urban .prompt::before { display: none; }
+
+/* Authentication stays scrollable inside Safari's changing visible viewport. */
+#l-firebase[hidden], #l-legacy-pass[hidden] { display: none; }
+#l-firebase { display: grid; gap: 8px; }
+#l-google { background: #f3f5f8; color: #17212b; min-height: 44px; }
+#login .l-link { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12px; line-height: 1.4; }
+#login .l-link input { width: 20px; min-height: 24px; flex: 0 0 20px; }
+#login .card { max-height: calc(var(--uc-vh, 100dvh) - 24px); overflow-y: auto; }

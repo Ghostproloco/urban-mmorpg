@@ -125,3 +125,7 @@ magazine system; separate reserve-ammunition purchases are not implemented.
 
 `python3 tools/import_special_weapons.py` rebuilds their transparent sprites from the two
 `raw/special_*.jpg` sheets. It also runs at the end of `npm run assets`.
+
+## Firebase Authentication and private persistence
+
+Optional Firebase backend: Google sign-in, verified email sign-in, legacy account linking and server-only Firestore storage. Activation requires a new configured Firebase project and a verified offline migration; existing installations keep their current storage until then. See [docs/FIREBASE.md](docs/FIREBASE.md) for setup, migration, safeguards and emulator tests. Never put Admin credentials in the client or Git.
