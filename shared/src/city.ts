@@ -32,7 +32,7 @@ function rng(seed: number) {
   };
 }
 
-type InteriorKind = "house" | "shop" | "cafe" | "restaurant" | "hospital" | "police" | "bank" | "gym" | "club" | "warehouse" | "hq" | "armory";
+type InteriorKind = "house" | "shop" | "cafe" | "restaurant" | "hospital" | "police" | "bank" | "gym" | "club" | "warehouse" | "hq" | "armory" | "gunshop" | "carshop" | "trophy";
 
 export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   const R = rng(seed);
@@ -180,6 +180,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       hospital: ["fl_tile_grey", "cream"], police: ["fl_tile_dark", "grey"], bank: ["fl_marble_black", "marble_white"],
       gym: ["fl_carpet_dark", "concrete"], club: ["fl_marble_black", "spot"], warehouse: ["fl_stone", "concrete"],
       hq: ["fl_walnut", "brick_black"], armory: ["fl_arm_wood", "armbrick"],
+      gunshop: ["fl_arm_concrete", "armbrick"], carshop: ["fl_tile_beige", "cream"], trophy: ["fl_marble_gold", "brick_black"],
     };
     const [floor, w] = style[kind];
     fill(rx, ry, ROOM_W, 1, `wall_in_${w}_t`);
@@ -268,6 +269,22 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
         rug("rug_diamond", 6, 5); f("table_dining", 5, 5, 24); f("desk_gaming", 1, 2, 24); f("safe", 11, 2);
         f("sofa", 9, 7); f("tv_stand", 9, 2, 0); f("wine_rack", 4, 2); f("plant_monstera", 1, 8); f("lamp_arc", 11, 5);
       },
+      gunshop: () => {
+        wl("arm_rack_rifles", 1.5); wl("arm_rack_pistols", 3.5); wl("arm_poster1", 8); wl("arm_poster3", 9.5); wl("arm_open_sign", 11, 24); wl("arm_lamp", 6, 52);
+        f("arm_counter", 6, 4, 0); f("arm_register", 6, 3, 14);          // the clerk stands behind this counter
+        f("arm_cabinet", 1, 4, 10); f("arm_stand_shotguns", 10, 4); f("arm_shelf_ammo", 11, 3, 6); f("arm_locker", 11, 6, 0);
+        f("arm_workbench", 2, 7, 0); f("arm_target_human", 10, 8); f("arm_mannequin_vest", 8, 8); f("arm_sandbags", 4, 8, 0); f("arm_barrel", 1, 8);
+      },
+      carshop: () => {
+        wl("win_day", 2.5); wl("pic_city", 6); wl("win_day", 9.5); wl("curtain_beige", 2.5, 2); wl("curtain_beige", 9.5, 2);
+        f("reception", 7, 4, 0); f("desk_laptop", 2, 3, 0); f("desk_laptop", 2, 6, 0); f("lamp_arc", 4, 4);
+        f("sofa", 10, 7, -10); f("table_coffee", 10, 5, -10); f("vending_drinks", 11, 2); f("plant_tall", 11, 8); f("plant_monstera", 1, 8);
+      },
+      trophy: () => {
+        wl("win_arch", 2); wl("pic_sunset", 6); wl("win_arch", 10);
+        f("reception", 6, 4, 0); f("ad_trophies", 2, 2); f("ad_trophies", 10, 2); f("glass_cabinet", 1, 5); f("glass_cabinet", 11, 5);
+        f("statue", 2, 8); f("statue", 10, 8);
+      },
       armory: () => {
         wl("arm_rack_rifles", 1.5); wl("arm_rack_pistols", 3.5); wl("arm_poster1", 8); wl("arm_poster3", 9.5); wl("arm_open_sign", 11, 24); wl("arm_lamp", 6, 52);
         f("arm_counter", 6, 5, 0); f("arm_register", 6, 4, 14);
@@ -282,13 +299,15 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     };
     furn[kind]();
     // shop counter = in front of the till / bar / reception of this room
-    const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number]>> = {
-      cafe: ["cafe", 6.5, 4.6], restaurant: ["food", 6.5, 3.6], hospital: ["pharmacy", 7.5, 5.6],
-      armory: ["armory", 6.5, 6.6],
-      shop: [({ "Car Dealership": "cars", "Gun Shop": "weapons", "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Gun Shop"] ?? "clothes", title === "Clothing Store" ? 9.9 : 9.5, 7.4],
+    // [shop kind, customer spot (tiles), clerk spot: behind the till / bar / counter, facing the customer]
+    const shopKind = ({ "Hat Shop": "hats", "PK Rewards": "pk" } as const)[title as "Hat Shop"] ?? "clothes";
+    const counter: Partial<Record<InteriorKind, [NonNullable<MapData["shops"]>[number]["kind"], number, number, number, number]>> = {
+      cafe: ["cafe", 6.5, 4.6, 6.5, 3.25], restaurant: ["food", 6.5, 3.6, 8.5, 2.75], hospital: ["pharmacy", 7.5, 5.6, 7.5, 4.3],
+      armory: ["armory", 6.5, 6.6, 5.9, 5.15], gunshop: ["weapons", 6.5, 5.6, 5.9, 4.15], carshop: ["cars", 7.5, 5.6, 7.5, 4.3], trophy: ["pk", 6.5, 5.6, 6.5, 4.3],
+      shop: [shopKind, title === "Clothing Store" ? 9.9 : 9.5, 7.4, 9.75, 6.3],
     };
     const c = counter[kind];
-    if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title });
+    if (c) shops.push({ id: `shop_${roomIdx}`, kind: c[0], x: Math.round((rx + c[1]) * T), y: Math.round((ry + c[2]) * T), title, npc: { x: Math.round((rx + c[3]) * T), y: Math.round((ry + c[4]) * T) } });
     const exitId = `exit_${roomIdx}`;
     doors.push({ id: exitId, rect: { x: gx * T, y: (ry + ROOM_H - 1) * T + 18, w: T, h: 30 }, to: { ...outside, dir: "south" }, label: "Exit" });
     return { x: (gx + 0.5) * T, y: (ry + ROOM_H - 2) * T + 20 };
@@ -412,7 +431,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     const { x, y } = block(0, 1);
     fill(x, y, B, B, "sidewalk_dark");
     building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_glass_warm", windows: ["window_shop"], sign: "HATS", kind: "shop", title: "Hat Shop" });
-    building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "shop", title: "Gun Shop" });
+    building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "gunshop", title: "Gun Shop" });
     fill(x, y + 7, B, 8, "asphalt"); fill(x + 3, y + 8, 6, 5, "pavers");
     scenery({ x: x + 10, y: y + 8, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], upper: ["window_small"] });
     for (let k = 0; k < 3; k++) set(x + k * 2, y + 7, "parking");
@@ -485,7 +504,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     const { x, y } = block(2, 2);
     fill(x, y, B, B, "sidewalk_dark");
     building({ x: x + 1, y, w: 8, h: 7, facade: 4, wall: "wall_brick_dark", roof: "roof_flat", flat: true, door: "door_dark_lamp", windows: ["window_small"], upper: ["window_small"], sign: "HQ", kind: "hq", title: "Gang HQ" });
-    building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_neon", windows: ["window_small"], sign: "PK REWARDS", kind: "shop", title: "PK Rewards" });
+    building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_neon", windows: ["window_small"], sign: "PK REWARDS", kind: "trophy", title: "PK Rewards" });
     scenery({ x, y: y + 8, w: 2, h: 3, facade: 2, wall: "wall_dark", roof: "roof_slate", windows: ["window_small"] });
     decal("graffiti_skull", (x + 3) * T, (y + 8.4) * T); decal("graffiti_tag", (x + 9) * T, (y + 9) * T);
     building({ x: x + 2, y: y + 10, w: 11, h: 5, facade: 2, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Depot" });
@@ -497,7 +516,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Harbour front: dealership, fish market and a promenade
     const { x, y } = block(3, 2);
     fill(x, y, B, B, "cobble1"); fill(x, y + 7, B, 2, "brick_paving");
-    building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_wood", roof: "roof_red", door: "door_wood_lamp", windows: ["window_warm"], sign: "CAR DEALER", kind: "shop", title: "Car Dealership" });
+    building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_wood", roof: "roof_red", door: "door_wood_lamp", windows: ["window_warm"], sign: "CAR DEALER", kind: "carshop", title: "Car Dealership" });
     scenery({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_navy", roof: "roof_blue", windows: ["window_shop"], sign: "FISH MARKET" });
     obj("palm_big", x + 2, y + 8); obj("palm_big", x + 12, y + 8); obj("lamp_classic", x + 7, y + 8); obj("lamp_classic", x + 9, y + 7);
     obj("market_stall", x + 4, y + 11); obj("market_tent", x + 10, y + 11); obj("pergola", x + 14, y + 7);

@@ -382,8 +382,8 @@ export class WorldScene extends Phaser.Scene {
       const [name, line] = names[shop.kind] ?? ["Clerk", "Welcome!"];
       const head = this.chars.head.list[(i + 1) % this.chars.head.list.length];
       const body = this.chars.body.list[i % this.chars.body.list.length];
-      const ch = new Character(this, shop.x + 25, shop.y - 27, name, { head, body }, this.chars);
-      ch.setState_(i % 2 ? "west" : "south", "idle");
+      const ch = new Character(this, shop.npc?.x ?? shop.x + 25, shop.npc?.y ?? shop.y - 27, name, { head, body }, this.chars);
+      ch.setState_(shop.npc ? "south" : i % 2 ? "west" : "south", "idle");        // behind the counter, looking at the customer
       ch.refresh(0);
       this.npcs.push({ ch, x: shop.x, y: shop.y, line });
     }

@@ -527,3 +527,9 @@
 - **Prueba de carga** (`node tools/loadtest.mjs 80 24 ws://localhost:PORT`, bots invitados caminando/chateando/pegando, servidor local sin DEV_COMMANDS): 80 bots conectados a la vez, 0 errores, latencia HTTP p95 7 ms, CPU del servidor ~10–15 % de un núcleo en este contenedor. **Hallazgo**: con 80 jugadores en la misma plaza cada cliente recibe ~155 KB/s (snapshot a 10 Hz con nombre+aspecto de todos). Para beta (10–30 personas) vale; si crece, enviar nombre/aspecto solo al ver al jugador por primera vez.
 - **Recorrido del mapa**: 53 puertas/zonas visitadas en navegador móvil (844×390): sin errores de consola ni recursos 404.
 - **NO probado**: PostgreSQL real, carga con jugadores reales/móviles reales, el servidor de Hetzner (solo este contenedor).
+
+### Vendedores en su sitio y tiendas con decoración propia — 2026-12-06
+- `MapData.shops[].npc` (opcional): dónde se pone el vendedor (detrás del mostrador/barra/recepción, mirando al sur). El cliente lo usa; mapas antiguos sin `npc` usan el sitio de antes.
+- Nuevos interiores en `city.ts`: `gunshop` (Gun Shop: mostrador, vitrina, estantes, diana), `carshop` (Car Dealership: recepción, mesas, sofá), `trophy` (PK Rewards: trofeos, vitrinas, estatuas). Hat Shop y Clothing Store siguen con el interior de ropa (vendedor tras la caja).
+- **Probado**: tests (166 OK), Playwright: los 10 interiores en pantalla; vendedores tras el mostrador en tienda de ropa, sombreros, cafetería, hospital, Gun Shop, PK Rewards, concesionario y Armería.
+- **NO probado**: iPhone real; el vendedor del restaurante/diner queda al extremo de la barra (el sprite de la barra lo tapaba detrás); la Hat Shop sigue pareciéndose a la de ropa (falta decoración propia de gorras).

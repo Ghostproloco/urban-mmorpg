@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-shops", date: "6 Dec 2026", title: "Tiendas con vendedores en su sitio", items: [
+    "Los vendedores ya están detrás de su mostrador, barra o recepción, mirando al cliente.",
+    "Tiendas con decoración propia: la Armería de las pistolas (Gun Shop) con mostrador, vitrinas y munición; el concesionario con mesas de venta y sofás; y PK Rewards con trofeos y estatuas.",
+  ] },
   { id: "2026-12-06-city2", date: "6 Dec 2026", title: "Ciudad nueva y vitrinas de la Armería", items: [
     "Mapa rediseñado: manzanas más llenas (comercios, fábrica, parque con lago, plaza de mercado, puerto con pescadería) y calles con árboles.",
     "La Armería tiene vitrinas con todas las armas a la venta: toca una (o ponte al lado y pulsa USAR) y se abre su ficha para comprarla.",
