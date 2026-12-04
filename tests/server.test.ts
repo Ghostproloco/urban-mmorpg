@@ -211,12 +211,12 @@ describe("economy (server-authoritative)", () => {
 
   it("using food heals and consumes it", () => {
     const { game, p, c } = make();
-    p.inv = { pizza: 1 }; p.hp = 30;
+    p.inv = { pizza: 1 }; p.hp = 10;
     game.handle(p, { t: "use", item: "pizza" });
-    expect(p.hp).toBe(75); expect(p.inv.pizza).toBeUndefined();
+    expect(p.hp).toBe(33); expect(p.inv.pizza).toBeUndefined();
     expect(c.got.some((m) => m.t === "hp")).toBe(true);
     p.lastEcon = 0; game.handle(p, { t: "use", item: "pizza" });        // none left
-    expect(p.hp).toBe(75);
+    expect(p.hp).toBe(33);
   });
 
   it("trash pays only after selling at the recycling depot", () => {
@@ -749,19 +749,19 @@ describe("travelling bullets", () => {
     return {game,a,b,tick};
   };
   it("deals damage after travelling to a target, never at trigger time",()=>{
-    const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});expect(b.hp).toBe(100);
-    for(let i=0;i<10;i++)tick();expect(b.hp).toBe(86);
+    const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});expect(b.hp).toBe(50);
+    for(let i=0;i<10;i++)tick();expect(b.hp).toBe(43);
   });
   it("removes a disconnected shooter's bullets and broadcasts their removal",()=>{
     const {game,a,b,tick}=setup();
     const events:ServerMsg[]=[];b.conn={send:m=>events.push(m),close:()=>{}};
     game.handle(a,{t:"attack"}); game.leave(a.id);
     expect(events.some(m=>m.t==="impact")).toBe(true);
-    for(let i=0;i<20;i++)tick();expect(b.hp).toBe(100);
+    for(let i=0;i<20;i++)tick();expect(b.hp).toBe(50);
   });
   it("lets a target dodge before the projectile arrives",()=>{
     const {game,a,b,tick}=setup();game.handle(a,{t:"attack"});b.y+=50;
-    for(let i=0;i<30;i++)tick();expect(b.hp).toBe(100);
+    for(let i=0;i<30;i++)tick();expect(b.hp).toBe(50);
   });
 });
 
@@ -864,13 +864,13 @@ describe("drivable cars", () => {
     const z = map.zones.find((q) => q.name === "Industrial Zone")!, sp = { x: z.x + 5 * map.tile, y: z.y + 11 * map.tile }; a.x = sp.x; a.y = sp.y; b.x = sp.x + 30; b.y = sp.y; a.inv.car_hatch = 1; car(game, a, "take", "hatch");
     const c = game.cars.cars.get(a.id)!;
     a.x = c.x; a.y = c.y; car(game, a, "enter");
-    b.x = c.x + 10; b.y = c.y; b.hp = 100;
+    b.x = c.x + 10; b.y = c.y; b.hp = 50;
     game.mobs.spawnAll();
     c.lx = c.x - 60;                                        // moved 60 px in the last 0.1 s = 600 px/s
     // b stands in a safe zone near the dealer? only hurt when not safe
     const safe = game.inSafeZone(b.x, b.y);
     game.cars.tick(0.1);
-    expect(safe).toBe(false); expect(b.hp).toBeLessThan(100);
+    expect(safe).toBe(false); expect(b.hp).toBeLessThan(50);
   });
 });
 
@@ -1146,8 +1146,8 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     const stepBullets = () => { for (let i = 0; i < 60; i++) (g as unknown as { tickBullets(): void }).tickBullets(); };
     g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(true);                      // ability works
     const wait = Date.now(); s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); stepBullets();
-    expect(v1.hp).toBeLessThan(100); expect(v2.hp).toBeLessThan(100);                       // pierced through the first victim
-    expect(v3.hp).toBeLessThan(100);                                                         // and jumped to the one off the line
+    expect(v1.hp).toBeLessThan(50); expect(v2.hp).toBeLessThan(100);                       // pierced through the first victim
+    expect(v3.hp).toBeLessThan(50);                                                         // and jumped to the one off the line
     expect(s.ammo.tempest ?? WEAPONS.tempest.magazine).toBe(WEAPONS.tempest.magazine);       // free ammo while charged
     s.abilityActive = false; s.abilityUntil = 0;
     const before = s.abilityReadyAt; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // still cooling down
@@ -1163,7 +1163,7 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     g.mobs.clear(); s.weapons.push("tempest"); s.equipped = "tempest"; s.dir = "east";
     g.handle(s, { t: "attack", dir: "east" });
     for (let i = 0; i < 60; i++) (g as unknown as { tickBullets(): void }).tickBullets();
-    expect(v1.hp).toBeLessThan(100); expect(v2.hp).toBe(100);
+    expect(v1.hp).toBeLessThan(50); expect(v2.hp).toBe(50);
     g.handle(s, { t: "ability" });
     s.abilityUntil = Date.now() - 1;                                                         // the shockwave fires when the ability ends
     (g as unknown as { tickAbilities(): void }).tickAbilities();

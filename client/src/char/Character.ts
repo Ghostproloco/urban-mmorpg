@@ -23,7 +23,7 @@ export class Character extends Phaser.GameObjects.Container {
   dir: Dir = "south";
   anim: Anim = "idle";
   hp = 100;
-  maxHp = 100;
+  maxHp = 50;
   private shadow: Phaser.GameObjects.Ellipse;
   private body_: Phaser.GameObjects.Sprite;
   private head: Phaser.GameObjects.Sprite;

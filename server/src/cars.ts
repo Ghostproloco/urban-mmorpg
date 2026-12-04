@@ -126,7 +126,7 @@ export class CarWorld {
       const moved = Math.hypot(c.x - c.lx, c.y - c.ly), v = moved / dt; c.lx = c.x; c.ly = c.y;
       if (drv?.userId && moved < 80) { drv.driveAcc += moved; while (drv.driveAcc >= 1500) { drv.driveAcc -= 1500; advanceContract(drv.inv, "driver"); this.g.addXp(drv, 5); } }
       if (!drv || v < CAR_HIT_SPEED) continue;
-      const dmg = Math.round(8 + v / 12);
+      const dmg = Math.round(4 + v / 24);
       let crashed = 0;
       for (const o of this.g.players.values()) {
         if (o === drv || o.id === c.pax || o.carOf || o.deadUntil || o.god || this.g.inSafeZone(o.x, o.y)) continue;

@@ -1043,14 +1043,14 @@ export class Game {
         if (w?.ability && !p.deadUntil && !this.inSafeZone(p.x, p.y)) {
           const radius = 130;
           this.broadcastNear(p.x, p.y, { t: "shock", weapon: w.id, x: p.x, y: p.y, radius });
-          for (const t of this.zapTargets(p, p.x, p.y, radius, new Set())) this.zapHit(p, t.o, 26 * (1 - 0.5 * t.d / radius));
+          for (const t of this.zapTargets(p, p.x, p.y, radius, new Set())) this.zapHit(p, t.o, 13 * (1 - 0.5 * t.d / radius));
         }
         continue;
       }
       if (now < p.nextStrike) continue;
       p.nextStrike = now + 330;
       const near = this.zapTargets(p, p.x, p.y, 240, new Set()), t = near[Math.floor(Math.random() * Math.min(3, near.length))];
-      if (t) { this.broadcastNear(t.x, t.y, { t: "strike", weapon: w.id, x: t.x, y: t.y }); this.zapHit(p, t.o, 16); }
+      if (t) { this.broadcastNear(t.x, t.y, { t: "strike", weapon: w.id, x: t.x, y: t.y }); this.zapHit(p, t.o, 8); }
       else if (Math.random() < 0.5) { const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 110; this.broadcastNear(p.x, p.y, { t: "strike", weapon: w.id, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r }); }
     }
   }

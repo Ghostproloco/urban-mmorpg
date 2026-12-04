@@ -38,7 +38,7 @@ export class Hud {
       </div>
       <div class="hud-top">
         <img class="hp-heart" src="assets/ui/heart.png" alt="" />
-        <div class="hp"><div class="hp-fill"></div><span class="hp-text">100</span></div>
+        <div class="hp"><div class="hp-fill"></div><span class="hp-text">50</span></div>
         <div class="money"><img src="assets/ui/cash.png" alt="" /><span>0</span></div>
         <img class="status" src="assets/ui/signal_off.png" alt="offline" title="offline" />
       </div>

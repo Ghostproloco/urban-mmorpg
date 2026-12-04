@@ -44,8 +44,8 @@ describe('special arsenal',()=>{
  });
  it('new projectile types apply damage at their own speed',()=>{
   const {g,p}=setup('acid');const q=new Player('b','Bravo',p.look,p.conn,350,300,null);g.players.set(q.id,q);
-  g.handle(p,{t:'attack'});(g as any).tickBullets();expect(q.hp).toBe(100);
-  for(let i=0;i<8;i++)(g as any).tickBullets();expect(q.hp).toBe(73);
+  g.handle(p,{t:'attack'});(g as any).tickBullets();expect(q.hp).toBe(50);
+  for(let i=0;i<8;i++)(g as any).tickBullets();expect(q.hp).toBe(36);
  });
  it('grenade impacts carry the correct effect identifier',()=>{
   vi.useFakeTimers();const {g,p,got}=setup('grenadier');g.handle(p,{t:'attack'});

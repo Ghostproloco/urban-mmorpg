@@ -12,10 +12,10 @@ export interface ItemDef {
 
 export const ITEMS: Record<string, ItemDef> = {
   trash_bag: {id:"trash_bag",name:"Collected trash",icon:"world/objects/trash_bags.png",price:0,desc:"Sell at the Recycling Depot for $15 each."},
-  coffee: { id: "coffee", name: "Coffee", icon: "world/objects/item_coffee.png", price: 8, heal: 15, desc: "Hot coffee. Restores 15 HP." },
-  energy: { id: "energy", name: "Energy Drink", icon: "ui/icon_energy.png", price: 15, heal: 25, desc: "Fizzy energy. Restores 25 HP." },
-  pizza: { id: "pizza", name: "Pizza", icon: "world/objects/item_pizza.png", price: 25, heal: 45, desc: "A whole pizza. Restores 45 HP." },
-  medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 100, desc: "Restores all your HP." },
+  coffee: { id: "coffee", name: "Coffee", icon: "world/objects/item_coffee.png", price: 8, heal: 8, desc: "Hot coffee. Restores 8 HP." },
+  energy: { id: "energy", name: "Energy Drink", icon: "ui/icon_energy.png", price: 15, heal: 13, desc: "Fizzy energy. Restores 13 HP." },
+  pizza: { id: "pizza", name: "Pizza", icon: "world/objects/item_pizza.png", price: 25, heal: 23, desc: "A whole pizza. Restores 23 HP." },
+  medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 50, desc: "Restores all your HP." },
 };
 
 export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk";
