@@ -2,6 +2,16 @@ import Phaser from "phaser";
 import { gameViewport, trackViewport } from "./viewport";
 import "./style.css";
 import "./urban.css";
+
+// iOS Safari ignores user-scalable=no: block pinch (gesture events) and double-tap zoom by hand.
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener("touchend", (e) => {
+  const now = Date.now(), t = e.target as HTMLElement | null;
+  if (now - lastTouchEnd < 350 && !t?.closest("input, textarea, button, [role=button]")) e.preventDefault();   // buttons keep rapid taps (attack, etc.)
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener("dblclick", (e) => e.preventDefault());
 import { NAME_RE } from "@urban/shared";
 import { BootScene } from "./scenes/BootScene";
 import { WorldScene } from "./scenes/WorldScene";

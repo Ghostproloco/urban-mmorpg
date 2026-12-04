@@ -898,3 +898,5 @@ body.typing .ability-bar, body.chat-open .ability-bar, body.editing .ability-bar
 .rc-line.join { color: #7fe0b4; } .rc-line.leave { color: #9a80b4; } .rc-line.cmd { color: #ffd98a; } .rc-line.chat { color: #e8e1f0; } .rc-line.rc { color: #8fd0ff; } .rc-line.pm { color: #ff9ad0; }
 .rc-ban { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #241a35; }
 .rc-left .admin-search { flex: none; height: 40px; }
+
+button, input, select, textarea, a, [role=button] { touch-action: manipulation; }

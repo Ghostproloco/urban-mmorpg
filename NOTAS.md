@@ -508,3 +508,7 @@
 - **Probado**: `npm test` (163 OK, incluye prueba RC: no-admin no recibe nada, lista, PM, warp, registro), typecheck, Playwright 844×390 con dos invitados (lista, ficha, consola).
 - **NO probado**: iPhone real, botones de acciones uno a uno en navegador, ban/unban desde la pestaña, muchos jugadores a la vez.
 - **Pendiente (ideas estilo Graal RC)**: observar a un jugador (cámara), registro persistente en BD, editor de flags/atributos más amplio, historial de bans persistente.
+
+## Sin zoom con doble toque en móvil — 2026-12-06
+- iOS Safari ignora `user-scalable=no`: `client/src/main.ts` bloquea `gesturestart/change/end`, el doble toque (dos `touchend` en <350 ms, salvo en botones/inputs para no perder toques rápidos) y `dblclick`; `style.css` pone `touch-action: manipulation` en botones/inputs.
+- **Probado**: typecheck. **NO probado**: iPhone real (no tengo uno aquí); conviene que lo compruebes tocando dos veces en el mapa y en el chat.
