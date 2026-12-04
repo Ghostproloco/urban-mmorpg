@@ -885,7 +885,6 @@ export class WorldScene extends Phaser.Scene {
     hud.hidden = false;
     hud.textContent = m.state === "open" ? `🏁 Race opens · ${m.racers} joined` : `🏁 Checkpoint ${m.next + 1}/${m.checkpoints.length}`;
   }
-  /** title over the Industrial Base: owner and how long their gang has held it in total */
   /** World art draws the safe; these are its authoritative owner label and health bar. */
   private drawTurfs() {
     for (const t of this.turfList) {

@@ -48,7 +48,7 @@ try{
   await page.goto(origin);await page.waitForSelector('.menu.open[data-tab="news"]',{timeout:60000});await page.click('.menu-close');
   await page.waitForFunction(()=>window.__game?.online());await assertHud(page,touch);
   await page.screenshot({path:`out/profile-phone/${name}-hud.png`});
-  await openHome(page);assert.equal(await page.locator('.phone-app').count(),18);
+  await openHome(page);assert.equal(await page.locator('.phone-app').count(),19);
   assert.equal(await page.locator('.phone-apps').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),3);
   await page.screenshot({path:`out/profile-phone/${name}-phone.png`});
   await page.click('[data-app="account"]');await page.waitForSelector('.account-admin');

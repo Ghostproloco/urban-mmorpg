@@ -878,7 +878,7 @@ export class Game {
         const stepDistance=(w.projectileSpeed ?? 650)*.025/4;
         b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
         const safe=this.turf.at(b.x,b.y);
-        if(safe)this.turf.hit(safe,shooter,b.safeHits);
+        if(safe && b.traveled<=w.range && !this.inSafeZone(b.x,b.y))this.turf.hit(safe,shooter,b.safeHits);
         let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
         if (mob) { this.mobs.damage(shooter, mob, Math.round(Math.ceil(w.damage / (w.pellets ?? 1)) * aimDamage(shooter.inv))); stop = true; }
