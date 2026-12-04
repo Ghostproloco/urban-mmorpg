@@ -22,7 +22,9 @@ async function assertHud(page,touch){
   assert(!overlap,`${a.selector} overlaps ${b.selector}`);
  }
  const hpHeight=await page.locator('.hp-fill').evaluate(e=>e.getBoundingClientRect().height);assert(hpHeight>=10,'Health fill must be visibly tall');
- assert(!(await page.locator('.admin-toggle').isVisible()),'Admin must not float over the health bar');
+ assert(await page.locator('.admin-toggle').isVisible(),'Authorized admin keeps the admin shortcut');
+ const admin=await page.locator('.admin-toggle').boundingBox(),health=await page.locator('.hud-top').boundingBox();
+ assert(admin.x>=health.x+health.width || admin.y>=health.y+health.height || admin.x+admin.width<=health.x || admin.y+admin.height<=health.y,'Admin shortcut must not overlap health');
  assert(!(await page.locator('.mini-wrap').isVisible()),'Map is folded by default');
  assert((await page.locator('.dock-equip.selected').count())>=1,'Current weapon must be in a visible shortcut');
 }

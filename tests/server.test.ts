@@ -126,7 +126,7 @@ describe("industrial base", () => {
     expect(conn.got.find((m) => m.t === "base")).toMatchObject({ owner: gang.id, tag: "KEEP" });
   });
 
-  it("requires a single gang to hold the open point, and pauses when contested", () => {
+  it("never captures a base by standing on the old flag", () => {
     const game = new Game(map, meta, new FileStore("/tmp/urban-base-test.json"));
     const point = cityBase(map, game.world)!;
     expect(point).toBeTruthy();
@@ -140,9 +140,9 @@ describe("industrial base", () => {
     expect(aConn.got.at(-1)).toMatchObject({ t: "base", challenger: null, progress: 0 });
     b.x += 200;
     for (let i = 0; i < 11; i++) tick();
-    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: null, progress: 11 });
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: null, progress: 0 });
     tick();
-    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: "one", tag: "ONE", progress: 0 });
+    expect(aConn.got.at(-1)).toMatchObject({ t: "base", owner: null, progress: 0 });
     game.leave(a.id); game.leave(b.id);
   });
 });
@@ -920,7 +920,7 @@ describe("gang turf and base hours", () => {
     const game = new Game(map, meta, store); await game.initializeBase();
     return { store, user, gang, game };
   };
-  it("a gang alone on a flag takes the district after 20 s, then collects tax and hold time", async () => {
+  it("50 safe hits claim the district, then collect tax and hold time", async () => {
     const { user, gang, game } = await mk(), c = fakeConn();
     const t = game.turf; t.list();
     const flag = t.points.get("Eastside")!; expect(flag).toBeTruthy();
@@ -928,7 +928,7 @@ describe("gang turf and base hours", () => {
     p.gangId = gang.id; p.tag = "TURF"; p.money = 0;
     for (let i = 0; i < 19; i++) t.tick();
     expect(t.owners.Eastside).toBeUndefined();
-    t.tick();
+    for(let i=0;i<50;i++)t.hit("Eastside",p,new Set());
     expect(t.owners.Eastside).toMatchObject({ gangId: gang.id, tag: "TURF" });
     for (let i = 0; i < 5; i++) t.tick();
     const rank = t.ranking(); expect(rank[0]).toMatchObject({ tag: "TURF", turfs: 1 });

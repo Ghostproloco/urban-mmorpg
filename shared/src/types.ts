@@ -40,6 +40,7 @@ export interface Door {
 export interface Zone extends Rect { name: string; safe?: boolean }
 
 export interface MapData {
+  safehouses?: import("./safehouses").Safehouse[];
   name: string;
   version: number;
   width: number;      // tiles

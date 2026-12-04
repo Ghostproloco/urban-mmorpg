@@ -1,30 +1,28 @@
-// Gang turf and the hold-time ledger. The Industrial Base lives in Game (tickBase); this class adds four more flags
-// (TURF_ZONES), counts how long every gang has held the base and the turf (cumulative, persisted), pays the turf tax and
-// tells everybody the ranking. All capture rules run here on the server.
-import { TURF_RADIUS, TURF_REQUIRED, TURF_TAX, TURF_TAX_MS, TURF_ZONES, advanceContract, turfPoint, type GangRank, type TurfInfo } from "@urban/shared";
-import type { Game } from "./game";
+// Authoritative safe damage, district ownership, persisted hold-time ledger and tax payouts.
+import { SAFE_HP, TURF_TAX, TURF_TAX_MS, advanceContract, type GangRank, type TurfInfo } from "@urban/shared";
+import type { Player, Game } from "./game";
 
 interface Stat { tag: string; name: string; baseMs: number; turfMs: number }
-interface Saved { owners: Record<string, { gangId: string; tag: string }>; stats: Record<string, Stat> }
+interface Saved { owners: Record<string, { gangId: string; tag: string }>; stats: Record<string, Stat>; hp?: Record<string, number> }
 
 export class TurfWorld {
   points = new Map<string, { x: number; y: number }>();
   owners: Record<string, { gangId: string; tag: string }> = {};
   stats: Record<string, Stat> = {};
-  private cap = new Map<string, { gang: string | null; progress: number }>();
+  private hp: Record<string,number> = {};
   private dirty = false; private lastSave = Date.now(); private lastTax = Date.now(); private lastCheck = Date.now(); private lastSent = ""; private lastRank = 0;
   private ready = false;
   constructor(private g: Game) {}
-  /** flag positions (needs the map, so not done in the constructor) */
+  /** Safe positions come from the generated or upgraded map. */
   private setup() {
     if (this.ready) return; this.ready = true;
-    for (const z of TURF_ZONES) { const p = turfPoint(this.g.map, this.g.world, z); if (p) this.points.set(z, p); }
+    for (const b of this.g.map.safehouses ?? []) this.points.set(b.zone, b.safe);
   }
 
   async init() {
     this.setup();
     const saved = (await this.g.store.loadKv("turf")) as Saved | null;
-    if (saved) { this.owners = saved.owners ?? {}; this.stats = saved.stats ?? {}; }
+    if (saved) { this.owners = saved.owners ?? {}; this.stats = saved.stats ?? {}; this.hp = saved.hp ?? {}; }
     await this.prune();
     const b = this.g.baseOwnerId();
     if (b) { const gang = await this.g.store.gangById(b); if (gang) this.stat(b, gang.tag, gang.name); }
@@ -48,9 +46,43 @@ export class TurfWorld {
   list(): TurfInfo[] {
     this.setup();
     return [...this.points].map(([zone, p]) => {
-      const c = this.cap.get(zone), o = this.owners[zone];
-      return { zone, x: Math.round(p.x), y: Math.round(p.y), owner: o?.tag ?? null, challenger: c?.gang ? this.stats[c.gang]?.tag ?? "?" : null, progress: c?.progress ?? 0, required: TURF_REQUIRED };
+      const o = this.owners[zone];
+      return { zone, x: Math.round(p.x), y: Math.round(p.y), owner: zone === "Industrial Zone" ? this.g.baseOwnerTag() : o?.tag ?? null, challenger: null, progress: SAFE_HP-this.health(zone), required: SAFE_HP, hp: this.health(zone), maxHp: SAFE_HP };
     });
+  }
+  health(zone: string) { const n=this.hp[zone]; return Number.isInteger(n) && n>0 && n<=SAFE_HP ? n : SAFE_HP; }
+  /** One shared set per trigger, so shotgun pellets can only remove one HP from each safe. */
+  hit(zone: string, p: Player, hit: Set<string>) {
+    if(hit.has(zone)) return; hit.add(zone);
+    const owner=zone==='Industrial Zone'?this.g.baseOwnerId():this.owners[zone]?.gangId;
+    if(!p.gangId){p.conn.send({t:'notice',text:'Únete a una pandilla para conquistar bases.'});return;}
+    if(owner===p.gangId)return;
+    this.hp[zone]=this.health(zone)-1; this.dirty=true;
+    if(this.hp[zone]===0){
+      this.hp[zone]=SAFE_HP;
+      if(zone==='Industrial Zone')this.g.captureBase(p);
+      else this.owners[zone]={gangId:p.gangId,tag:p.tag??'Gang'};
+      this.noteBase(p.gangId,p.tag??'Gang');
+      if(p.userId){advanceContract(p.inv,'territory');this.g.wallet(p);this.g.save(p);}
+      this.g.broadcast({t:'notice',text:`[${p.tag??'Gang'}] conquistó ${zone}. Caja fuerte restaurada: 50/50.`});
+    }
+    this.flush(); this.g.broadcast(this.message());
+  }
+  /** Rectangle slightly outside the solid safe body: bullets stop visibly at its surface. */
+  at(x:number,y:number) {
+    this.setup();
+    for(const [zone,p] of this.points)if(Math.abs(x-p.x)<=30 && y>=p.y-40 && y<=p.y+12)return zone;
+    return null;
+  }
+  blast(x:number,y:number,radius:number,p:Player,hit:Set<string>) {
+    this.setup();
+    for(const [zone,s] of this.points){
+      const tx=Math.max(s.x-30,Math.min(s.x+30,x)),ty=Math.max(s.y-40,Math.min(s.y+12,y));
+      const d=Math.hypot(tx-x,ty-y);if(d>radius)continue;
+      let clear=true;
+      for(let t=0;t<d;t+=4)if(this.g.world.playerBlocked(x+(tx-x)*t/d,y+(ty-y)*t/d)){clear=false;break;}
+      if(clear)this.hit(zone,p,hit);
+    }
   }
   ranking(): GangRank[] {
     const baseId = this.g.baseOwnerId();
@@ -67,24 +99,6 @@ export class TurfWorld {
     const baseId = this.g.baseOwnerId();
     if (baseId) { const s = this.stats[baseId]; if (s) { s.baseMs += 1000; this.dirty = true; } }
     for (const o of Object.values(this.owners)) { const s = this.stats[o.gangId]; if (s) { s.turfMs += 1000; this.dirty = true; } }
-    for (const [zone, pt] of this.points) {
-      const present = [...this.g.players.values()].filter((p) => p.gangId && !p.deadUntil && p.hp > 0 && !p.carOf && Math.hypot(p.x - pt.x, p.y - pt.y) <= TURF_RADIUS);
-      const gangs = new Set(present.map((p) => p.gangId!));
-      const challenger = gangs.size === 1 ? present[0].gangId! : null;
-      const owner = this.owners[zone]?.gangId ?? null;
-      if (challenger && challenger !== owner) {
-        const c = this.cap.get(zone);
-        const progress = c?.gang === challenger ? c.progress + 1 : 1;
-        this.cap.set(zone, { gang: challenger, progress });
-        this.stat(challenger, present[0].tag ?? "?");
-        if (progress >= TURF_REQUIRED) {
-          this.owners[zone] = { gangId: challenger, tag: present[0].tag ?? "?" }; this.cap.delete(zone); this.dirty = true;
-          for (const m of present) if (m.userId) { advanceContract(m.inv, "territory"); this.g.wallet(m); this.g.save(m); }
-          this.g.broadcast({ t: "notice", text: `[${present[0].tag ?? "Gang"}] took over ${zone}! They collect a tax from it every minute.` });
-          void this.g.store.gangById(challenger).then((gang) => { if (gang) this.stat(challenger, gang.tag, gang.name).name = gang.name; });
-        }
-      } else this.cap.delete(zone);
-    }
     if (now - this.lastTax >= TURF_TAX_MS) {
       this.lastTax = now;
       for (const p of this.g.players.values()) {
@@ -101,6 +115,6 @@ export class TurfWorld {
   }
   flush() {
     this.dirty = false; this.lastSave = Date.now();
-    void this.g.store.saveKv("turf", { owners: this.owners, stats: this.stats } satisfies Saved).catch((e) => console.error("save turf", e));
+    void this.g.store.saveKv("turf", { owners: this.owners, stats: this.stats, hp: this.hp } satisfies Saved).catch((e) => { this.dirty=true; console.error("save turf", e); });
   }
 }

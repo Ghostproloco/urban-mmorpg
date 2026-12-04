@@ -110,7 +110,7 @@ export class Menu {
   private holdsBlock(ic: (n: string) => string) {
     const box = el("div", "holds"), h = el("p", "big"); h.innerHTML = `${ic("gang")}Base &amp; turf hours`; box.append(h);
     const { ranking, list } = this.turfs;
-    if (!ranking.length) box.append(el("p", "muted", "No gang holds the base yet. Stand on the flag with your gang to take it."));
+    if (!ranking.length) box.append(el("p", "muted", "Entra en una base desde el mapa. Ataca su caja fuerte: 50 HP, 1 por impacto. El último golpe la conquista para tu pandilla."));
     const ol = el("ol", "lb");
     for (const r of ranking) {
       const li = el("li"); li.append(el("b", "gang-tag", `[${r.tag}]`), el("span", "", `${r.name}${r.baseOwner ? " ⚑ base" : ""}${r.turfs ? ` · ${r.turfs} district${r.turfs > 1 ? "s" : ""}` : ""}`),
@@ -119,7 +119,7 @@ export class Menu {
     }
     box.append(ol);
     if (list.length) {
-      const t = el("p", "muted", "Districts: " + list.map((z) => `${z.zone} ${z.owner ? `[${z.owner}]` : "free"}`).join(" · "));
+      const t = el("p", "muted", "Districts: " + list.map((z) => `${z.zone} ${z.owner ? `[${z.owner}]` : "libre"} (${z.hp ?? 50}/50 HP)`).join(" · "));
       box.append(t);
     }
     return box;

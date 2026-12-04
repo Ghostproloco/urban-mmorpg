@@ -11,7 +11,7 @@ import {
   type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
-  pointInRect, validateMove, cityBase, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
+  pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
@@ -76,13 +76,12 @@ export class Game {
   private pickupSeq = 1;
   private reservedTrash = new Map<number,string>();
   private bulletSeq = 1;
-  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number }>();
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string> }>();
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
   private baseTag: string | null = null;
   private baseChallenger: string | null = null;
-  private baseProgress = 0;
-  private readonly baseRequired = 12;
+  private readonly baseRequired = 50;
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
@@ -816,6 +815,7 @@ export class Game {
     if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
+    const safeHits = new Set<string>();
     if (w.kind === "gun") {
       const count = w.pellets ?? 1;
       for (let pellet = 0; pellet < count; pellet++) {
@@ -826,7 +826,7 @@ export class Game {
           for (let d = 8; d <= reach; d += 8) if (this.world.playerBlocked(p.x + dx*d, p.y + dy*d) || this.inSafeZone(p.x + dx*d, p.y + dy*d)) { reach = Math.max(0, d-8); break; }
         }
         const endX = p.x + dx*reach, endY = p.y + dy*reach;
-        this.bullets.set(id,{from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined});
+        this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined});
         this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,pellet,flightMs:w.flightMs,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX,endY});
       }
       return;
@@ -841,8 +841,15 @@ export class Game {
       if (d > w.range || forward < 0 || lateral > w.tolerance) continue;
       if (d < bestD) { best = o; bestD = d; }
     }
+    const mh = this.mobs.pick(p, fx, fy, w.range, w.tolerance);
+    // Sweep melee toward the safe; walls and nearer opponents still intercept the attack.
+    for(let d=0;d<=Math.min(w.range,bestD,mh?.d??Infinity);d+=4){
+      const x=p.x+fx*d,y=p.y+fy*d, zone=this.turf.at(x,y);
+      if(zone){this.turf.hit(zone,p,safeHits);this.broadcastNear(p.x,p.y,{t:'swing',from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX:x,endY:y});return;}
+      if(d>0&&this.world.playerBlocked(x,y))break;
+    }
     // everybody near sees the attack, hit or miss; the end point is where the shot stops
-    const reach = w.range, mh = this.mobs.pick(p, fx, fy, w.range, w.tolerance), useMob = !!mh && (!best || mh.d < bestD);
+    const reach = w.range, useMob = !!mh && (!best || mh.d < bestD);
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
       endX: useMob ? mh!.mob.x : best?.x ?? p.x + fx * reach, endY: useMob ? mh!.mob.y : best?.y ?? p.y + fy * reach });
     if (useMob) { this.mobs.damage(p, mh!.mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - mh!.d / (w.range * 1.4)))) : w.damage); return; }
@@ -870,7 +877,9 @@ export class Game {
       for(let step=0;step<4;step++) {
         const stepDistance=(w.projectileSpeed ?? 650)*.025/4;
         b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
-        let stop=this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
+        const safe=this.turf.at(b.x,b.y);
+        if(safe)this.turf.hit(safe,shooter,b.safeHits);
+        let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
         if (mob) { this.mobs.damage(shooter, mob, Math.round(Math.ceil(w.damage / (w.pellets ?? 1)) * aimDamage(shooter.inv))); stop = true; }
         if(!stop) for(const target of this.players.values()) {
@@ -887,9 +896,10 @@ export class Game {
     }
   }
 
-  private explode(id: number, b: {x:number;y:number;weapon:string}, shooter: Player) {
+  private explode(id: number, b: {x:number;y:number;weapon:string;safeHits?:Set<string>}, shooter: Player) {
     const w=WEAPONS[b.weapon], radius=w.blastRadius!;
     this.broadcastNear(b.x,b.y,{t:"blast",id,x:b.x,y:b.y,radius,weapon:b.weapon});
+    this.turf.blast(b.x,b.y,radius,shooter,b.safeHits??new Set<string>());
     const damageAt=(x:number,y:number) => {
       const d=Math.hypot(x-b.x,y-b.y);
       if(d>radius || this.inSafeZone(x,y)) return 0;
@@ -952,36 +962,18 @@ export class Game {
 
   private baseMessage(): Extract<ServerMsg, { t: "base" }> {
     return { t: "base", owner: this.baseOwner, tag: this.baseTag, challenger: this.baseChallenger,
-      progress: this.baseProgress, required: this.baseRequired };
+      progress: 50-this.turf.health("Industrial Zone"), required: this.baseRequired };
   }
 
-  /** One gang must occupy the marker uncontested for twelve consecutive seconds. */
-  private tickBase() {
-    const point = cityBase(this.map, this.world);
-    if (!point) return;
-    const present = [...this.players.values()].filter((p) => p.gangId && !p.deadUntil && p.hp > 0 &&
-      Math.hypot(p.x - point.x, p.y - point.y) <= 68);
-    const gangs = new Set(present.map((p) => p.gangId!));
-    const challenger = gangs.size === 1 ? present[0].gangId! : null;
-    if (challenger && challenger !== this.baseOwner) {
-      this.baseProgress = challenger === this.baseChallenger ? this.baseProgress + 1 : 1;
-      this.baseChallenger = challenger;
-      if (this.baseProgress >= this.baseRequired) {
-        for(const member of present) if(member.userId && member.gangId===challenger){advanceContract(member.inv,"territory");this.wallet(member);this.save(member);}
-        this.baseOwner = challenger;
-        this.baseTag = present[0].tag ?? null;
-        void this.store.saveBase({ gangId: challenger, tag: this.baseTag ?? "Gang" }).catch((e) => console.error("save base", e));
-        this.turf.noteBase(challenger, this.baseTag ?? "Gang");
-        this.baseChallenger = null;
-        this.baseProgress = 0;
-        this.broadcast({ t: "notice", text: `[${this.baseTag ?? "Gang"}] captured the Industrial Base!` });
-      }
-    } else {
-      this.baseProgress = 0;
-      this.baseChallenger = null;
-    }
+  baseOwnerTag() { return this.baseTag; }
+  captureBase(p: Player) {
+    if(!p.gangId)return;
+    this.baseOwner=p.gangId; this.baseTag=p.tag??'Gang';
+    void this.store.saveBase({gangId:p.gangId,tag:this.baseTag}).catch(e=>console.error('save base',e));
     this.broadcast(this.baseMessage());
   }
+  /** Ownership only changes when the safe reaches zero; standing still never captures a base. */
+  private tickBase() { this.broadcast(this.baseMessage()); }
 
   /** Interest management: each player only receives players within VIEW_RADIUS. */
   private broadcastSnapshots() {
