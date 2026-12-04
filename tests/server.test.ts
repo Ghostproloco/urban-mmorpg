@@ -523,6 +523,26 @@ describe("staff powers", () => {
     p.lastChat=0; game.handle(p,{t:"chat",text:"/normal"});
     expect(p.noclip).toBe(false); expect(p.adminSpeed).toBe(1); expect(p.adminScale).toBe(0.72);
   });
+
+  it("Remote Control: only admins get the list/log, PM, say and warp; actions are logged", () => {
+    const game=new Game(map,meta,new FileStore("/tmp/urban-rc-test.json")), spawn=map.spawns[0];
+    const ca=fakeConn(), cb=fakeConn();
+    const adm=new Player("rcadm","RcAdmin",{head:"default",body:"default"},ca,spawn.x,spawn.y,null);
+    const vic=new Player("rcvic","RcVictim",{head:"default",body:"default"},cb,spawn.x,spawn.y,null);
+    game.join(adm); game.join(vic);
+    const sent=(c:any)=>c.got as any[];
+    const say=(p:Player,t:string)=>{ p.lastChat=0; game.handle(p,{t:"chat",text:t}); };
+    say(vic,"/rc list"); expect(sent(cb).some((m)=>m.t==="rcplayers")).toBe(false);          // players cannot use it
+    adm.admin=true;
+    say(adm,"/rc list"); const list=sent(ca).filter((m)=>m.t==="rcplayers").pop();
+    expect(list.list.map((r:any)=>r.name).sort()).toEqual(["RcAdmin","RcVictim"]); expect(list.stats.players).toBe(2);
+    say(adm,"/rc pm RcVictim hola"); expect(sent(cb).some((m)=>m.t==="notice" && /hola/.test(m.text))).toBe(true);
+    say(adm,"/rc warp RcVictim 400 400"); expect(Math.hypot(vic.x-400,vic.y-400)).toBeLessThan(130);
+    say(adm,"/mute RcVictim 5"); say(adm,"/rc log");
+    const log=sent(ca).filter((m)=>m.t==="rclog" && !m.add).pop().entries.map((e:any)=>e.text).join("\n");
+    expect(log).toMatch(/RcVictim entered/); expect(log).toMatch(/RcAdmin: \/mute RcVictim 5/); expect(log).toMatch(/RcAdmin → RcVictim: hola/);
+    expect(sent(cb).some((m)=>m.t==="rclog")).toBe(false);                                   // the log never reaches players
+  });
 });
 
 describe("admin panel powers and weapon shop", () => {

@@ -8,7 +8,7 @@ type Players = Extract<ServerMsg, { t: "adminplayers" }>["list"];
 
 const TABS: [string, string, string][] = [
   ["self", "⚡", "Powers"], ["go", "🧭", "Travel"], ["players", "👥", "Players"],
-  ["fight", "⚔️", "Fights"], ["bases", "🚩", "Bases"], ["event", "🎉", "Events"], ["server", "🖥️", "Server"], ["city", "🏙️", "City"],
+  ["fight", "⚔️", "Fights"], ["bases", "🚩", "Bases"], ["event", "🎉", "Events"], ["server", "🖥️", "Server"], ["city", "🏙️", "City"], ["rc", "📡", "Remote Control"],
 ];
 
 export class AdminPanel {
@@ -26,6 +26,7 @@ export class AdminPanel {
   run: (cmd: string) => void = () => {};
   /** local view tweak: time of day */
   onTime: (mode: "auto" | "day" | "night") => void = () => {};
+  onRemote: () => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
 
   constructor(host: HTMLElement) {
@@ -45,7 +46,7 @@ export class AdminPanel {
       const t = document.createElement("button"); t.dataset.tab = id;
       const i = document.createElement("i"); i.textContent = icon; const s = document.createElement("span"); s.textContent = label;
       t.append(i, s);
-      t.addEventListener("click", () => { this.tab = id; if (id === "players") this.run("/players"); this.render(); });
+      t.addEventListener("click", () => { if (id === "rc") { this.onRemote(); return; } this.tab = id; if (id === "players") this.run("/players"); this.render(); });
       this.rail.append(t);
     }
     // keep the game from reacting to taps/typing inside the panel

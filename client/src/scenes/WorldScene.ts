@@ -19,6 +19,7 @@ import { Recycler } from "../ui/Recycler";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
+import { RemotePanel } from "../ui/RemotePanel";
 import { MobLayer } from "../char/MobLayer";
 import { CarLayer } from "../char/CarLayer";
 import { DecorPanel } from "../ui/DecorPanel";
@@ -70,6 +71,7 @@ export class WorldScene extends Phaser.Scene {
   private editor!: Editor;
   private admin = false;
   private adminPanel: AdminPanel | null = null;
+  private remote: RemotePanel | null = null;
   private kills = 0;
   private mobLayer!: MobLayer;
   private carLayer!: CarLayer;
@@ -385,6 +387,9 @@ export class WorldScene extends Phaser.Scene {
         if (this.admin && !this.adminPanel) {
           this.adminPanel = new AdminPanel(document.getElementById("hud")!);
           this.adminPanel.run = (cmd) => this.net.send({ t: "chat", text: cmd });
+          this.remote = new RemotePanel(document.getElementById("hud")!);
+          this.remote.run = (cmd) => this.net.send({ t: "chat", text: cmd });
+          this.adminPanel.onRemote = () => this.remote?.toggle(true);
           this.adminPanel.onTime = (mode) => { this.timeMode = mode; };
           this.adminPanel.setZones(this.map.zones.filter((z) => !/^(safe)/i.test(z.name)).map((z) => z.name).slice(0, 16));
         }
@@ -395,6 +400,8 @@ export class WorldScene extends Phaser.Scene {
       case "profile": this.panel.showProfile(m.profile); break;
       case "home": this.home = m.home; this.menu.refreshHome(); break;
       case "adminstate": this.adminPowers = m; this.player.setScale(m.scale); this.player.setAlpha(m.invisible ? 0.45 : 1); this.adminPanel?.setState(m); break;
+      case "rcplayers": this.remote?.setData(m); break;
+      case "rclog": this.remote?.setLog(m.entries, m.add); break;
       case "adminplayers": this.adminPanel?.setPlayers(m.list); break;
       case "arsenal": {
         this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();

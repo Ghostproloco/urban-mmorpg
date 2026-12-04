@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-rc", date: "6 Dec 2026", title: "REMOTE CONTROL para admins", items: [
+    "Nueva ventana de control para el personal: ADMIN > Remote Control.",
+    "Lista de jugadores en vivo con su ficha (nivel, vida, dinero, zona, arma, partidas), avisos privados, teletransportar, silenciar, congelar, expulsar y banear.",
+    "Consola con entradas, salidas, comandos de admin, chat y mensajes entre admins; lista de baneados.",
+  ] },
   { id: "2026-12-05-tempest3", date: "5 Dec 2026", title: "TEMPESTAD: poses que se mueven", items: [
     "La TEMPESTAD ahora se inclina como la espada: parada la llevas al pecho respirando, andando va más baja y corriendo la llevas cruzada con el cañón arriba y balanceándose.",
     "Al disparar vuelve a apuntar recta.",

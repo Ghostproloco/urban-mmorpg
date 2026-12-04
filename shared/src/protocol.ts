@@ -60,11 +60,20 @@ export interface SnapPlayer {
   burnUntil?: number; tag?: string; weapon?: string; back?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
 }
 
+/** Remote Control (admin window): one row per connected player and one line of the activity log */
+export interface RcPlayer {
+  id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean; x: number; y: number; zone: string; weapon: string;
+  level: number; kills: number; deaths: number; npcKills: number; wanted: number; mutedSec: number; frozenSec: number; sessionMin: number; tag: string; inCar: boolean; dead: boolean;
+}
+export interface RcLogEntry { at: number; kind: "join" | "leave" | "cmd" | "chat" | "rc" | "pm"; text: string }
+
 export type ServerMsg =
   | { t: "gates"; list: import("./siege").GateState[] }
   | { t: "work"; from: string; until: number }
   | { t: "adminstate"; noclip: boolean; speed: number; scale: number; god?: boolean; invisible?: boolean; infAmmo?: boolean }
   | { t: "adminplayers"; list: { id: string; name: string; hp: number; money: number; admin: boolean; guest: boolean }[] }
+  | { t: "rcplayers"; list: RcPlayer[]; bans: { name: string; mins: number }[]; stats: { players: number; upMin: number; ramMb: number; mobs: number; cars: number } }
+  | { t: "rclog"; entries: RcLogEntry[]; add?: boolean }
   | { t: "welcome"; you: PlayerState; serverTime: number }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "mobs"; list: MobSnap[] }

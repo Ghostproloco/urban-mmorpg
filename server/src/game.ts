@@ -14,7 +14,7 @@ import {
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
-  type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta,
+  type Anim, type Appearance, type ClientMsg, type Dir, type MapData, type PlayerState, type ServerMsg, type RcLogEntry, type SnapPlayer, type WorldMeta,
 } from "@urban/shared";
 import type { Store } from "./store";
 import { Social } from "./social";
@@ -229,6 +229,7 @@ export class Game {
     if (!headOwned(p.inv, p.look.head)) p.look = { ...p.look, head: "default" };
     if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
     this.players.set(p.id, p);
+    this.rcAdd("join", `${p.name} entered${p.userId ? "" : " (guest)"}`);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
     this.cars.seat(p);
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
@@ -246,6 +247,7 @@ export class Game {
     this.cancelCollection(p);
     this.cars.onLeave(p);
     this.players.delete(id);
+    this.rcAdd("leave", `${p.name} left`);
     for(const [bulletId,bullet] of this.bullets) if(bullet.from===id){this.bullets.delete(bulletId);this.broadcast({t:"impact",id:bulletId,x:bullet.x,y:bullet.y});}
     this.save(p);
     void this.social.onLeave(p).catch(() => {});
@@ -345,6 +347,7 @@ export class Game {
     if (now < p.mutedUntil) return p.conn.send({ t: "notice", text: "You are muted." });
     const clean = filterChat(text.slice(0, CHAT_MAX).replace(/[\u0000-\u001f]/g, "").trim());
     if (!clean) return;
+    this.rcAdd("chat", `${p.name}: ${clean}`);
     const msg: ServerMsg = { t: "chat", from: p.id, name: p.name, text: clean };
     for (const o of this.players.values()) if (Math.hypot(o.x - p.x, o.y - p.y) < VIEW_RADIUS && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y)) o.conn.send(msg);
   }
@@ -363,6 +366,7 @@ export class Game {
     const allowed = p.admin;
     if (!allowed) return p.conn.send({ t: "notice", text: "Unknown command." });
     const [cmd, a, b] = args;
+    if (cmd !== "players" && cmd !== "rc") this.rcAdd("cmd", `${p.name}: /${args.join(" ")}`);
     const tp = (x: number, y: number) => {
       p.x = x; p.y = y; p.lastMoveAt = Date.now();
       p.conn.send({ t: "teleport", x, y, dir: p.dir });
@@ -496,6 +500,24 @@ export class Game {
         if (sub === "free") { const z = this.turf.zoneNamed(args.slice(2).join(" ")); if (!z) return say("Usage: /turf free <zone>"); this.turf.adminSetOwner(z, null); say(`${z} is free.`); break; }
         if (sub === "hp") { const z = this.turf.zoneNamed(args.slice(3).join(" ")), n = Number(args[2]); if (!z || !Number.isFinite(n)) return say("Usage: /turf hp <1-50> <zone>"); this.turf.adminHealth(z, n); say(`${z} safe: ${this.turf.health(z)} HP.`); break; }
         say("Usage: /turf list|owner|free|hours|hp|reset"); break;
+      }
+      case "rc": {                          // Remote Control: /rc list | log | pm <player> <text> | say <text>
+        const sub = (a ?? "list").toLowerCase();
+        if (sub === "list") { p.conn.send(this.rcPlayers()); break; }
+        if (sub === "log") { p.conn.send({ t: "rclog", entries: this.rcLog.slice(-120) }); break; }
+        if (sub === "pm") {
+          const o = byName(b), text = args.slice(3).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 120);
+          if (!o || !text) return say("Usage: /rc pm <player> <text>");
+          o.conn.send({ t: "notice", text: `✉ Admin ${p.name}: ${text}` }); this.rcAdd("pm", `${p.name} → ${o.name}: ${text}`); break;
+        }
+        if (sub === "say") { const text = args.slice(2).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 120); if (text) this.rcAdd("rc", `${p.name}: ${text}`); break; }
+        if (sub === "warp") {
+          const o = byName(b), x = Number(args[3]), y = Number(args[4]);
+          if (!o || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > this.map.width * this.map.tile || y > this.map.height * this.map.tile) return say("Usage: /rc warp <player> <x> <y>");
+          const f = free(x, y); if (!f) return say("That spot is blocked.");
+          o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); say(`${o.name} warped.`); break;
+        }
+        say("Usage: /rc list|log|pm|say|warp"); break;
       }
       case "players": p.conn.send({ t: "adminplayers", list: [...this.players.values()].map((o) => ({ id: o.id, name: o.name, hp: o.hp, money: o.money, admin: o.admin, guest: !o.userId })) }); break;
       default: say("Use the ADMIN button for the full list of powers.");
@@ -1274,6 +1296,23 @@ export class Game {
     this.broadcast(this.baseMessage());
   }
   private banned = new Map<string, number>();
+  /** Remote Control activity log (joins, leaves, admin commands, chat, PMs); only admins receive it */
+  private rcLog: RcLogEntry[] = [];
+  private rcAdd(kind: RcLogEntry["kind"], text: string) {
+    const e: RcLogEntry = { at: Date.now(), kind, text: text.slice(0, 200) };
+    this.rcLog.push(e); if (this.rcLog.length > 300) this.rcLog.shift();
+    for (const o of this.players.values()) if (o.admin) o.conn.send({ t: "rclog", entries: [e], add: true });
+  }
+  private rcPlayers(): ServerMsg {
+    const now = Date.now();
+    return { t: "rcplayers",
+      list: [...this.players.values()].map((o) => ({ id: o.id, name: o.name, hp: o.hp, money: o.money, admin: o.admin, guest: !o.userId, x: Math.round(o.x), y: Math.round(o.y),
+        zone: this.map.zones.find((z) => pointInRect(o.x, o.y, z))?.name ?? "", weapon: o.equipped, level: levelOfInv(o.inv), kills: o.kills, deaths: o.deaths, npcKills: o.npcKills,
+        wanted: o.wanted, mutedSec: Math.max(0, Math.ceil((o.mutedUntil - now) / 1000)), frozenSec: Math.max(0, Math.ceil((o.rootUntil - now) / 1000)),
+        sessionMin: Math.floor((now - o.joined) / 60000), tag: o.tag ?? "", inCar: !!o.carOf, dead: now < o.deadUntil })),
+      bans: [...this.banned].filter(([, t]) => t > now).map(([name, t]) => ({ name, mins: Math.ceil((t - now) / 60000) })),
+      stats: { players: this.players.size, upMin: Math.round((now - this.startedAt) / 60000), ramMb: Math.round(process.memoryUsage().rss / 1048576), mobs: this.mobs.count(), cars: this.cars.cars.size } };
+  }
   isBanned(name: string) { const t = this.banned.get(name.toLowerCase()); if (!t) return false; if (t < Date.now()) { this.banned.delete(name.toLowerCase()); return false; } return true; }
   private startedAt = Date.now();
   captureBase(p: Player) {

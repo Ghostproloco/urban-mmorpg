@@ -501,3 +501,10 @@
 - TEMPESTAD más grande (sc .85→1.25) y `flair` en weapons.json (TEMPESTAD y ECLIPSE): animación de sacar el arma (450 ms, sube y gira) y, para armas con vistas fijas, poses de idle (respira), walk (baja) y run (pegada al cuerpo y rebote) moviendo la mano en `Held.ts`. Probado con capturas en 4 direcciones en escritorio. NO probado: iPhone ni la animación de sacar con captura fina (solo se ve ~0,4 s); la pistola no rota (sprites fijos por dirección), por eso las poses son solo de posición.
 
 - TEMPESTAD ahora rota en las poses de mano (`GUN_POSE` en `Held.ts`: idle/walk/run con ángulo y balanceo, usa la textura este girada; al disparar/recargar vuelve a las vistas fijas por dirección). Probado con capturas (escritorio, 4 direcciones). NO probado: iPhone, transición pose→disparo con captura.
+
+## Remote Control (RC) para admins — 2026-12-06
+- **Qué**: ADMIN > "Remote Control" abre una ventana a pantalla completa (`client/src/ui/RemotePanel.ts`): lista de jugadores en vivo (refresco 2 s), ficha del jugador (cuenta, nivel, vida, dinero, arma, banda, posición, zona, coche, kills/muertes, estrellas, tiempo online, mute/freeze), acciones (ir, traer, curar, revivir, teletransportar a x y, mensaje privado, mute, freeze, kick, ban, editar números, dar arma/título), pestaña Consola (registro de entradas/salidas/comandos/chat/PM + chat solo entre admins + anuncio) y pestaña Bans.
+- **Servidor** (`game.ts`): comandos `/rc list|log|pm|say|warp` solo admins; mensajes `rcplayers` y `rclog` (el registro se envía solo a admins, 300 entradas en memoria; se pierde al reiniciar). Todo comando de admin queda en el registro.
+- **Probado**: `npm test` (163 OK, incluye prueba RC: no-admin no recibe nada, lista, PM, warp, registro), typecheck, Playwright 844×390 con dos invitados (lista, ficha, consola).
+- **NO probado**: iPhone real, botones de acciones uno a uno en navegador, ban/unban desde la pestaña, muchos jugadores a la vez.
+- **Pendiente (ideas estilo Graal RC)**: observar a un jugador (cámara), registro persistente en BD, editor de flags/atributos más amplio, historial de bans persistente.
