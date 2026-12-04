@@ -10,6 +10,15 @@ const IDX: Record<Lang, number> = { es: 0, en: 1, pt: 2, fr: 3 };
 
 type Row = [string, string, string, string];
 const ROWS: Row[] = [
+  // ---- weapon shop and abilities
+  ["Toca un arma para comprarla", "Tap a weapon to buy it", "Toca numa arma para a comprar", "Touche une arme pour l'acheter"],
+  ["En la mano", "In hand", "Na mão", "En main"],
+  ["Tuya", "Owned", "Tua", "À toi"],
+  ["Equipar", "Equip", "Equipar", "Équiper"],
+  ["Agotada", "Sold out", "Esgotada", "Épuisée"],
+  ["AGOTADA", "SOLD OUT", "ESGOTADA", "ÉPUISÉE"],
+  ["LIMITADA", "LIMITED", "LIMITADA", "LIMITÉE"],
+  ["Comprar · {}", "Buy · {}", "Comprar · {}", "Acheter · {}"],
   // ---- login screen
   ["Vive las calles. Únete a una pandilla. Domina la ciudad.", "Live the streets. Run with a gang. Own the city.", "Vive as ruas. Entra numa gangue. Domina a cidade.", "Vis la rue. Rejoins un gang. Possède la ville."],
   ["Pandillas y territorio", "Gangs & turf", "Gangues e território", "Gangs et territoire"],

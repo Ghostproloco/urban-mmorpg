@@ -10,6 +10,7 @@ import { CityMotion } from "../world/CityMotion";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { WeaponDock } from "../ui/WeaponDock";
+import { AbilityButton } from "../ui/AbilityButton";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { GameAudio } from "../audio/GameAudio";
@@ -41,6 +42,10 @@ export class WorldScene extends Phaser.Scene {
   private controls!: Controls;
   private hud!: Hud;
   private weaponDock!: WeaponDock;
+  private abilityBtn!: AbilityButton;
+  private chargedUntil = 0;
+  /** players whose Sobrecarga is on: ground ring + electric skin follow them */
+  private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
   private menu!: Menu;
   private panel!: PlayerPanel;
   private myArsenal = { owned: [] as string[], equipped: "fists" };
@@ -139,6 +144,10 @@ export class WorldScene extends Phaser.Scene {
     this.weaponDock = new WeaponDock();
     this.weaponDock.onEquip = id => this.net.send({ t: "weapon", op: "equip", id });
     this.weaponDock.onReload = () => this.net.send({ t: "weapon", op: "reload" });
+    this.weaponDock.onBack = id => { this.player.setBack(id); this.net.send({ t: "weapon", op: "back", id: id || undefined }); };
+    this.abilityBtn = new AbilityButton();
+    this.abilityBtn.onPress = () => this.pressAbility();
+    this.abilityBtn.onReady = () => this.audio.tempest("ready");
     this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing && !this.menu?.isOpen() && !this.panel?.isOpen() && !this.shopWin?.isOpen() && !this.weaponDock.isOpen(); };
@@ -384,7 +393,7 @@ export class WorldScene extends Phaser.Scene {
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
-        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil);
+        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil); this.abilityBtn.setWeapon(m.equipped);
         break;
       }
       case "swing": {
@@ -401,7 +410,12 @@ export class WorldScene extends Phaser.Scene {
           const texture = w.element ? `fx_${w.id}_shot` : w.blastRadius ? "grenade" : "bullet";
           const bullet = this.add.image(sx, sy, texture).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
-          const size = w.element ? 28 : w.blastRadius ? 14 : 16;
+          const hot = this.charge.has(m.from) && w.ability;                              // Sobrecarga: bigger, brighter bolts
+          const size = (w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
+          if (w.id === "tempest") {
+            const flash = this.add.sprite(sx, sy, "tx_muzzle").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(hot ? .9 : .6).setRotation(Math.atan2(ey - sy, ex - sx));
+            flash.play("tx_muzzle"); flash.once("animationcomplete", () => flash.destroy());
+          }
           bullet.setDisplaySize(size, w.element ? size * bullet.height / bullet.width : w.blastRadius ? 14 : 6).setData("weapon", w.id);
           if (w.element && !w.blastRadius) {
             const trail = this.add.image(sx, sy, `fx_${w.id}_trail`).setDepth(1_000_023).setAlpha(.28).setDisplaySize(24, 16).setRotation(bullet.rotation);
@@ -417,6 +431,17 @@ export class WorldScene extends Phaser.Scene {
         }
         break;
       }
+      case "ability": {
+        const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
+        if (ch) this.chargeFx(m.from, ch, m.ms);
+        this.audio.tempest("overcharge", Math.hypot(m.x - this.player.x, m.y - this.player.y));
+        if (m.from === this.myId) this.cameras.main.shake(260, 0.006);
+        break;
+      }
+      case "cooldown": this.abilityBtn.start(m.weapon, m.ready, m.active); this.chargedUntil = Date.now() + m.active; break;
+      case "arc": this.arcFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22); break;
+      case "strike": this.strikeFx(m.x, m.y); break;
+      case "shock": this.shockFx(m.x, m.y, m.radius); break;
       case "blast": {
         const grenade=this.projectiles.get(m.id);grenade?.destroy();this.projectiles.delete(m.id);
         this.audio.explosion(Math.hypot(m.x-this.player.x,m.y-this.player.y));
@@ -618,7 +643,7 @@ export class WorldScene extends Phaser.Scene {
     r.tx = p.x; r.ty = p.y;
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; r.ch.setScale(p.scale ?? 0.72);
-    r.ch.setWeapon(p.weapon ?? "fists");
+    r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
     r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
@@ -637,6 +662,7 @@ export class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loop
   update(_t: number, dtMs: number) {
     const dt = Math.min(dtMs, 50) / 1000;
+    this.abilityBtn.tick(); this.updateCharge();
     this.updateLocal(dt, dtMs);
     for (const r of this.remotes.values()) {
       const k = Math.min(1, dt * 12);
@@ -702,7 +728,8 @@ export class WorldScene extends Phaser.Scene {
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
       if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
-        const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
+        const hot = !!w.ability && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
+        const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= (hot ? w.cooldown * 0.56 : w.cooldown) && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0 || hot)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.plantF = plantFactor(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
@@ -728,6 +755,7 @@ export class WorldScene extends Phaser.Scene {
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
     const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
+    if (this.controls.consume("ability")) this.pressAbility();
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
@@ -806,6 +834,63 @@ export class WorldScene extends Phaser.Scene {
     const dist = Math.round(Math.hypot(this.job.x - this.player.x, this.job.y - this.player.y) / this.map.tile);
     this.hud.setJob(`Pizza delivery  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  ${dist} m  ·  $${this.job.reward}`);
     if (left <= 0) { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
+  }
+
+  // ---------------------------------------------------------------- Tempestad: Sobrecarga effects
+  private pressAbility() {
+    if (!this.net.online || this.dead || this.sitting || this.carRole || !WEAPONS[this.player.weapon]?.ability) return;
+    if (this.menu.isOpen() || this.shopWin.isOpen()) return;
+    this.net.send({ t: "ability" });
+  }
+  /** ground ring (grows, spins, fades) + electric skin and aura on the character for `ms` */
+  private chargeFx(id: string, ch: Character, ms: number) {
+    this.endCharge(id);
+    const ring = this.add.sprite(ch.x, ch.y - 4, "tx_ring").setBlendMode(Phaser.BlendModes.ADD).setScale(.95, .62).setDepth(ch.depth - 1);
+    ring.play("tx_ring_in"); ring.chain("tx_ring_loop");
+    ch.setCharged(true);
+    this.charge.set(id, { ring, ch, until: this.time.now + ms });
+    this.time.delayedCall(ms, () => {
+      const c = this.charge.get(id); if (!c || c.ring !== ring) return;
+      ring.play("tx_ring_out"); ring.once("animationcomplete", () => ring.destroy()); this.charge.delete(id);
+      if (ch.active) ch.setCharged(false);
+    });
+  }
+  private endCharge(id: string) {
+    const c = this.charge.get(id); if (!c) return;
+    c.ring.destroy(); if (c.ch.active) c.ch.setCharged(false); this.charge.delete(id);
+  }
+  private updateCharge() {
+    for (const [id, c] of this.charge) {
+      if (!c.ch.active) { c.ring.destroy(); this.charge.delete(id); continue; }
+      c.ring.setPosition(c.ch.x, c.ch.y - 4).setDepth(c.ch.depth - 1);
+    }
+  }
+  /** chain lightning between two victims */
+  private arcFx(x1: number, y1: number, x2: number, y2: number) {
+    const d = Math.hypot(x2 - x1, y2 - y1); if (d < 4) return;
+    const a = this.add.sprite(x1, y1, "tx_arc", Math.floor(Math.random() * 3)).setOrigin(0, .5).setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD)
+      .setRotation(Math.atan2(y2 - y1, x2 - x1)).setDisplaySize(d, 26);
+    this.tweens.add({ targets: a, alpha: 0, duration: 220, onComplete: () => a.destroy() });
+    this.audio.tempest("arc", Math.hypot(x1 - this.player.x, y1 - this.player.y));
+  }
+  /** a bolt from the sky onto a victim */
+  private strikeFx(x: number, y: number) {
+    const b = this.add.sprite(x, y - 4, "tx_strike").setOrigin(.5, 1).setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(1.5);
+    b.play("tx_strike"); b.once("animationcomplete", () => b.destroy());
+    const near = Math.hypot(x - this.player.x, y - this.player.y);
+    this.audio.tempest("thunder", near);
+    if (near < 260) this.cameras.main.shake(90, 0.003);
+  }
+  /** the closing shockwave and a scorch mark on the ground */
+  private shockFx(x: number, y: number, radius: number) {
+    const k = radius * 2.3 / 256;
+    const s = this.add.sprite(x, y - 6, "tx_shock").setDepth(1_000_024).setBlendMode(Phaser.BlendModes.ADD).setScale(k, k * .7);
+    s.play("tx_shock"); s.once("animationcomplete", () => s.destroy());
+    const burn = this.add.sprite(x, y - 2, "tx_scorch", 0).setDepth(OVERLAY_DEPTH - 1).setScale(radius * 1.5 / 64, radius * 1.05 / 64).setAlpha(.8);
+    this.tweens.add({ targets: burn, alpha: 0, duration: 3500, delay: 600, onComplete: () => burn.destroy() });
+    const near = Math.hypot(x - this.player.x, y - this.player.y);
+    this.audio.tempest("shock", near);
+    if (near < 300) this.cameras.main.shake(300, 0.01);
   }
 
   private weaponImpact(weapon: string, x: number, y: number, large = false) {

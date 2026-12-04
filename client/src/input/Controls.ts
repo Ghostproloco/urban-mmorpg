@@ -3,11 +3,11 @@ import type { Dir } from "@urban/shared";
 import { attackDirection } from "./direction";
 import { isTouchDevice } from "../device";
 
-export type Action = "up" | "down" | "left" | "right" | "run" | "interact" | "attack";
+export type Action = "up" | "down" | "left" | "right" | "run" | "interact" | "attack" | "ability";
 
 const DEFAULT_BINDINGS: Record<Action, string[]> = {
   up: ["W", "UP"], down: ["S", "DOWN"], left: ["A", "LEFT"], right: ["D", "RIGHT"],
-  run: ["SHIFT"], interact: ["E"], attack: ["SPACE"],
+  run: ["SHIFT"], interact: ["E"], attack: ["SPACE"], ability: ["Q"],
 };
 
 const STORAGE_KEY = "urban.bindings";

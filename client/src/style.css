@@ -813,3 +813,54 @@ body.phone-open #touch * { pointer-events: none; }
 .skill-pips{display:flex;gap:3px}
 .skill-pips u{width:14px;height:6px;border-radius:2px;background:rgba(255,255,255,.18);text-decoration:none}
 .skill-pips u.on{background:#ffd24a}
+
+/* ---- weapon ability button (Sobrecarga) ---- */
+.ability-btn { position: absolute; right: calc(max(18px, env(safe-area-inset-right)) + 40px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 160px); width: 70px; height: 70px; padding: 0; border: 0; border-radius: 50%;
+  background: url(/assets/weapons/tempest_btn_ready.png) center / contain no-repeat; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; transform: scale(var(--pad-scale, 1));
+  filter: drop-shadow(0 0 7px #35c8ff); animation: ab-pulse 1.3s ease-in-out infinite; }
+.ability-btn[hidden] { display: none; }
+.ability-btn.pressed { background-image: url(/assets/weapons/tempest_btn_pressed.png); transform: scale(calc(var(--pad-scale, 1) * .94)); }
+.ability-btn.st-active { background-image: url(/assets/weapons/tempest_btn_active.png); filter: drop-shadow(0 0 12px #ffd36b); animation: ab-glow .25s ease-in-out infinite alternate; }
+.ability-btn.st-cooldown { background-image: url(/assets/weapons/tempest_btn_cooldown.png); filter: none; animation: none; }
+.ab-cd { position: absolute; inset: 0; border-radius: 50%; display: none; background: conic-gradient(rgba(0, 0, 0, .66) calc(var(--cd, 0) * 360deg), transparent 0); }
+.st-cooldown .ab-cd { display: block; }
+.ab-t { position: absolute; inset: 0; display: grid; place-items: center; font: 800 24px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 5px #000, 0 0 3px #000; }
+.ab-key { display: none; position: absolute; right: -2px; bottom: -2px; font: 700 11px Inter, system-ui, sans-serif; font-style: normal; color: #fff; background: #000b; border-radius: 6px; padding: 1px 6px; }
+body.desktop .ab-key { display: block; }
+body.desktop .ability-btn { right: 28px; bottom: 130px; }
+body.lefty .ability-btn { right: auto; left: calc(max(18px, env(safe-area-inset-left)) + 40px); }
+body.typing .ability-btn, body.chat-open .ability-btn, body.editing .ability-btn, body.admin-open .ability-btn { display: none; }
+@keyframes ab-pulse { 50% { filter: drop-shadow(0 0 13px #7fe3ff); } }
+@keyframes ab-glow { to { filter: drop-shadow(0 0 20px #fff1a8); } }
+
+/* ---- weapon shop: grid of weapons + buy card ---- */
+.shop-win { position: relative; }
+.wtip { margin: 0 0 8px; font: 700 12px Inter, system-ui, sans-serif; color: #9fb4c4; text-align: center; }
+.wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; padding: 2px 2px 14px; }
+.wtile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 7px; border: 2px solid #3b5368; border-radius: 10px; background: #14212d; color: #fff; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.wtile:active, .wtile.sel { border-color: #ffd166; background: #1c2f40; }
+.wtile .wart { position: relative; width: 100%; aspect-ratio: 1; display: grid; place-items: center; background: #0d1620; border-radius: 8px; }
+.wtile .wart img { width: 88%; height: 88%; object-fit: contain; image-rendering: pixelated; }
+.wtile.limited .wart img { image-rendering: auto; width: 100%; height: 100%; border-radius: 8px; }
+.wtile .wname { font: 700 11px Inter, system-ui, sans-serif; text-align: center; line-height: 1.15; min-height: 26px; display: grid; place-items: center; }
+.wtile .wprice { font: 800 14px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+.wtile.owned .wprice { color: #8fe3a4; }
+.wtile .wmark { position: absolute; top: 3px; right: 4px; font-style: normal; font-weight: 900; color: #8fe3a4; text-shadow: 0 1px 2px #000; }
+.wtile .wltd { position: absolute; left: 4px; top: 4px; font: 900 8px Inter, system-ui, sans-serif; font-style: normal; letter-spacing: .5px; color: #2a1d00; background: linear-gradient(#ffe18a, #f0b43a); border-radius: 4px; padding: 1px 4px; }
+.wtile.limited { border-color: #d9a92e; box-shadow: 0 0 10px #35c8ff44; }
+.wtile.soldout { opacity: .55; filter: grayscale(.7); }
+.wpop { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 10px; background: rgba(4, 8, 14, .78); border-radius: inherit; }
+.wcard { position: relative; width: min(100%, 430px); max-height: 100%; overflow: auto; padding: 12px 14px 14px; border: 2px solid #4e6a80; border-radius: 12px; background: #14212d; color: #fff; text-align: center; touch-action: pan-y; }
+.wcard.limited { border-color: #e0b13a; box-shadow: 0 0 22px #35c8ff55; }
+.wcard h3 { margin: 6px 0 2px; font: 900 20px Inter, system-ui, sans-serif; letter-spacing: .5px; }
+.wclose { position: absolute; top: 4px; right: 8px; border: 0; background: none; color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+.wc-art { position: relative; display: grid; place-items: center; }
+.wc-art > img:first-child { width: min(46%, 170px); image-rendering: pixelated; }
+.wcard.limited .wc-art > img:first-child { image-rendering: auto; border-radius: 10px; }
+.wc-badge { position: absolute; right: 14%; bottom: -6px; width: 52px; }
+.wc-ltd { margin: 2px 0 4px; font: 800 12px Inter, system-ui, sans-serif; color: #ffd166; letter-spacing: .3px; }
+.wc-stats { font-size: 11px; margin: 2px 0 8px; }
+.wc-ability { display: flex; gap: 10px; align-items: center; text-align: left; margin: 6px 0 4px; padding: 8px; border: 1px solid #2d6f93; border-radius: 10px; background: #0d2433; font: 600 12px/1.35 Inter, system-ui, sans-serif; }
+.wc-ability img { width: 54px; height: 54px; flex: 0 0 auto; }
+.wcard .ui-btn { width: 100%; max-width: 260px; margin-top: 10px; }
+@media (max-height: 540px) { .wgrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .wc-art > img:first-child { width: 84px; } .wcard { display: grid; grid-template-columns: 110px 1fr; column-gap: 12px; text-align: left; align-items: start; } .wcard .wc-art { grid-row: 1 / span 5; } .wcard .ui-btn { margin-left: 0; } }

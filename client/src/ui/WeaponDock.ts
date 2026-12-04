@@ -14,6 +14,8 @@ export class WeaponDock {
   private ammoText = document.createElement("span");
   onEquip: (id: string) => void = () => {};
   onReload: () => void = () => {};
+  onBack: (id: string) => void = () => {};
+  private backSent = "?";
   onOpenChange: (open: boolean) => void = () => {};
 
   constructor() {
@@ -67,6 +69,9 @@ export class WeaponDock {
     const pad=document.getElementById("attack-pad");pad?.classList.toggle("armed",equipped!=="fists");
     pad?.style.setProperty("--held-icon",`url("assets/weapons/${equipped}_icon.png")`);
     pad?.setAttribute("aria-label",`Atacar con ${w.name}: desliza para apuntar`);
+    // the quick slot that is not in the hand rides on the back (not for fists / knife)
+    const back = this.slots.find(id => id !== equipped && this.owned.includes(id) && id !== "fists" && id !== "knife") ?? "";
+    if (back !== this.backSent) { this.backSent = back; this.onBack(back); }
     if(changed && this.editing>=0)this.showPicker(this.editing);
   }
   isOpen() { return this.editing >= 0; }

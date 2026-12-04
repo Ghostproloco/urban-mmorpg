@@ -43,6 +43,8 @@ export class Player {
   driveAcc = 0;
   wanted = 0;
   wantedUntil = 0;
+  abilityReadyAt = 0; abilityUntil = 0; abilityActive = false; nextStrike = 0;   // weapon ability (Sobrecarga)
+  back = "";              // weapon slung on the back (shown to everybody)
   rootUntil = 0;          // planted after a shot or swing: cannot walk (or only slowly, see plantFactor) until then
   plantFactor = 0;
   /** owner id of the car this player is sitting in */
@@ -64,7 +66,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.equipped, reloading: this.reloadUntil > Date.now() }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.equipped, back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -78,7 +80,8 @@ export class Game {
   private pickupSeq = 1;
   private reservedTrash = new Map<number,string>();
   private bulletSeq = 1;
-  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string> }>();
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number }>();
+  private limitedSold: Record<string, number> = {};
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
   private baseTag: string | null = null;
@@ -176,7 +179,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => this.race.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
-    this.timers.push(setInterval(() => this.tickBullets(), 25));
+    this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.mobs.spawnAll();
     this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
@@ -197,6 +200,7 @@ export class Game {
     } else if (owner) await this.store.saveBase(null);
     await this.turf.init();
     await this.market.init();
+    this.limitedSold = ((await this.store.loadKv("limited")) as Record<string, number> | null) ?? {};
   }
 
   spawnPoint() { return this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)]; }
@@ -261,6 +265,7 @@ export class Game {
       case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
+      case "ability": return this.onAbility(p);
       case "home": return this.onHome(p, m);
       case "hat": return this.onHat(p, m.op, m.id);
       case "status": return this.onStatus(p, m.text);
@@ -836,7 +841,9 @@ export class Game {
   private ammoOf(p: Player, id: string) { return p.ammo[id] ?? WEAPONS[id]?.magazine ?? 0; }
 
   arsenal(p: Player) {
-    p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, p.equipped), reloadUntil: p.reloadUntil });
+    const left: Record<string, number> = {}, serial: Record<string, number> = {};
+    for (const w of Object.values(WEAPONS)) if (w.limited) { left[w.id] = Math.max(0, w.limited - (this.limitedSold[w.id] ?? 0)); if (p.inv[`serial_${w.id}`]) serial[w.id] = p.inv[`serial_${w.id}`]; }
+    p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, p.equipped), reloadUntil: p.reloadUntil, left, serial });
   }
 
   private onWeapon(p: Player, op: string, id: unknown) {
@@ -852,14 +859,22 @@ export class Game {
       }, cur.reload);
       return;
     }
+    if (op === "back") { p.back = typeof id === "string" && id !== "fists" && p.weapons.includes(id) ? id : ""; return; }
     const w = typeof id === "string" ? WEAPONS[id] : undefined;
     if (!w) return;
     if (op === "buy") {
       const kind = w.shop ?? "weapons";
       const shop = this.map.shops?.find((s) => s.kind === kind && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
       if (!shop || p.deadUntil) return p.conn.send({ t: "notice", text: kind === "armory" ? "That gun is sold at the Armory (Southside, across the bridge)." : "Weapons are sold at the Gun Shop." });
-      if (p.weapons.includes(w.id) || p.money < w.price) return;
+      if (p.weapons.includes(w.id)) return;
+      if (w.limited && (this.limitedSold[w.id] ?? 0) >= w.limited) { p.conn.send({ t: "notice", text: `${w.name}: SOLD OUT. All ${w.limited} copies are taken.` }); this.arsenal(p); return; }
+      if (p.money < w.price) return p.conn.send({ t: "notice", text: `You need $${w.price.toLocaleString("en-US")} for the ${w.name}.` });
       p.money -= w.price; p.weapons.push(w.id);
+      if (w.limited) {                                       // limited edition: numbered copy, counted for everybody and saved
+        const n = (this.limitedSold[w.id] ?? 0) + 1; this.limitedSold[w.id] = n; p.inv[`serial_${w.id}`] = n;
+        void this.store.saveKv("limited", this.limitedSold).catch((e) => console.error("save limited", e));
+        this.broadcast({ t: "notice", text: `${p.name} bought ${w.name} #${n} of ${w.limited}!` });
+      }
       this.wallet(p); this.arsenal(p); this.save(p);
     } else if (op === "equip" && p.weapons.includes(w.id) ) {
       this.cancelCollection(p);p.cleanup=false;
@@ -874,14 +889,15 @@ export class Game {
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
-    if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < w.cooldown || p.reloadUntil) return;
+    const charged = !!w.ability && p.abilityActive && now < p.abilityUntil;          // Sobrecarga: faster, piercing, free ammo
+    if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < (charged ? w.cooldown * 0.55 : w.cooldown) || p.reloadUntil) return;
     if (this.world.isWater(p.x, p.y)) return;          // no fighting while swimming
-    if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
+    if (w.kind === "gun" && !charged && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     if (dir) p.dir = dir;
     p.lastPunch = now;
     if (!this.cars.role(p)) { p.rootUntil = now + rootMs(w.id) * aimRoot(p.inv); p.plantFactor = plantFactor(w.id); }
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
-    if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
+    if (w.kind === "gun" && !p.infAmmo && !charged) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     const safeHits = new Set<string>();
@@ -895,7 +911,7 @@ export class Game {
           for (let d = 8; d <= reach; d += 8) if (this.world.playerBlocked(p.x + dx*d, p.y + dy*d) || this.inSafeZone(p.x + dx*d, p.y + dy*d)) { reach = Math.max(0, d-8); break; }
         }
         const endX = p.x + dx*reach, endY = p.y + dy*reach;
-        this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined});
+        this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined,pierce:charged||undefined,hit:charged?new Set<object>():undefined,mult:charged?1.3:undefined});
         this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,pellet,flightMs:w.flightMs,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX,endY});
       }
       return;
@@ -950,18 +966,92 @@ export class Game {
         if(safe && b.traveled<=w.range && !this.inSafeZone(b.x,b.y))this.turf.hit(safe,shooter,b.safeHits);
         let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
-        if (mob) { this.mobs.damage(shooter, mob, Math.round(Math.ceil(w.damage / (w.pellets ?? 1)) * aimDamage(shooter.inv))); stop = true; }
+        const raw = Math.ceil(w.damage / (w.pellets ?? 1)) * (b.mult ?? 1);
+        if (mob && !b.hit?.has(mob)) {
+          this.mobs.damage(shooter, mob, Math.round(raw * aimDamage(shooter.inv)));
+          if (b.pierce) { b.hit!.add(mob); this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
+        }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
-          if(Math.hypot(target.x-b.x,target.y-b.y)>14) continue;
-          const dmg=this.dmgTo(shooter,target,Math.ceil(w.damage / (w.pellets ?? 1)),true);
+          if(Math.hypot(target.x-b.x,target.y-b.y)>14 || b.hit?.has(target)) continue;
+          const dmg=this.dmgTo(shooter,target,Math.round(raw),true);
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
+          if (b.pierce) { b.hit!.add(target); this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
           stop=true; break;
         }
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});break;}
       }
+    }
+  }
+
+  // ---------------------------------------------------------------- weapon abilities (Sobrecarga)
+  /** nearest valid victims around a point: alive, not in a safe zone, no wall in between */
+  private zapTargets(shooter: Player, x: number, y: number, radius: number, skip: Set<object>) {
+    const out: { o: Player | NonNullable<ReturnType<MobWorld["at"]>>; x: number; y: number; d: number }[] = [];
+    const clear = (tx: number, ty: number) => {
+      const d = Math.hypot(tx - x, ty - y), steps = Math.max(1, Math.ceil(d / 8));
+      for (let j = 1; j < steps; j++) if (this.world.playerBlocked(x + (tx - x) * j / steps, y + (ty - y) * j / steps)) return false;
+      return true;
+    };
+    for (const t of this.players.values()) {
+      if (t === shooter || skip.has(t) || t.god || t.deadUntil || this.inSafeZone(t.x, t.y)) continue;
+      const d = Math.hypot(t.x - x, t.y - y); if (d <= radius && clear(t.x, t.y)) out.push({ o: t, x: t.x, y: t.y, d });
+    }
+    for (const m of this.mobs.mobs.values()) {
+      if (m.deadUntil || skip.has(m) || this.inSafeZone(m.x, m.y)) continue;
+      const d = Math.hypot(m.x - x, m.y - y); if (d <= radius && clear(m.x, m.y)) out.push({ o: m, x: m.x, y: m.y, d });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  private zapHit(shooter: Player, o: Player | NonNullable<ReturnType<MobWorld["at"]>>, raw: number) {
+    if (o instanceof Player) {
+      const dmg = this.dmgTo(shooter, o, Math.max(1, Math.round(raw)), true);
+      o.hp = Math.max(0, o.hp - dmg);
+      this.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: shooter.id, dmg, hp: o.hp });
+      if (o.hp <= 0) { shooter.kills++; this.addWanted(shooter); this.addXp(shooter, 40); this.kill(o); }
+    } else this.mobs.damage(shooter, o, Math.max(1, Math.round(raw * aimDamage(shooter.inv))));
+  }
+  /** chain lightning: up to 3 jumps to the nearest victim within 140 px, 60% damage and less each jump */
+  private chain(shooter: Player, x: number, y: number, hit: Set<object>, weapon: string, raw: number) {
+    let cx = x, cy = y, dmg = raw * 0.6;
+    for (let j = 0; j < 3; j++) {
+      const next = this.zapTargets(shooter, cx, cy, 140, hit)[0]; if (!next) break;
+      hit.add(next.o);
+      this.broadcastNear(cx, cy, { t: "arc", weapon, x1: cx, y1: cy, x2: next.x, y2: next.y });
+      this.zapHit(shooter, next.o, dmg); cx = next.x; cy = next.y; dmg *= 0.75;
+    }
+  }
+  private onAbility(p: Player) {
+    const now = Date.now(), w = WEAPONS[p.equipped], ab = w?.ability;
+    if (!ab || p.deadUntil || p.abilityActive || now < p.abilityReadyAt || p.anim === "sit" || this.cars.role(p) || this.world.isWater(p.x, p.y)) return;
+    if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
+    p.abilityActive = true; p.abilityUntil = now + ab.duration; p.abilityReadyAt = now + ab.cooldown; p.nextStrike = now + 400;
+    if (p.reloadUntil) { p.reloadUntil = 0; this.arsenal(p); }
+    this.broadcastNear(p.x, p.y, { t: "ability", from: p.id, weapon: w.id, x: p.x, y: p.y, ms: ab.duration });
+    p.conn.send({ t: "cooldown", weapon: w.id, ready: ab.cooldown, active: ab.duration });
+  }
+  /** while Sobrecarga lasts a bolt from the sky hits somebody near the owner every 0.33 s; at the end a shockwave */
+  private tickAbilities() {
+    const now = Date.now();
+    for (const p of this.players.values()) {
+      if (!p.abilityActive) continue;
+      const w = WEAPONS[p.equipped];
+      if (!w?.ability || p.deadUntil || now >= p.abilityUntil) {
+        p.abilityActive = false;
+        if (w?.ability && !p.deadUntil && !this.inSafeZone(p.x, p.y)) {
+          const radius = 130;
+          this.broadcastNear(p.x, p.y, { t: "shock", weapon: w.id, x: p.x, y: p.y, radius });
+          for (const t of this.zapTargets(p, p.x, p.y, radius, new Set())) this.zapHit(p, t.o, 26 * (1 - 0.5 * t.d / radius));
+        }
+        continue;
+      }
+      if (now < p.nextStrike) continue;
+      p.nextStrike = now + 330;
+      const near = this.zapTargets(p, p.x, p.y, 240, new Set()), t = near[Math.floor(Math.random() * Math.min(3, near.length))];
+      if (t) { this.broadcastNear(t.x, t.y, { t: "strike", weapon: w.id, x: t.x, y: t.y }); this.zapHit(p, t.o, 16); }
+      else if (Math.random() < 0.5) { const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 110; this.broadcastNear(p.x, p.y, { t: "strike", weapon: w.id, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r }); }
     }
   }
 

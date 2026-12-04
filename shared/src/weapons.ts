@@ -3,6 +3,8 @@
 export type WeaponStyle = "punch" | "swing" | "thrust" | "shoot";
 
 export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice";
+/** an active power on its own button (needs the weapon in hand): lasts `duration` ms, then recharges for `cooldown` ms from the press */
+export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number }
 export interface WeaponDef {
   id: string;
   name: string;
@@ -24,6 +26,8 @@ export interface WeaponDef {
   flightMs?: number;
   auto?: boolean;              // keep the button pressed to keep firing
   shop?: "armory";             // sold at the Armory (Southside) instead of the Gun Shop
+  limited?: number;            // limited edition: only this many copies are ever sold (the server counts them)
+  ability?: AbilityDef;
 }
 
 export const WEAPONS: Record<string, WeaponDef> = {
@@ -58,6 +62,12 @@ Object.assign(WEAPONS, {
   grenadier: { id: "grenadier", name: "Lanzagranadas MGL-6", kind: "gun", style: "shoot", element: "explosive", ammoName: "Granadas", damage: 65, range: 340, cooldown: 1100, price: 4800, magazine: 6, reload: 2800, tolerance: 30, blastRadius: 76, flightMs: 750, shop: "armory" },
   cryo: { id: "cryo", name: "CERO K-20", kind: "gun", style: "shoot", element: "ice", ammoName: "Criocápsulas", damage: 11, range: 310, cooldown: 190, price: 3800, magazine: 20, reload: 1800, tolerance: 22, auto: true, projectileSpeed: 480, shop: "armory" },
 });
+// Limited edition (250 copies, numbered): electric rail carbine with the SOBRECARGA button.
+Object.assign(WEAPONS, {
+  tempest: { id: "tempest", name: "TEMPESTAD", kind: "gun", style: "shoot", element: "electric", ammoName: "Células", damage: 19, range: 470, cooldown: 150, price: 1_500_000,
+    magazine: 36, reload: 1700, tolerance: 21, auto: true, projectileSpeed: 950, shop: "armory", limited: 250,
+    ability: { id: "overcharge", name: "Sobrecarga", desc: "3 s: ráfagas más rápidas que perforan y saltan en cadena, munición gratis y tormenta de rayos alrededor.", cooldown: 20_000, duration: 3_000 } },
+});
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";
 
@@ -67,7 +77,7 @@ export const ROOT_MS: Record<string, number> = {
   fists: 120, knife: 140, pan: 200, bat: 280, skateboard: 220, wrench: 260, sword: 300,
   pistol: 260, laser: 150, shotgun: 520, revolver: 420, smg: 130, rifle: 200,
   flamer: 80, acid: 180, tesla: 110, grenadier: 420, cryo: 100,
-  tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
+  tempest: 100, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
 };
 export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
 /** how fast you can still walk while planted: quick weapons (fists, knife, SMGs...) only slow you down so mashing the

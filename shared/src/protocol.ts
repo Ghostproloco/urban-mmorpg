@@ -23,7 +23,8 @@ export type ClientMsg =
   | { t: "market"; op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
-  | { t: "weapon"; op: "buy" | "equip" | "reload"; id?: string }
+  | { t: "weapon"; op: "buy" | "equip" | "reload" | "back"; id?: string }
+  | { t: "ability" }
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
   | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit" | "leave"; type?: string; style?: string; name?: string }
@@ -55,7 +56,7 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
-  tag?: string; weapon?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
+  tag?: string; weapon?: string; back?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
 }
 
 export type ServerMsg =
@@ -70,7 +71,12 @@ export type ServerMsg =
   | { t: "mobhit"; id: number; dmg: number; hp: number; from: string }
   | { t: "mobdie"; id: number; by: string; reward: number }
   | { t: "home"; home: HomeInfo | null }
-  | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number }
+  | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number; left?: Record<string, number>; serial?: Record<string, number> }
+  | { t: "ability"; from: string; weapon: string; x: number; y: number; ms: number }                 // somebody pressed their ability button
+  | { t: "cooldown"; weapon: string; ready: number; active: number }                                   // (to the owner) ms until the button is ready again
+  | { t: "arc"; weapon: string; x1: number; y1: number; x2: number; y2: number }                      // a chain-lightning jump
+  | { t: "strike"; weapon: string; x: number; y: number }                                              // a bolt from the sky
+  | { t: "shock"; weapon: string; x: number; y: number; radius: number }                               // the closing shockwave
   | { t: "blast"; id: number; x: number; y: number; radius: number; weapon?: string }
   | { t: "impact"; id: number; x: number; y: number; weapon?: string }
   | { t: "swing"; projectile?: number; pellet?: number; flightMs?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }

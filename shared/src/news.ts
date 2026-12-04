@@ -3,6 +3,13 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-04-tempest", date: "4 Dec 2026", title: "TEMPESTAD: arma limitada con habilidad", items: [
+    "Nueva arma de edición limitada en la Armería: la TEMPESTAD, carabina de riel eléctrica. Solo 250 copias numeradas, por $1.500.000.",
+    "Botón de habilidad SOBRECARGA (tecla Q): 3 s de ráfagas rápidas que perforan y saltan en cadena, munición gratis, tormenta de rayos y onda de choque final. Recarga 20 s.",
+    "Efectos nuevos de rayos, aura eléctrica y sonidos propios.",
+    "Las armas se compran en una cuadrícula: toca la que quieras y te sale su tarjeta para comprarla.",
+    "Ahora puedes llevar un arma colgada a la espalda: la que no tienes en la mano en tus dos ranuras rápidas.",
+  ] },
   { id: "2026-12-06-staff-halls-lang", date: "6 Dec 2026", title: "Casa de Eventos, Admin y más idiomas", items: [
     "Idiomas: español, inglés, portugués y francés. Cámbialo en Menú > Configuración > Idioma.",
     "Nueva CASA DE EVENTOS cerca de la plaza: los admins organizan concursos y reparten premios. También hay una CASA DE ADMINS (solo staff).",

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, levelOfInv, skillPoints, aimRoot, runSpeed, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { WEAPONS, plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, levelOfInv, skillPoints, aimRoot, runSpeed, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -1115,5 +1115,67 @@ describe("admin tools, staff titles, halls and planting", () => {
     const { plantFactor } = await import("../shared/src");
     expect(plantFactor("fists")).toBeGreaterThan(0); expect(plantFactor("smg")).toBeGreaterThan(0);
     expect(plantFactor("shotgun")).toBe(0); expect(plantFactor("hunter")).toBe(0);
+  });
+});
+
+describe("TEMPESTAD: limited edition, ability and the weapon on the back", () => {
+  const mkp = (id: string, x: number, y: number) => new Player(id, id, { head: "default", body: "default" }, fakeConn(), x, y, null);
+  const mkg = () => new Game(map, meta, new FileStore(`/tmp/urban-tempest-${Date.now()}-${Math.random()}.json`));
+  it("costs $1,500,000 at the Armory, is numbered and sells out after 250 copies", () => {
+    const g = mkg(), arm = map.shops!.find((s) => s.kind === "armory")!;
+    const a = mkp("ta", arm.x, arm.y + 20), b = mkp("tb", arm.x, arm.y + 20);
+    g.join(a); g.join(b);
+    expect(WEAPONS.tempest.price).toBe(1_500_000);
+    a.money = 1_499_999; g.handle(a, { t: "weapon", op: "buy", id: "tempest" }); expect(a.weapons).not.toContain("tempest");
+    a.money = 1_500_000; a.tokens = 40; g.handle(a, { t: "weapon", op: "buy", id: "tempest" });
+    expect(a.weapons).toContain("tempest"); expect(a.money).toBe(0); expect(a.inv.serial_tempest).toBe(1);
+    (g as unknown as { limitedSold: Record<string, number> }).limitedSold.tempest = 250;
+    b.money = 9_999_999; g.handle(b, { t: "weapon", op: "buy", id: "tempest" });
+    expect(b.weapons).not.toContain("tempest"); expect(b.money).toBe(9_999_999);
+    const last = (b.conn as unknown as { got: ServerMsg[] }).got.filter((m) => m.t === "arsenal").pop() as Extract<ServerMsg, { t: "arsenal" }>;
+    expect(last.left?.tempest).toBe(0);
+    g.leave(a.id); g.leave(b.id);
+  });
+  it("Sobrecarga pierces and chains lightning, has a 20 s cooldown and only works with the Tempestad in hand", () => {
+    const g = mkg(), zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+    const s = mkp("ts", x, y), v1 = mkp("t1", x + 50, y), v2 = mkp("t2", x + 100, y), v3 = mkp("t3", x + 100, y + 90);
+    for (const p of [s, v1, v2, v3]) g.join(p);
+    g.mobs.clear();
+    s.weapons.push("tempest"); s.equipped = "tempest"; s.dir = "east";
+    const stepBullets = () => { for (let i = 0; i < 60; i++) (g as unknown as { tickBullets(): void }).tickBullets(); };
+    g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(true);                      // ability works
+    const wait = Date.now(); s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); stepBullets();
+    expect(v1.hp).toBeLessThan(100); expect(v2.hp).toBeLessThan(100);                       // pierced through the first victim
+    expect(v3.hp).toBeLessThan(100);                                                         // and jumped to the one off the line
+    expect(s.ammo.tempest ?? WEAPONS.tempest.magazine).toBe(WEAPONS.tempest.magazine);       // free ammo while charged
+    s.abilityActive = false; s.abilityUntil = 0;
+    const before = s.abilityReadyAt; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // still cooling down
+    expect(before - wait).toBeGreaterThan(19_000);
+    s.equipped = "fists"; s.abilityReadyAt = 0; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // needs the weapon
+    for (const p of [s, v1, v2, v3]) g.leave(p.id);
+  });
+  it("without Sobrecarga a bolt stops at the first victim; the ability bolts and shockwave hit people nearby", () => {
+    const g = mkg(), zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+    const s = mkp("ts2", x, y), v1 = mkp("u1", x + 50, y), v2 = mkp("u2", x + 100, y), near = mkp("u3", x - 70, y + 20);
+    for (const p of [s, v1, v2, near]) g.join(p);
+    g.mobs.clear(); s.weapons.push("tempest"); s.equipped = "tempest"; s.dir = "east";
+    g.handle(s, { t: "attack", dir: "east" });
+    for (let i = 0; i < 60; i++) (g as unknown as { tickBullets(): void }).tickBullets();
+    expect(v1.hp).toBeLessThan(100); expect(v2.hp).toBe(100);
+    g.handle(s, { t: "ability" });
+    s.abilityUntil = Date.now() - 1;                                                         // the shockwave fires when the ability ends
+    (g as unknown as { tickAbilities(): void }).tickAbilities();
+    expect(near.hp).toBeLessThan(100); expect(s.abilityActive).toBe(false);
+    for (const p of [s, v1, v2, near]) g.leave(p.id);
+  });
+  it("the weapon on the back is shared in the snapshot and only if you own it", () => {
+    const g = mkg(), p = mkp("tbk", 100, 100); g.join(p);
+    p.weapons.push("tempest");
+    g.handle(p, { t: "weapon", op: "back", id: "tempest" }); expect(p.snap().back).toBe("tempest");
+    p.equipped = "tempest"; expect(p.snap().back).toBeUndefined();                           // in the hand: not on the back
+    p.equipped = "fists"; g.handle(p, { t: "weapon", op: "back", id: "rifle" }); expect(p.snap().back).toBeUndefined();   // not owned
+    g.leave(p.id);
   });
 });
