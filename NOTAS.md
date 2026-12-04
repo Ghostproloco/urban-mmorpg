@@ -560,3 +560,4 @@
 - No probado todavía: Google OAuth real, IAM/reglas desplegadas, migración de la base de producción ni iPhone físico. WebKit local no pudo arrancar por dependencias del sistema; queda cubierto por el trabajo de CI en su contenedor. Los emuladores no demuestran activación productiva. Conservar copia de PostgreSQL y mapas antes de cambiar de almacén; no prometer que el juego sea imposible de hackear.
 
 - Dependencias de ejecución revisadas: Firebase web 13.4.0, Admin 14.5.1, ws 8.23.1 y override gRPC 1.14.7. `npm audit --omit=dev` devuelve 0 avisos (4 dic 2026); esto no incluye herramientas de desarrollo ni garantiza ausencia de fallos. Admin requiere Node 22 o superior.
+- La prueba de arranque del auto-despliegue fuerza `STORE_BACKEND=legacy`: cuando se active Firestore, esa prueba no podrá tomar el lease de la ciudad ni tocar su base real. Verificado con `bash -n server/deploy/autoupdate.sh`.
