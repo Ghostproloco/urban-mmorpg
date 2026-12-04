@@ -22,7 +22,9 @@ async function assertHud(page,touch){
   assert(!overlap,`${a.selector} overlaps ${b.selector}`);
  }
  const hpHeight=await page.locator('.hp-fill').evaluate(e=>e.getBoundingClientRect().height);assert(hpHeight>=10,'Health fill must be visibly tall');
- assert(!(await page.locator('.admin-toggle').isVisible()),'Admin must not float over the health bar');
+ assert(await page.locator('.admin-toggle').isVisible(),'Authorized admin keeps the admin shortcut');
+ const admin=await page.locator('.admin-toggle').boundingBox(),health=await page.locator('.hud-top').boundingBox();
+ assert(admin.x>=health.x+health.width || admin.y>=health.y+health.height || admin.x+admin.width<=health.x || admin.y+admin.height<=health.y,'Admin shortcut must not overlap health');
  assert(!(await page.locator('.mini-wrap').isVisible()),'Map is folded by default');
  assert((await page.locator('.dock-equip.selected').count())>=1,'Current weapon must be in a visible shortcut');
 }
@@ -46,7 +48,7 @@ try{
   await page.goto(origin);await page.waitForSelector('.menu.open[data-tab="news"]',{timeout:60000});await page.click('.menu-close');
   await page.waitForFunction(()=>window.__game?.online());await assertHud(page,touch);
   await page.screenshot({path:`out/profile-phone/${name}-hud.png`});
-  await openHome(page);assert.equal(await page.locator('.phone-app').count(),18);
+  await openHome(page);assert.equal(await page.locator('.phone-app').count(),19);
   assert.equal(await page.locator('.phone-apps').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),3);
   await page.screenshot({path:`out/profile-phone/${name}-phone.png`});
   await page.click('[data-app="account"]');await page.waitForSelector('.account-admin');

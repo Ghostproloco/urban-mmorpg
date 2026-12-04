@@ -1,10 +1,9 @@
-// Gang turf: besides the Industrial Base, four districts have a flag that gangs can take. Server and client compute the
-// same flag position from the map.
+// District ownership, navigation and cumulative hold times. Capture happens at indoor safes.
 import type { MapData } from "./types";
 import type { CollisionWorld } from "./collision";
 
 export const TURF_ZONES = ["Eastside", "Skatepark", "Nightlife", "Harbor Front"] as const;
-export const TURF_REQUIRED = 20;          // seconds the gang must hold the flag alone
+export const TURF_REQUIRED = 50;          // safe HP; capture is attack-based
 export const TURF_RADIUS = 68;
 export const TURF_TAX = 40;               // $ per owned turf, every minute, to each online member of the owning gang
 export const TURF_TAX_MS = 60_000;
@@ -24,7 +23,7 @@ export function turfPoint(map: MapData, world: CollisionWorld, zoneName: string)
   return best ? { x: best.x, y: best.y } : null;
 }
 
-export interface TurfInfo { zone: string; x: number; y: number; owner: string | null; challenger: string | null; progress: number; required: number }
+export interface TurfInfo { hp?: number; maxHp?: number; zone: string; x: number; y: number; owner: string | null; challenger: string | null; progress: number; required: number }
 export interface GangRank { tag: string; name: string; baseMs: number; turfMs: number; baseOwner: boolean; turfs: number }
 
 /** "3h 12m" / "45m" / "20s" */

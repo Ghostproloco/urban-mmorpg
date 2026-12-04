@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
-  type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, cityBase, recyclingPoint, TRASH_CAPACITY,
+  type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, holdText, type TurfInfo, type GangRank, SWIM_SPEED, rootMs, runSpeed, aimRoot, levelOfInv,
+  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -92,14 +92,10 @@ export class WorldScene extends Phaser.Scene {
   private gpsLabel = document.createElement("button");
   private projectiles = new Map<number, Phaser.GameObjects.Image>();
   private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
-  private baseTitle?: Phaser.GameObjects.Text;
-  private baseRing?: Phaser.GameObjects.Arc;
-  private baseMsg: Extract<ServerMsg, { t: "base" }> | null = null;
   private raceMsg: Extract<ServerMsg, { t: "race" }> | null = null;
   private raceGfx: Phaser.GameObjects.GameObject[] = [];
   private turfList: TurfInfo[] = [];
-  private turfRanking: GangRank[] = [];
-  private turfViews = new Map<string, { ring: Phaser.GameObjects.Arc; title: Phaser.GameObjects.Text; flag: Phaser.GameObjects.Text }>();
+  private turfViews = new Map<string, { bar: Phaser.GameObjects.Rectangle; title: Phaser.GameObjects.Text; hp: number }>();
   private npcs: { ch: Character; x: number; y: number; line: string }[] = [];
 
   constructor() { super("world"); }
@@ -183,7 +179,7 @@ export class WorldScene extends Phaser.Scene {
     this.gpsLabel.onclick=()=>{this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;};
     document.getElementById("hud")!.append(this.gpsLabel);
     this.menu.destinations=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
-    const base=cityBase(this.map,this.world);if(base)this.menu.destinations.unshift({name:"Industrial Base",...base});
+    for(const b of this.map.safehouses ?? [])this.menu.destinations.unshift({name:b.name,...b.entrance});
     const depot=recyclingPoint(this.map);if(depot)this.menu.destinations.unshift({name:"Recycling Depot",...depot});
     this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
     this.menu.onContract=id=>this.net.send({t:"contract",id});
@@ -342,16 +338,6 @@ export class WorldScene extends Phaser.Scene {
       this.npcs.push({ch:worker,x:depot.x,y:depot.y,line:"Bring your trash here and I will pay you for recycling it."});
       this.add.text(depot.x,depot.y-112,"RECYCLING DEPOT\n$15 / bag",{fontSize:"12px",color:"#b7ffe0",backgroundColor:"#15372b",align:"center",padding:{x:6,y:4}}).setOrigin(.5).setDepth(depot.y+1);
     }
-    const point = cityBase(this.map, this.world);
-    if (point) {
-      const pad = this.add.ellipse(0, 0, 106, 50, 0x1b2f3e, 0.65).setStrokeStyle(3, 0x70deba);
-      const ring = this.add.circle(0, 0, 57, 0x70deba, 0.1).setStrokeStyle(3, 0xffffff);
-      const flag = this.add.text(0, -57, "⚑", { fontSize: "35px", color: "#70deba", stroke: "#172b2d", strokeThickness: 5 }).setOrigin(0.5);
-      const title = this.add.text(0, -89, "INDUSTRIAL BASE  •  UNCLAIMED", { fontFamily: "Inter, sans-serif", fontSize: "12px", color: "#ffffff", backgroundColor: "#172b2ddd", padding: { x: 8, y: 4 } }).setOrigin(0.5);
-      this.add.container(point.x, point.y, [pad, ring, flag, title]).setDepth(point.y - 1);
-      this.baseRing = ring; this.baseTitle = title;
-      this.tweens.add({ targets: flag, y: -64, yoyo: true, repeat: -1, duration: 850, ease: "Sine.InOut" });
-    }
     const names: Record<string, [string, string]> = {
       cafe: ["Mara", "Fresh coffee is on the menu!"], food: ["Toni", "Hungry? Take a look at today's food."],
       clothes: ["Nia", "New looks are waiting for you."], pharmacy: ["Dr. Sol", "Take care of yourself out there."],
@@ -487,12 +473,11 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "turfs": {
-        this.turfList = m.list; this.turfRanking = m.ranking; this.menu.setTurfs(m.list, m.ranking); this.drawTurfs();
-        this.refreshBaseTitle();
+        this.turfList = m.list; this.menu.setTurfs(m.list, m.ranking); this.drawTurfs();
         break;
       }
       case "base": {
-        this.baseMsg = m; this.refreshBaseTitle(); break;
+        break;
       }
       case "pm": {
         const mine = m.from === this.player.playerName;
@@ -900,29 +885,25 @@ export class WorldScene extends Phaser.Scene {
     hud.hidden = false;
     hud.textContent = m.state === "open" ? `🏁 Race opens · ${m.racers} joined` : `🏁 Checkpoint ${m.next + 1}/${m.checkpoints.length}`;
   }
-  /** title over the Industrial Base: owner and how long their gang has held it in total */
-  private refreshBaseTitle() {
-    const m = this.baseMsg; if (!m) return;
-    const label = m.tag ? `[${m.tag}]` : "UNCLAIMED";
-    const held = m.tag ? this.turfRanking.find((r) => r.baseOwner)?.baseMs : 0;
-    this.baseTitle?.setText(m.challenger ? `${label}  •  Capturing ${m.progress}/${m.required}` : `INDUSTRIAL BASE  •  ${label}${held ? `  •  ${holdText(held)}` : ""}`);
-    this.baseRing?.setStrokeStyle(3, m.challenger ? 0xffd166 : m.owner ? 0x70deba : 0xffffff, 0.9);
-  }
-  /** flags of the four districts: ring colour = free / owned / being taken */
+  /** World art draws the safe; these are its authoritative owner label and health bar. */
   private drawTurfs() {
     for (const t of this.turfList) {
-      let v = this.turfViews.get(t.zone);
-      if (!v) {
-        const pad = this.add.ellipse(0, 0, 106, 50, 0x2b1b3e, 0.6).setStrokeStyle(3, 0xc58bff);
-        const ring = this.add.circle(0, 0, 57, 0xc58bff, 0.1).setStrokeStyle(3, 0xffffff);
-        const flag = this.add.text(0, -57, "⚑", { fontSize: "32px", color: "#c58bff", stroke: "#1d1030", strokeThickness: 5 }).setOrigin(0.5);
-        const title = this.add.text(0, -88, t.zone.toUpperCase(), { fontFamily: "Inter, sans-serif", fontSize: "11px", color: "#ffffff", backgroundColor: "#1d1030dd", padding: { x: 7, y: 3 } }).setOrigin(0.5);
-        this.add.container(t.x, t.y, [pad, ring, flag, title]).setDepth(t.y - 1);
-        this.tweens.add({ targets: flag, y: -63, yoyo: true, repeat: -1, duration: 900, ease: "Sine.InOut" });
-        v = { ring, title, flag }; this.turfViews.set(t.zone, v);
+      let v=this.turfViews.get(t.zone);
+      if(!v){
+        const title=this.add.text(t.x,t.y-91,'',{fontFamily:'Inter, sans-serif',fontSize:'16px',color:'#ffffff',backgroundColor:'#101e2fee',align:'center',padding:{x:8,y:5}}).setOrigin(.5).setDepth(t.y+2);
+        this.add.rectangle(t.x,t.y-58,86,9,0x101924).setStrokeStyle(1,0x8194ad).setDepth(t.y+2);
+        const bar=this.add.rectangle(t.x-40,t.y-58,80,5,0x58e4bb).setOrigin(0,.5).setDepth(t.y+3);
+        v={title,bar,hp:t.hp??50};this.turfViews.set(t.zone,v);
       }
-      v.title.setText(t.challenger ? `${t.zone.toUpperCase()}  •  [${t.challenger}] taking ${t.progress}/${t.required}` : `${t.zone.toUpperCase()}  •  ${t.owner ? `[${t.owner}]` : "FREE"}`);
-      v.ring.setStrokeStyle(3, t.challenger ? 0xffd166 : t.owner ? 0x70deba : 0xffffff, 0.9);
+      const hp=t.hp??50;
+      if(hp<v.hp && Math.hypot(this.player.x-t.x,this.player.y-t.y)<700){
+        const n=this.add.text(t.x+30,t.y-45,'−1',{fontSize:'18px',fontStyle:'bold',color:'#ffcc76',stroke:'#172131',strokeThickness:3}).setDepth(t.y+10);
+        this.tweens.add({targets:n,y:n.y-32,alpha:0,duration:500,onComplete:()=>n.destroy()});
+        this.audio.hit();
+      }
+      v.hp=hp;
+      v.title.setText(`${t.zone==='Industrial Zone'?'INDUSTRIAL':t.zone.toUpperCase()} BASE\n${t.owner?`[${t.owner}]`:'SIN DUEÑO'} · ${hp}/50 HP`);
+      v.bar.setDisplaySize(80*hp/50,5).setFillStyle(hp<=15?0xff667c:0x58e4bb);
     }
   }
 

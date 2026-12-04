@@ -30,7 +30,7 @@ describe("map", () => {
         seen[n] = 1; q.push(n);
       }
     }
-    const entrances = map.doors.filter((d) => d.id.startsWith("door_"));
+    const entrances = map.doors.filter((d) => d.id.startsWith("door_") || /^safehouse_\d_in$/.test(d.id));
     expect(entrances.length).toBeGreaterThan(20);
     for (const d of entrances) {
       const tx = Math.floor((d.rect.x + d.rect.w / 2) / T), ty = Math.floor((d.rect.y + d.rect.h / 2) / T);
