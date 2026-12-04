@@ -16,11 +16,14 @@
     "build": "npm -w client run build",
     "start": "npm -w server run start",
     "test": "vitest run",
-    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit"
+    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit",
+    "test:firebase": "FIREBASE_PROJECT_ID=demo-urban-city npx --yes --package firebase-tools@15.38.1 firebase emulators:exec --project demo-urban-city --only auth,firestore \"npx vitest run tests/firestore.test.ts && node --import tsx tools/smoke-firebase.ts\"",
+    "migrate:firebase": "tsx tools/migrate-firestore.ts"
   },
   "devDependencies": {
-    "typescript": "5.6.3",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "tsx": "4.19.2",
+    "typescript": "5.6.3",
     "vitest": "2.1.8"
   }
 }

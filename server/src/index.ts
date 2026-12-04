@@ -6,6 +6,9 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { LAYOUT_ART, ensureBaseSiege, ensureSafehouses, ensureHalls, refreshHallArt, refreshBaseFronts, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, graftArmoryCases, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
+import { FirestoreStore } from "./firestore-store";
+import { firebaseAdmin, firebasePublicConfig } from "./firebase";
+import { AuthError, exchangeFirebase } from "./firebase-auth";
 import { Game, Player } from "./game";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -41,6 +44,7 @@ ensureBaseSiege(map, meta);
 const movedTrees=tidyStreetTrees(map,meta);
 if(movedTrees) console.log("Street trees repositioned:",movedTrees);
 const store = makeStore();
+const authConfig = firebasePublicConfig();
 await store.init();
 const game = new Game(map, meta, store);
 await game.initializeBase();
@@ -75,7 +79,7 @@ game.looks = { head: charMeta.head.list, body: charMeta.body.list };
 const loginAttempts = new Map<string, { n: number; reset: number }>();
 
 function json(res: ServerResponse, code: number, body: unknown) {
-  res.writeHead(code, { "Content-Type": "application/json", ...cors(res.req) });
+  res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(res.req) });
   res.end(JSON.stringify(body));
 }
 function cors(req: IncomingMessage): Record<string, string> {
@@ -91,6 +95,8 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 }
 function limited(ip: string) {
   const now = Date.now();
+  if (loginAttempts.size > 10_000) for (const [k,v] of loginAttempts) if (v.reset < now) loginAttempts.delete(k);
+  if (loginAttempts.size > 20_000 && !loginAttempts.has(ip)) return true;
   const e = loginAttempts.get(ip);
   if (!e || e.reset < now) { loginAttempts.set(ip, { n: 1, reset: now + 60_000 }); return false; }
   return ++e.n > 10;
@@ -102,10 +108,22 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (req.method === "OPTIONS") { res.writeHead(204, cors(req)); return res.end(); }
   try {
+    if (url.pathname === "/api/auth/config" && req.method === "GET") return json(res, 200, { firebase: authConfig });
+    if (url.pathname === "/api/auth/firebase" && req.method === "POST") {
+      if (!(store instanceof FirestoreStore)) return json(res, 503, { error: "Firebase aún no está activado." });
+      const ip = (process.env.TRUST_PROXY === "1" ? req.headers["x-real-ip"] as string : undefined) ?? req.socket.remoteAddress ?? "?";
+      if (limited(ip)) return json(res, 429, { error: "Demasiados intentos. Espera un minuto." });
+      const origin = req.headers.origin;
+      if (origin && ALLOWED_ORIGINS.length && !ALLOWED_ORIGINS.includes(origin)) return json(res, 403, { error: "Origen no permitido." });
+      const body = await readBody(req);
+      try { return json(res, 200, await exchangeFirebase(store, body, cleanLook(body.look), token => firebaseAdmin().auth.verifyIdToken(token, true))); }
+      catch (e) { if (e instanceof AuthError) return json(res, e.status, { error: e.message }); throw e; }
+    }
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, players: game.players.size });
     if (url.pathname === "/api/map") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(req) }); return res.end(JSON.stringify(game.map)); }
     if (url.pathname === "/api/leaderboard") { game.saveAll(); return json(res, 200, { rich: await store.topMoney(10), gangs: await store.topGangs(5) }); }
     if ((url.pathname === "/api/register" || url.pathname === "/api/login") && req.method === "POST") {
+      if (store instanceof FirestoreStore) return json(res, 409, { error: "Entra con Google/Firebase. Para conservar tu cuenta, utiliza Vincular cuenta anterior." });
       // behind nginx the real client address is in X-Real-IP (set by nginx, cannot be forged by the client)
       const ip = (process.env.TRUST_PROXY === "1" ? (req.headers["x-real-ip"] as string | undefined) : undefined) ?? req.socket.remoteAddress ?? "?";
       if (limited(ip)) return json(res, 429, { error: "Too many attempts, wait a minute." });
@@ -147,10 +165,14 @@ const server = createServer(async (req, res) => {
 // big payloads are only accepted from admins (map editing / import), see the message handler
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 4 * 1024 * 1024 });
 let guestSeq = 0;
+// A second device cannot load an old wallet while the first device is still saving it.
+let admissions: Promise<void> = Promise.resolve();
 
 wss.on("connection", (ws: WebSocket, req) => {
   if (ALLOWED_ORIGINS.length && req.headers.origin && !ALLOWED_ORIGINS.includes(req.headers.origin)) { ws.close(4003, "origin"); return; }
   let player: Player | null = null;
+  let admitting = false;
+  let disconnected = false;
   const conn = {
     send: (m: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
     close: (code?: number, reason?: string) => ws.close(code, reason),
@@ -162,14 +184,27 @@ wss.on("connection", (ws: WebSocket, req) => {
     let m: ClientMsg;
     try { m = JSON.parse(raw.toString()); } catch { return; }
     if (!player) {
-      if (m.t !== "hello") return;
+      if (m.t !== "hello" || admitting) return;
+      admitting = true;
+      const previous = admissions;
+      let release!: () => void;
+      admissions = new Promise<void>(resolve => { release = resolve; });
+      await previous;
+      try {
+      if (disconnected) return;
       if (m.token) {
         const uid = await store.sessionUser(m.token);
+        if (uid) {
+          const old = [...game.players.values()].find(p => p.userId === uid);
+          if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); game.leave(old.id); old.conn.close(4000, "replaced"); }
+          if (store instanceof FirestoreStore) await store.drain();
+        }
+        if (disconnected) return;
         const u = uid ? await store.userById(uid) : null;
         if (!u) { conn.send({ t: "error", code: "auth", text: "Session expired, please log in again." }); return ws.close(4004, "auth"); }
         const s = u.x != null && u.y != null ? { x: u.x, y: u.y } : game.spawnPoint();
         player = new Player(`p_${u.id}`, u.name, u.look, conn, s.x, s.y, u.id);
-        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin" || ADMIN_NAMES.has(u.name.toLowerCase()); player.inv = { ...(u.inv ?? {}) };
+        player.hp = u.hp; player.money = u.money; player.admin = u.role === "admin" || (store instanceof FirestoreStore ? (process.env.FIREBASE_ADMIN_UIDS ?? "").split(",").includes(u.firebaseUid ?? "!") : ADMIN_NAMES.has(u.name.toLowerCase())); player.inv = { ...(u.inv ?? {}) };
         player.kills = u.kills ?? 0; player.deaths = u.deaths ?? 0; player.playSeconds = u.playSeconds ?? 0;
         player.weapons = Array.isArray(u.weapons) ? u.weapons.filter((id) => typeof id === "string" && id in WEAPONS) : [...START_WEAPONS];
         for (const id of START_WEAPONS) if (!player.weapons.includes(id)) player.weapons.push(id);
@@ -187,13 +222,24 @@ wss.on("connection", (ws: WebSocket, req) => {
       }
       clearTimeout(helloTimer);
       if (game.isBanned(player.name)) { conn.send({ t: "error", code: "kicked", text: "You are banned for a while." }); ws.close(4005, "banned"); return; }
+      if (disconnected) { player = null; return; }
       game.join(player);
+      } catch { conn.send({ t: "error", code: "auth", text: "No se ha podido validar la sesión." }); ws.close(4004, "auth"); }
+      finally { release(); }
       return;
     }
     game.handle(player, m);
   });
-  ws.on("close", () => { clearTimeout(helloTimer); if (player) game.leave(player.id); });
+  ws.on("close", () => { clearTimeout(helloTimer); disconnected = true; if (player && game.players.get(player.id) === player) game.leave(player.id); });
 });
 
-server.listen(PORT, () => console.log(`server on :${PORT} (${process.env.DATABASE_URL ? "postgres" : "file store"})`));
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { game.saveAll(); setTimeout(() => process.exit(0), 300); });
+server.listen(PORT, () => console.log(`server on :${PORT} (${store instanceof FirestoreStore ? "firestore" : process.env.DATABASE_URL ? "postgres" : "file store"})`));
+let shuttingDown = false;
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => {
+  if (shuttingDown) return; shuttingDown = true;
+  game.stop(); wss.clients.forEach(ws => ws.close(1001, "server restarting")); server.close();
+  for (const p of [...game.players.values()]) game.leave(p.id);
+  game.saveAll();
+  if (store instanceof FirestoreStore) void store.close().then(() => process.exit(0)).catch(() => process.exit(1));
+  else setTimeout(() => process.exit(0), 600);
+});

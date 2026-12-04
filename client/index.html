@@ -48,13 +48,21 @@
           <button data-mode="register" role="tab">New account</button>
         </div>
         <input id="l-name" placeholder="Username" autocomplete="username" maxlength="16" />
+        <div id="l-firebase" hidden>
+          <button id="l-google" type="button">Continuar con Google</button>
+          <input id="l-email" type="email" placeholder="Correo electrónico" autocomplete="email" aria-label="Correo electrónico" />
+          <label class="l-link"><input id="l-link" type="checkbox" /> Vincular cuenta anterior y conservar progreso</label>
+          <input id="l-legacy-pass" type="password" placeholder="Contraseña de tu cuenta anterior" autocomplete="off" aria-label="Contraseña anterior" hidden />
+          <button id="l-change" type="button" class="ghost">Cambiar cuenta</button>
+          <button id="l-reset" type="button" class="ghost">Recuperar contraseña</button>
+        </div>
         <input id="l-pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" />
         <button id="l-login" class="only-login">Log in</button>
         <button id="l-register" class="only-register">Create account &amp; play</button>
         <div class="l-or"><span>or</span></div>
         <button id="a-guest" class="ghost">Play as guest</button>
         <button id="l-resume" class="ghost" hidden></button>
-        <div id="l-msg"></div>
+        <div id="l-msg" role="status" aria-live="polite"></div>
         <div id="l-ver"></div>
       </div>
     </div>

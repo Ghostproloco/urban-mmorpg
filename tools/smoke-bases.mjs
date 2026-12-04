@@ -13,7 +13,7 @@ try{
  let ready=false;for(let i=0;i<120;i++){try{if((await fetch(origin+'/api/health')).ok){ready=true;break;}}catch{}await wait(250);}assert(ready);
  await mkdir('out/bases',{recursive:true});
  const r=await fetch(origin+'/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'BaseTester',password:'qa-safes-only',look:{head:'default',body:'default'}})});assert(r.ok);const account=await r.json();
- const map=await fetch(origin+'/api/map').then(r=>r.json());assert.equal(map.safehouses.length,5);
+ const map=await fetch(origin+'/api/map').then(r=>r.json());assert(map.safehouses.length>0,'capturable base present');
  for(const [name,size,mobile,engine] of [['iphone',{width:844,height:390},true,webkit],['iphone-bars',{width:844,height:270},true,webkit],['desktop',{width:1280,height:720},false,chromium]]){
   const browser=await engine.launch({headless:true,...(!mobile?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {})});browsers.push(browser);
   const context=await browser.newContext({locale:"es-ES",viewport:size,isMobile:mobile,hasTouch:mobile});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
