@@ -24,6 +24,9 @@ export class TurfWorld {
     const saved = (await this.g.store.loadKv("turf")) as Saved | null;
     if (saved) { this.owners = saved.owners ?? {}; this.stats = saved.stats ?? {}; this.hp = saved.hp ?? {}; }
     await this.prune();
+    // districts that stopped being bases (only the Industrial Base exists now) must not keep owners, tax or damage
+    for (const z of Object.keys(this.owners)) if (!this.points.has(z)) { delete this.owners[z]; this.dirty = true; }
+    for (const z of Object.keys(this.hp)) if (!this.points.has(z)) { delete this.hp[z]; this.dirty = true; }
     const b = this.g.baseOwnerId();
     if (b) { const gang = await this.g.store.gangById(b); if (gang) this.stat(b, gang.tag, gang.name); }
   }

@@ -969,6 +969,13 @@ describe("gang turf and base hours", () => {
     expect(t.ranking()[0]).toMatchObject({ tag: "TURF", baseOwner: true });
     expect(t.ranking()[0].baseMs).toBe(3000);
   });
+  it("districts that are no longer bases lose their owner when the server starts", async () => {
+    const { store, gang } = await mk();
+    await store.saveKv("turf", { owners: { Eastside: { gangId: gang.id, tag: "TURF" }, "Industrial Zone": { gangId: gang.id, tag: "TURF" } }, stats: {}, hp: { Eastside: 3 } });
+    const game = new Game(map, meta, store); await game.initializeBase();
+    expect(game.turf.owners.Eastside).toBeUndefined(); expect(game.turf.health("Eastside")).toBe(50);
+    expect(game.turf.turfsOf(gang.id)).toBe(1);                                   // the real base district keeps its owner
+  });
   it("hold times survive a restart", async () => {
     const { store, gang, game } = await mk();
     (game as unknown as { baseOwner: string }).baseOwner = gang.id; game.turf.noteBase(gang.id, "TURF");

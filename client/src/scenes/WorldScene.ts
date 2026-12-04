@@ -200,10 +200,16 @@ export class WorldScene extends Phaser.Scene {
     this.gpsLabel.className="gps-status";this.gpsLabel.hidden=true;
     this.gpsLabel.onclick=()=>{this.gps=null;this.hud.gpsTarget=null;this.gpsLabel.hidden=true;};
     document.getElementById("hud")!.append(this.gpsLabel);
-    this.menu.destinations=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
-    for(const b of this.map.safehouses ?? [])this.menu.destinations.unshift({name:b.name,...b.entrance});
-    const depot=recyclingPoint(this.map);if(depot)this.menu.destinations.unshift({name:"Recycling Depot",...depot});
-    this.menu.onNavigate=point=>{this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;};
+    const allDest=this.map.doors.filter(d=>d.id.startsWith("door_")).map(d=>({name:d.label,x:d.rect.x+d.rect.w/2,y:d.rect.y+d.rect.h/2}));
+    for(const b of this.map.safehouses ?? [])allDest.unshift({name:b.name,...b.entrance});
+    const depot=recyclingPoint(this.map);if(depot)allDest.unshift({name:"Recycling Depot",...depot});
+    // the GPS lists every name once (there are a dozen "House" doors) and points to the closest one when chosen
+    this.menu.destinations=allDest.filter((d,i)=>allDest.findIndex(o=>o.name===d.name)===i);
+    this.menu.onNavigate=picked=>{
+      const same=picked?allDest.filter(d=>d.name===picked.name):[];
+      const point=picked&&same.length>1?same.reduce((a,b)=>Math.hypot(a.x-this.player.x,a.y-this.player.y)<=Math.hypot(b.x-this.player.x,b.y-this.player.y)?a:b):picked;
+      this.gps=point;this.hud.gpsTarget=point;this.gpsLabel.hidden=!point;
+    };
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.homeCtx = () => ({

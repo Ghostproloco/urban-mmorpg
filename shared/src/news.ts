@@ -8,6 +8,7 @@ export const NEWS: NewsEntry[] = [
     "La Armería tiene vitrinas con todas las armas a la venta: toca una (o ponte al lado y pulsa USAR) y se abre su ficha para comprarla.",
     "Por ahora hay una sola base de banda: la Base Industrial.",
     "Aviso: el mapa anterior se guardó como copia de seguridad y se reinician los puntos de la ciudad.",
+    "El GPS del móvil ya no repite nombres (Casa, Apartamentos...) y te guía a la más cercana.",
   ] },
   { id: "2026-12-06-rc", date: "6 Dec 2026", title: "REMOTE CONTROL para admins", items: [
     "Nueva ventana de control para el personal: ADMIN > Remote Control.",
