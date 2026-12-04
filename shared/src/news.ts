@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-04-safehouse-bases", date: "4 Dec 2026", title: "Bases: conquista la caja fuerte", items: [
+    "Cinco bases en Industrial, Eastside, Skatepark, Nightlife y Harbor Front. Busca sus entradas en el GPS del móvil; Eastside usa la entrada de Gang HQ.",
+    "Entra con tu pandilla y ataca la caja fuerte con espada o disparos: tiene 50 HP y cada ataque que impacta quita 1. El último golpe conquista la base para tu pandilla y restaura la caja a 50 HP para defenderla.",
+    "El fuego aliado no daña la caja. Se conservan los dueños anteriores, las horas de control y las rentas de los distritos. La vida y el dueño se guardan al salir.",
+  ] },
   { id: "2026-12-05-combat-zone", date: "5 Dec 2026", title: "Combat Zone and swimming", items: [
     "The street fighters (thugs, enforcers, bosses) no longer roam the city. They live in the new COMBAT ZONE, a walled wasteland at the far east of the map. The gate is on the Industrial Zone road (press the hand button at 'Enter the Combat Zone'); just inside there is a safe rest area.",
     "You can SWIM now: walk into the sea. You move slower, you cannot fight from the water, and cars and fighters stay out of it. Handy for escaping the police.",

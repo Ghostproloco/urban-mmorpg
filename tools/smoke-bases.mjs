@@ -7,7 +7,7 @@ const origin='http://127.0.0.1:2568',data=await mkdtemp(tmpdir()+'/urban-safe-')
 const server=spawn(process.execPath,['--import','tsx','server/src/index.ts'],{env:{...process.env,PORT:'2568',DEV_COMMANDS:'1',DATA_FILE:data+'/game.json',DATABASE_URL:''},stdio:'inherit'});
 const browsers=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
 const send=(page,m)=>page.evaluate(m=>window.__game.scene.net.send(m),m);
-const tp=async(page,x,y)=>{await send(page,{t:'chat',text:`/tp ${x} ${y}`});await page.waitForFunction(({x,y})=>Math.abs(window.__game.player().x-x)<3&&Math.abs(window.__game.player().y-y)<3,{x,y});};
+const tp=async(page,x,y)=>{await wait(80);await send(page,{t:'chat',text:`/tp ${x} ${y}`});await page.waitForFunction(({x,y})=>Math.abs(window.__game.player().x-x)<3&&Math.abs(window.__game.player().y-y)<3,{x,y});};
 try{
  let ready=false;for(let i=0;i<120;i++){try{if((await fetch(origin+'/api/health')).ok){ready=true;break;}}catch{}await wait(250);}assert(ready);
  await mkdir('out/bases',{recursive:true});
@@ -24,6 +24,7 @@ try{
    await send(page,{t:'chat',text:'/money 10000'});await wait(200);await send(page,{t:'gang',op:'create',name:'Safe Keepers',tag:'SAFE'});await page.waitForFunction(()=>window.__events.some(m=>m.t==='social'&&m.gang));
   }
   for(const [i,b] of map.safehouses.entries()){
+   console.log(`${name}: ${b.name}`);
    const entrance=map.doors.find(d=>d.to.x===b.safe.x && d.to.y===b.room.y+15*map.tile);
    assert(entrance,`entrance for ${b.name}`);
    await tp(page,b.entrance.x,b.entrance.y);await wait(250);await page.screenshot({path:`out/bases/${name}-${i}-entrance.png`});

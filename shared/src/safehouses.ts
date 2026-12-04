@@ -56,7 +56,7 @@ export function ensureSafehouses(map: MapData, meta: WorldMeta): boolean {
     map.rooms??=[];map.rooms.push({...room,title:name});
     map.zones.push({...room,name});
     map.labels.push({x:entrance.x,y:entrance.y-150,text:`${name.toUpperCase()} · BASE`},
-      {x:entry.x,y:(ry+2.6)*T,text:'CAJA FUERTE · 50 HP · 1 POR IMPACTO'},
+      {x:entry.x,y:(ry+13)*T,text:'CAJA FUERTE · 50 HP · 1 POR IMPACTO'},
       {x:entry.x,y:(ry+16.5)*T,text:'SALIDA AL DISTRITO'});
     map.safehouses.push({zone,name,entrance,safe,room});
   }

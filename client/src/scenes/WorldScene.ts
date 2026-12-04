@@ -890,7 +890,7 @@ export class WorldScene extends Phaser.Scene {
     for (const t of this.turfList) {
       let v=this.turfViews.get(t.zone);
       if(!v){
-        const title=this.add.text(t.x,t.y-91,'',{fontFamily:'Inter, sans-serif',fontSize:'12px',color:'#ffffff',backgroundColor:'#101e2fee',align:'center',padding:{x:8,y:5}}).setOrigin(.5).setDepth(t.y+2);
+        const title=this.add.text(t.x,t.y-91,'',{fontFamily:'Inter, sans-serif',fontSize:'16px',color:'#ffffff',backgroundColor:'#101e2fee',align:'center',padding:{x:8,y:5}}).setOrigin(.5).setDepth(t.y+2);
         this.add.rectangle(t.x,t.y-58,86,9,0x101924).setStrokeStyle(1,0x8194ad).setDepth(t.y+2);
         const bar=this.add.rectangle(t.x-40,t.y-58,80,5,0x58e4bb).setOrigin(0,.5).setDepth(t.y+3);
         v={title,bar,hp:t.hp??50};this.turfViews.set(t.zone,v);
