@@ -1146,13 +1146,13 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     const stepBullets = () => { for (let i = 0; i < 60; i++) (g as unknown as { tickBullets(): void }).tickBullets(); };
     g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(true);                      // ability works
     const wait = Date.now(); s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); stepBullets();
-    expect(v1.hp).toBeLessThan(50); expect(v2.hp).toBeLessThan(100);                       // pierced through the first victim
+    expect(v1.hp).toBeLessThan(50); expect(v2.hp).toBeLessThan(50);                       // pierced through the first victim
     expect(v3.hp).toBeLessThan(50);                                                         // and jumped to the one off the line
     expect(s.ammo.tempest ?? WEAPONS.tempest.magazine).toBe(WEAPONS.tempest.magazine);       // free ammo while charged
     s.abilityActive = false; s.abilityUntil = 0;
-    const before = s.abilityReadyAt; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // still cooling down
+    const before = s.abReady["tempest:overcharge"]; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // still cooling down
     expect(before - wait).toBeGreaterThan(19_000);
-    s.equipped = "fists"; s.abilityReadyAt = 0; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // needs the weapon
+    s.equipped = "fists"; s.abReady = {}; g.handle(s, { t: "ability" }); expect(s.abilityActive).toBe(false);   // needs the weapon
     for (const p of [s, v1, v2, v3]) g.leave(p.id);
   });
   it("without Sobrecarga a bolt stops at the first victim; the ability bolts and shockwave hit people nearby", () => {
@@ -1167,8 +1167,44 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     g.handle(s, { t: "ability" });
     s.abilityUntil = Date.now() - 1;                                                         // the shockwave fires when the ability ends
     (g as unknown as { tickAbilities(): void }).tickAbilities();
-    expect(near.hp).toBeLessThan(100); expect(s.abilityActive).toBe(false);
+    expect(near.hp).toBeLessThan(50); expect(s.abilityActive).toBe(false);
     for (const p of [s, v1, v2, near]) g.leave(p.id);
+  });
+  it("Riel (2nd button of the Tempestad) is a long beam that pierces everybody on the line and has its own cooldown", () => {
+    const g = mkg(), zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+    const s = mkp("rs", x, y), v1 = mkp("r1", x + 80, y), v2 = mkp("r2", x + 200, y), off = mkp("r3", x + 120, y + 90);
+    for (const p of [s, v1, v2, off]) g.join(p);
+    g.mobs.clear(); s.weapons.push("tempest"); s.equipped = "tempest"; s.dir = "east";
+    g.handle(s, { t: "ability", n: 1 });
+    expect(v1.hp).toBeLessThan(50); expect(v2.hp).toBeLessThan(50); expect(off.hp).toBe(50);
+    const hp = v1.hp; g.handle(s, { t: "ability", n: 1 }); expect(v1.hp).toBe(hp);               // cooling down
+    g.handle(s, { t: "ability", n: 0 }); expect(s.abilityActive).toBe(true);                      // the other button is independent
+    for (const p of [s, v1, v2, off]) g.leave(p.id);
+  });
+  it("ECLIPSE: $1,000,000, 100 copies, and its three buttons (dash, crescent wave, eclipse burst)", () => {
+    const g = mkg(), arm = map.shops!.find((q) => q.kind === "armory")!;
+    expect(WEAPONS.eclipse.price).toBe(1_000_000); expect(WEAPONS.eclipse.limited).toBe(100); expect(WEAPONS.eclipse.abilities).toHaveLength(3);
+    const a = mkp("ea", arm.x, arm.y + 20); g.join(a);
+    a.money = 1_000_000; g.handle(a, { t: "weapon", op: "buy", id: "eclipse" });
+    expect(a.weapons).toContain("eclipse"); expect(a.inv.serial_eclipse).toBe(1); g.leave(a.id);
+    const zone = map.zones.find((z) => z.name === "Industrial Zone")!;
+    const x = zone.x + 5 * map.tile, y = zone.y + 11 * map.tile;
+    const s = mkp("es", x, y), v1 = mkp("e1", x + 90, y), v2 = mkp("e2", x + 180, y), v3 = mkp("e3", x - 60, y + 40);
+    for (const p of [s, v1, v2, v3]) g.join(p);
+    g.mobs.clear(); s.weapons.push("eclipse"); s.equipped = "eclipse"; s.dir = "east";
+    g.handle(s, { t: "ability", n: 0 });                                                          // Corte Lunar: moves forward, cuts v1 on the way
+    expect(s.x).toBeGreaterThan(x + 100); expect(v1.hp).toBeLessThan(50);
+    const x2 = s.x; g.handle(s, { t: "ability", n: 0 }); expect(s.x).toBe(x2);                      // cooldown
+    s.rootUntil = 0; g.handle(s, { t: "ability", n: 1 });                                          // Media Luna: pierces, damage arrives while it travels
+    for (let i = 0; i < 80; i++) (g as unknown as { tickBullets(): void }).tickBullets();
+    expect(v2.hp).toBeLessThan(50);
+    s.x = x; s.y = y;                                                                             // Eclipse: nothing at once, then the burst around the owner
+    g.handle(s, { t: "ability", n: 2 }); expect(s.pending).not.toBeNull(); const hp3 = v3.hp;
+    (g as unknown as { tickAbilities(): void }).tickAbilities(); expect(v3.hp).toBe(hp3);
+    s.pending!.at = Date.now() - 1; (g as unknown as { tickAbilities(): void }).tickAbilities();
+    expect(v3.hp).toBeLessThan(hp3); expect(s.pending).toBeNull();
+    for (const p of [s, v1, v2, v3]) g.leave(p.id);
   });
   it("the weapon on the back is shared in the snapshot and only if you own it", () => {
     const g = mkg(), p = mkp("tbk", 100, 100); g.join(p);

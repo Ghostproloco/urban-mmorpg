@@ -43,7 +43,9 @@ export class Player {
   driveAcc = 0;
   wanted = 0;
   wantedUntil = 0;
-  abilityReadyAt = 0; abilityUntil = 0; abilityActive = false; nextStrike = 0;   // weapon ability (Sobrecarga)
+  abReady: Record<string, number> = {};                                         // "weapon:ability" -> ms epoch when it can be pressed again
+  abilityUntil = 0; abilityActive = false; nextStrike = 0;                      // Sobrecarga (timed ability)
+  pending: { at: number; x: number; y: number; weapon: string } | null = null;  // Eclipse: the burst that is about to go off
   back = "";              // weapon slung on the back (shown to everybody)
   rootUntil = 0;          // planted after a shot or swing: cannot walk (or only slowly, see plantFactor) until then
   plantFactor = 0;
@@ -80,7 +82,7 @@ export class Game {
   private pickupSeq = 1;
   private reservedTrash = new Map<number,string>();
   private bulletSeq = 1;
-  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number }>();
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number; range?: number; speed?: number; dmg?: number; wave?: boolean }>();
   private limitedSold: Record<string, number> = {};
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
@@ -265,7 +267,7 @@ export class Game {
       case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
-      case "ability": return this.onAbility(p);
+      case "ability": return this.onAbility(p, m.n);
       case "home": return this.onHome(p, m);
       case "hat": return this.onHat(p, m.op, m.id);
       case "status": return this.onStatus(p, m.text);
@@ -889,7 +891,7 @@ export class Game {
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
-    const charged = !!w.ability && p.abilityActive && now < p.abilityUntil;          // Sobrecarga: faster, piercing, free ammo
+    const charged = p.abilityActive && now < p.abilityUntil && this.hasOvercharge(w);          // Sobrecarga: faster, piercing, free ammo
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < (charged ? w.cooldown * 0.55 : w.cooldown) || p.reloadUntil) return;
     if (this.world.isWater(p.x, p.y)) return;          // no fighting while swimming
     if (w.kind === "gun" && !charged && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
@@ -960,25 +962,25 @@ export class Game {
         continue;
       }
       for(let step=0;step<4;step++) {
-        const stepDistance=(w.projectileSpeed ?? 650)*.025/4;
+        const range=b.range ?? w.range, stepDistance=(b.speed ?? w.projectileSpeed ?? 650)*.025/4;
         b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
         const safe=this.turf.at(b.x,b.y);
-        if(safe && b.traveled<=w.range && !this.inSafeZone(b.x,b.y))this.turf.hit(safe,shooter,b.safeHits);
-        let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
+        if(safe && b.traveled<=range && !this.inSafeZone(b.x,b.y))this.turf.hit(safe,shooter,b.safeHits);
+        let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
-        const raw = Math.ceil(w.damage / (w.pellets ?? 1)) * (b.mult ?? 1);
+        const raw = (b.dmg ?? Math.ceil(w.damage / (w.pellets ?? 1))) * (b.mult ?? 1);
         if (mob && !b.hit?.has(mob)) {
           this.mobs.damage(shooter, mob, Math.round(raw * aimDamage(shooter.inv)));
-          if (b.pierce) { b.hit!.add(mob); this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
+          if (b.pierce) { b.hit!.add(mob); if (!b.wave) this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
         }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
-          if(Math.hypot(target.x-b.x,target.y-b.y)>14 || b.hit?.has(target)) continue;
+          if(Math.hypot(target.x-b.x,target.y-b.y)>(b.wave?30:14) || b.hit?.has(target)) continue;
           const dmg=this.dmgTo(shooter,target,Math.round(raw),true);
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
-          if (b.pierce) { b.hit!.add(target); this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
+          if (b.pierce) { b.hit!.add(target); if (!b.wave) this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
           stop=true; break;
         }
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});break;}
@@ -1023,24 +1025,89 @@ export class Game {
       this.zapHit(shooter, next.o, dmg); cx = next.x; cy = next.y; dmg *= 0.75;
     }
   }
-  private onAbility(p: Player) {
-    const now = Date.now(), w = WEAPONS[p.equipped], ab = w?.ability;
-    if (!ab || p.deadUntil || p.abilityActive || now < p.abilityReadyAt || p.anim === "sit" || this.cars.role(p) || this.world.isWater(p.x, p.y)) return;
-    if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
-    p.abilityActive = true; p.abilityUntil = now + ab.duration; p.abilityReadyAt = now + ab.cooldown; p.nextStrike = now + 400;
-    if (p.reloadUntil) { p.reloadUntil = 0; this.arsenal(p); }
-    this.broadcastNear(p.x, p.y, { t: "ability", from: p.id, weapon: w.id, x: p.x, y: p.y, ms: ab.duration });
-    p.conn.send({ t: "cooldown", weapon: w.id, ready: ab.cooldown, active: ab.duration });
+  private hasOvercharge(w?: { abilities?: { id: string }[] }) { return !!w?.abilities?.some((a) => a.id === "overcharge"); }
+  /** every victim whose body is within `half` px of the segment (walls were already cut out of the segment by the caller) */
+  private lineHit(p: Player, x1: number, y1: number, x2: number, y2: number, half: number, dmg: number, marks: boolean) {
+    const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+    const dist = (px: number, py: number) => {
+      const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / L2));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    };
+    const victims: (Player | NonNullable<ReturnType<MobWorld["at"]>>)[] = [];
+    for (const t of this.players.values()) if (t !== p && !t.god && !t.deadUntil && !this.inSafeZone(t.x, t.y) && dist(t.x, t.y) <= half) victims.push(t);
+    for (const m of this.mobs.mobs.values()) if (!m.deadUntil && !this.inSafeZone(m.x, m.y) && dist(m.x, m.y) <= half) victims.push(m);
+    for (const v of victims) { if (marks) this.broadcastNear(v.x, v.y, { t: "cut", x: v.x, y: v.y }); this.zapHit(p, v, dmg); }
+    return victims.length;
   }
-  /** while Sobrecarga lasts a bolt from the sky hits somebody near the owner every 0.33 s; at the end a shockwave */
+  private onAbility(p: Player, n = 0) {
+    const now = Date.now(), w = WEAPONS[p.equipped], ab = w?.abilities?.[Number.isInteger(n) ? n : 0];
+    if (!ab || p.deadUntil || p.pending || p.anim === "sit" || this.cars.role(p) || this.world.isWater(p.x, p.y)) return;
+    if (p.delivery && p.delivery.until > now || p.cleanup) return;
+    const key = `${w.id}:${ab.id}`;
+    if (now < (p.abReady[key] ?? 0) || (ab.id === "overcharge" && p.abilityActive)) return;
+    if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
+    const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0, fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
+    const announce = (ms: number) => this.broadcastNear(p.x, p.y, { t: "ability", from: p.id, weapon: w.id, id: ab.id, x: p.x, y: p.y, ms, dir: p.dir });
+    switch (ab.id) {
+      case "overcharge":
+        p.abilityActive = true; p.abilityUntil = now + ab.duration; p.nextStrike = now + 400;
+        if (p.reloadUntil) { p.reloadUntil = 0; this.arsenal(p); }
+        announce(ab.duration); break;
+      case "beam": {                                           // Riel: a long beam that pierces everybody on the line
+        let reach = 560;
+        for (let d = 8; d <= 560; d += 8) if (this.world.playerBlocked(p.x + fx * d, p.y + fy * d)) { reach = Math.max(0, d - 8); break; }
+        const x2 = p.x + fx * reach, y2 = p.y + fy * reach;
+        announce(0);
+        this.broadcastNear(p.x, p.y, { t: "beam", weapon: w.id, from: p.id, x1: p.x, y1: p.y, x2, y2 });
+        this.lineHit(p, p.x, p.y, x2, y2, 20, 22, false);
+        p.rootUntil = now + 380; p.plantFactor = 0; break;
+      }
+      case "dash": {                                           // Corte Lunar: jump along the facing line, cutting everybody crossed
+        let reach = 0;
+        for (let d = 8; d <= 260; d += 8) {
+          const x = p.x + fx * d, y = p.y + fy * d;
+          if (this.world.playerBlocked(x, y) || this.world.isWater(x, y) || this.inSafeZone(x, y)) break;
+          reach = d;
+        }
+        if (reach < 32) { p.conn.send({ t: "notice", text: "No hay sitio para el Corte Lunar." }); return; }
+        const x1 = p.x, y1 = p.y, x2 = x1 + fx * reach, y2 = y1 + fy * reach;
+        announce(0);
+        this.broadcastNear(x1, y1, { t: "dash", from: p.id, x1, y1, x2, y2 });
+        this.lineHit(p, x1, y1, x2, y2, 34, 12, true);
+        p.x = x2; p.y = y2; p.lastMoveAt = now; p.rootUntil = now + 220; p.plantFactor = 0; break;
+      }
+      case "wave": {                                           // Media Luna: a crescent that travels 420 px piercing everybody
+        const id = this.bulletSeq++, sx = p.x + fx * 26, sy = p.y + fy * 26;
+        this.bullets.set(id, { safeHits: new Set(), from: p.id, weapon: w.id, x: sx, y: sy, fx, fy, traveled: 0, pierce: true, hit: new Set<object>(), range: 420, speed: 520, dmg: 14, wave: true });
+        announce(0);
+        this.broadcastNear(p.x, p.y, { t: "wave", id, from: p.id, x: sx, y: sy, dir: p.dir, range: 420, speed: 520 });
+        p.rootUntil = now + 300; p.plantFactor = 0; break;
+      }
+      case "eclipse":                                          // Eclipse: a showy spin, then the burst around the owner
+        p.pending = { at: now + 850, x: p.x, y: p.y, weapon: w.id }; p.rootUntil = now + 900; p.plantFactor = 0;
+        announce(850); break;
+      default: return;
+    }
+    p.abReady[key] = now + ab.cooldown;
+    p.conn.send({ t: "cooldown", weapon: w.id, id: ab.id, ready: ab.cooldown, active: ab.duration });
+  }
+  /** Sobrecarga: a bolt from the sky hits somebody near the owner every 0.33 s, a shockwave at the end. Eclipse: the delayed burst */
   private tickAbilities() {
     const now = Date.now();
     for (const p of this.players.values()) {
+      if (p.pending && now >= p.pending.at) {
+        const pd = p.pending; p.pending = null;
+        if (!p.deadUntil && p.equipped === pd.weapon && !this.inSafeZone(p.x, p.y)) {
+          const radius = 150;
+          this.broadcastNear(p.x, p.y, { t: "shock", weapon: pd.weapon, x: p.x, y: p.y, radius });
+          for (const t of this.zapTargets(p, p.x, p.y, radius, new Set())) { this.broadcastNear(t.x, t.y, { t: "cut", x: t.x, y: t.y }); this.zapHit(p, t.o, 22 * (1 - 0.5 * t.d / radius)); }
+        }
+      }
       if (!p.abilityActive) continue;
-      const w = WEAPONS[p.equipped];
-      if (!w?.ability || p.deadUntil || now >= p.abilityUntil) {
+      const w = WEAPONS[p.equipped], oc = this.hasOvercharge(w);
+      if (!oc || p.deadUntil || now >= p.abilityUntil) {
         p.abilityActive = false;
-        if (w?.ability && !p.deadUntil && !this.inSafeZone(p.x, p.y)) {
+        if (oc && !p.deadUntil && !this.inSafeZone(p.x, p.y)) {
           const radius = 130;
           this.broadcastNear(p.x, p.y, { t: "shock", weapon: w.id, x: p.x, y: p.y, radius });
           for (const t of this.zapTargets(p, p.x, p.y, radius, new Set())) this.zapHit(p, t.o, 13 * (1 - 0.5 * t.d / radius));

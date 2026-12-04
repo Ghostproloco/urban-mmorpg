@@ -24,7 +24,7 @@ export type ClientMsg =
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload" | "back"; id?: string }
-  | { t: "ability" }
+  | { t: "ability"; n?: number }                                                                          // press button n (0 = first) of the weapon in the hand
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
   | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit" | "leave"; type?: string; style?: string; name?: string }
@@ -72,11 +72,15 @@ export type ServerMsg =
   | { t: "mobdie"; id: number; by: string; reward: number }
   | { t: "home"; home: HomeInfo | null }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number; left?: Record<string, number>; serial?: Record<string, number> }
-  | { t: "ability"; from: string; weapon: string; x: number; y: number; ms: number }                 // somebody pressed their ability button
-  | { t: "cooldown"; weapon: string; ready: number; active: number }                                   // (to the owner) ms until the button is ready again
+  | { t: "ability"; from: string; weapon: string; id: string; x: number; y: number; ms: number; dir?: Dir }      // somebody pressed an ability button
+  | { t: "cooldown"; weapon: string; id: string; ready: number; active: number }                                   // (to the owner) ms until the button is ready again
   | { t: "arc"; weapon: string; x1: number; y1: number; x2: number; y2: number }                      // a chain-lightning jump
   | { t: "strike"; weapon: string; x: number; y: number }                                              // a bolt from the sky
-  | { t: "shock"; weapon: string; x: number; y: number; radius: number }                               // the closing shockwave
+  | { t: "shock"; weapon: string; x: number; y: number; radius: number }                               // the closing shockwave / eclipse burst
+  | { t: "beam"; weapon: string; from: string; x1: number; y1: number; x2: number; y2: number }          // Riel: a long piercing beam
+  | { t: "dash"; from: string; x1: number; y1: number; x2: number; y2: number }                          // Corte Lunar: a dash that cuts everything on the line
+  | { t: "wave"; id: number; from: string; x: number; y: number; dir: Dir; range: number; speed: number } // Media Luna: a piercing crescent
+  | { t: "cut"; x: number; y: number }                                                                   // a slash mark on a victim
   | { t: "blast"; id: number; x: number; y: number; radius: number; weapon?: string }
   | { t: "impact"; id: number; x: number; y: number; weapon?: string }
   | { t: "swing"; projectile?: number; pellet?: number; flightMs?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }

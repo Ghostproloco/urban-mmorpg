@@ -4,7 +4,8 @@ export type WeaponStyle = "punch" | "swing" | "thrust" | "shoot";
 
 export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice";
 /** an active power on its own button (needs the weapon in hand): lasts `duration` ms, then recharges for `cooldown` ms from the press */
-export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number }
+/** one button of a weapon: `duration` > 0 for timed powers (Sobrecarga), 0 for instant ones; `key` is the keyboard key */
+export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number; key: string }
 export interface WeaponDef {
   id: string;
   name: string;
@@ -27,7 +28,7 @@ export interface WeaponDef {
   auto?: boolean;              // keep the button pressed to keep firing
   shop?: "armory";             // sold at the Armory (Southside) instead of the Gun Shop
   limited?: number;            // limited edition: only this many copies are ever sold (the server counts them)
-  ability?: AbilityDef;
+  abilities?: AbilityDef[];
 }
 
 export const WEAPONS: Record<string, WeaponDef> = {
@@ -62,11 +63,20 @@ Object.assign(WEAPONS, {
   grenadier: { id: "grenadier", name: "Lanzagranadas MGL-6", kind: "gun", style: "shoot", element: "explosive", ammoName: "Granadas", damage: 33, range: 340, cooldown: 1100, price: 4800, magazine: 6, reload: 2800, tolerance: 30, blastRadius: 76, flightMs: 750, shop: "armory" },
   cryo: { id: "cryo", name: "CERO K-20", kind: "gun", style: "shoot", element: "ice", ammoName: "Criocápsulas", damage: 6, range: 310, cooldown: 190, price: 3800, magazine: 20, reload: 1800, tolerance: 22, auto: true, projectileSpeed: 480, shop: "armory" },
 });
-// Limited edition (250 copies, numbered): electric rail carbine with the SOBRECARGA button.
+// Limited editions (numbered): TEMPESTAD (electric rail carbine, 250) and ECLIPSE (katana, 100), each with ability buttons.
 Object.assign(WEAPONS, {
   tempest: { id: "tempest", name: "TEMPESTAD", kind: "gun", style: "shoot", element: "electric", ammoName: "Células", damage: 10, range: 470, cooldown: 150, price: 1_500_000,
     magazine: 36, reload: 1700, tolerance: 21, auto: true, projectileSpeed: 950, shop: "armory", limited: 250,
-    ability: { id: "overcharge", name: "Sobrecarga", desc: "3 s: ráfagas más rápidas que perforan y saltan en cadena, munición gratis y tormenta de rayos alrededor.", cooldown: 20_000, duration: 3_000 } },
+    abilities: [
+      { id: "overcharge", name: "Sobrecarga", desc: "3 s: ráfagas más rápidas que perforan y saltan en cadena, munición gratis y tormenta de rayos alrededor.", cooldown: 20_000, duration: 3_000, key: "Q" },
+      { id: "beam", name: "Riel", desc: "Un rayo larguísimo que atraviesa a todos los que están en línea.", cooldown: 9_000, duration: 0, key: "R" },
+    ] },
+  eclipse: { id: "eclipse", name: "ECLIPSE", kind: "melee", style: "swing", damage: 22, range: 92, cooldown: 560, price: 1_000_000, magazine: 0, reload: 0, tolerance: 38, shop: "armory", limited: 100,
+    abilities: [
+      { id: "dash", name: "Corte Lunar", desc: "Te lanzas en línea recta cortando a todos los que cruzas.", cooldown: 7_000, duration: 0, key: "Q" },
+      { id: "wave", name: "Media Luna", desc: "Lanza una media luna que atraviesa a todos en su camino.", cooldown: 6_000, duration: 0, key: "R" },
+      { id: "eclipse", name: "Eclipse", desc: "Giras con tu espada y un eclipse estalla a tu alrededor.", cooldown: 22_000, duration: 0, key: "F" },
+    ] },
 });
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";
@@ -77,7 +87,7 @@ export const ROOT_MS: Record<string, number> = {
   fists: 120, knife: 140, pan: 200, bat: 280, skateboard: 220, wrench: 260, sword: 300,
   pistol: 260, laser: 150, shotgun: 520, revolver: 420, smg: 130, rifle: 200,
   flamer: 80, acid: 180, tesla: 110, grenadier: 420, cryo: 100,
-  tempest: 100, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
+  tempest: 100, eclipse: 240, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
 };
 export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
 /** how fast you can still walk while planted: quick weapons (fists, knife, SMGs...) only slow you down so mashing the
