@@ -341,3 +341,64 @@ Ahora mismo la vitrina (`client/public/assets/world/objects/arm_showcase.png`) l
 ```
 Pixel-art game prop, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down city game style (same as the armory furniture: dark steel, brick-red wood floors, warm lights). A floor-standing weapon display case seen from the front-top: steel base cabinet with a small empty gold-edged price plate, a tall glass front with a dark navy empty interior lit by a warm spotlight from the lid, light-blue glass reflections, a thin lit lid strip. Size about 68x66 px, 4 variants: (1) normal steel, (2) gold-trimmed premium for limited editions, (3) same with a red "SOLD OUT" ribbon on the glass, (4) open door ajar. Weapon NOT included.
 ```
+
+## 27. Rifle francotirador limitado "Nocturna" (vampiro) + 2 pistolas + 4 botones  ·  PENDIENTE (aún no hay arte ni código)
+Diseño (original, sin marcas): rifle de francotirador larguísimo, cuerpo negro mate, culata de hueso pálido con forma de ala de murciélago, detalles carmesí y oro, un ojo rojo que brilla en el cargador, venas rojas que laten. A la espalda lleva dos pistolas gemelas "Colmillos" (negras, cañón con forma de colmillo, empuñadura de hueso). Edición limitada numerada (propongo 75 copias, serie `inv.serial_nocturna`).
+Los 4 botones (teclas Q R F G):
+1. **Q · Colmillos** — cambia a las dos pistolas gemelas (ráfagas rápidas con las dos manos); pulsar otra vez vuelve al rifle.
+2. **R · Silenciador** — pone/quita el silenciador: disparos casi sin ruido, sin fogonazo en el minimapa de otros, un poco menos de alcance.
+3. **F · Francotirador tumbado** — el personaje se tira al suelo con el rifle y mira por la mira (cámara con viñeta y retícula); no puede andar, dispara balas especiales que perforan.
+4. **G · Mordisco de sangre** — bala carmesí que al impactar le roba vida al enemigo y te cura.
+Más una **animación de "vida"** del arma en reposo (el ojo parpadea, las venas laten, el ala de la culata se mueve).
+
+**A) Iconos del arma y de la serie → `raw/nocturna_icons.png`**
+```
+Pixel-art sheet, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down city game style. A limited-edition vampire sniper rifle called "Nocturna": very long matte-black barrel, pale bone stock shaped like a bat wing, crimson veins, a glowing red eye on the magazine, small gold serial plate. 5 icons 96x96 px in a row: 1) normal, 2) silenced (long suppressor on the barrel), 3) golden collector variant, 4) the twin vampire pistols "Fangs" crossed (black, fang-shaped barrels, bone grips), 5) a 64x64 "LIMITED EDITION" badge with no text, only a bat and a number slot.
+```
+
+**B) Rifle en la mano, 4 direcciones → `raw/nocturna_hand.png`**
+```
+Pixel-art sprite sheet, transparent background, same style as a 3/4 top-down city game character, 1px dark outline. The Nocturna vampire sniper rifle (black body, bone bat-wing stock, crimson veins, red glowing eye) held with two hands by a character, 4 directions (down, up, left, right) x 4 frames: idle, aim, recoil, reload. Each frame 64x64 px (the rifle is very long, let it extend past the hands). Extra row: the same with a long suppressor, 4 directions x 2 frames.
+```
+
+**C) Arma en la espalda con las pistolas → `raw/nocturna_back.png`**
+```
+Pixel-art overlay sheet, transparent background, 64x64 frames matching a 3/4 top-down character seen from 4 directions (down, up, left, right): the long vampire rifle slung diagonally across the back with its bone bat-wing stock sticking out above the shoulder, and two black fang-shaped pistols holstered crossed at the lower back. 2 loop frames per direction (a faint red glow pulsing). Original design, no real brands.
+```
+
+**D) Animación de "vida" del arma → `raw/nocturna_alive.png`**
+```
+Pixel-art animation sheet, transparent background, original design, 1px dark outline. The vampire sniper rifle Nocturna lying in profile, 128x48 px, 12 loop frames showing it "coming alive": the red eye slowly opens, blinks and looks around, crimson veins pulse like a heartbeat, the bone bat-wing stock flaps slightly, tiny red sparkles and a few bats fly out and fade. Second row: 8 frames of a dramatic "awakening" (dark, eye opens, veins light up, red burst, bats scatter) at 128x48 px.
+```
+
+**E) Las 2 pistolas "Colmillos" en la mano → `raw/nocturna_pistols.png`**
+```
+Pixel-art sprite sheet, transparent background, 3/4 top-down city game character style, 1px dark outline. Two black fang-shaped pistols with bone grips and crimson glow, one in each hand of a character, 4 directions (down, up, left, right) x 3 frames: idle, aim, recoil (alternating hands). Each frame 64x64 px. Extra row: muzzle flash in crimson and white, 4 frames 48x48.
+```
+
+**F) Personaje tumbado apuntando por la mira → `raw/nocturna_prone.png`**
+```
+Pixel-art sprite sheet, transparent background, same 3/4 top-down character style as the city game, 1px dark outline. A character lying on the ground aiming the long vampire sniper rifle with a scope, seen from 4 directions (down, up, left, right). Frames 96x64 px: 1) dropping to the floor (3 frames), 2) aiming idle (2 breathing frames), 3) recoil (2 frames), 4) getting up (3 frames). Original design, no real brands.
+```
+
+**G) Mira del francotirador (UI a pantalla completa) → `raw/nocturna_scope.png`**
+```
+Pixel-art UI overlay, 480x270 px, transparent centre. A vampire-themed scope view: a black vignette frame with a circular opening in the middle, thin crimson crosshair with a tiny bat-wing at the top, tick marks in gold, small decorative fangs at the bottom of the circle. 3 frames: normal, locked-on (crosshair turns bright red, pulse), recoil flash.
+```
+
+**H) Balas y efectos de disparo → `raw/nocturna_fx.png`**
+```
+Pixel-art VFX sheet, transparent background, crimson, black, white and a touch of gold, no outline needed, original design. Row 1: sniper bullet flying right, a long thin red tracer with a bat-shaped tip and tiny sparks, 4 loop frames 128x24. Row 2: silenced shot, only a thin dark-red smoke puff, 4 frames 48x48. Row 3: hit impact, red burst with small bats flying away, 6 frames 96x96. Row 4: "blood bite" bullet, a glowing crimson orb with fang marks trailing a ribbon of blood, 4 loop frames 96x48, plus its hit: a heart-shaped red flash that flows back to the shooter, 5 frames 96x96. Row 5: pistol bullets (small red bolts), 3 frames 48x16.
+```
+
+**I) Los 4 botones (UI) → `raw/nocturna_buttons.png`**
+```
+Pixel-art UI sheet, transparent background, 96x96 px each. Four round ability buttons: dark metal ring, gold rivets, thin red glow. Icons: 1) two crossed fang-shaped pistols, 2) a rifle barrel with a suppressor, 3) a scope crosshair over a lying silhouette, 4) a fang dripping a blood drop. 4 states per button in a row: ready (glowing, pulsing), pressed, cooldown (greyed with a darker sector) and active (bright red ring). Plus a row of 8 progressive cooldown-fill frames for one button.
+```
+
+**J) Piel del jugador mientras usa la habilidad (opcional) → `raw/nocturna_skin.png`**
+```
+Pixel-art overlay sheet on a pure black background (it will be added over the character), 64x64 frames matching a 3/4 top-down character: glowing red eyes, small bat wings of dark mist on the shoulders, trailing wisps of crimson light, 4 directions (down, up, left, right) x 2 loop frames. Original design, no real brands.
+```
+
+Cuando tengas las hojas, súbelas a `raw/` y las integro como la Tempestad y la Eclipse: arma limitada con stock y número de serie en el servidor, los 4 botones (cambio a pistolas, silenciador, tumbado con mira, mordisco de sangre) con cooldown y reglas validadas en el servidor, el arma en la espalda y los sonidos (los genero yo con ElevenLabs).
