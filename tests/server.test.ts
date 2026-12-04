@@ -1193,9 +1193,14 @@ describe("TEMPESTAD: limited edition, ability and the weapon on the back", () =>
     const s = mkp("es", x, y), v1 = mkp("e1", x + 90, y), v2 = mkp("e2", x + 180, y), v3 = mkp("e3", x - 60, y + 40);
     for (const p of [s, v1, v2, v3]) g.join(p);
     g.mobs.clear(); s.weapons.push("eclipse"); s.equipped = "eclipse"; s.dir = "east";
-    g.handle(s, { t: "ability", n: 0 });                                                          // Corte Lunar: moves forward, cuts v1 on the way
-    expect(s.x).toBeGreaterThan(x + 100); expect(v1.hp).toBeLessThan(50);
-    const x2 = s.x; g.handle(s, { t: "ability", n: 0 }); expect(s.x).toBe(x2);                      // cooldown
+    g.handle(s, { t: "ability", n: 0 }); expect(s.dashLeft).toBe(3); expect(s.x).toBe(x);          // Corte Lunar only ARMS 3 dashes
+    s.hp = 20; g.handle(s, { t: "attack", dir: "east" });                                         // the next attack dashes: moves forward, cuts v1 and steals life
+    expect(s.x).toBeGreaterThan(x + 100); expect(v1.hp).toBeLessThan(50); expect(s.hp).toBeGreaterThan(20); expect(s.dashLeft).toBe(2);
+    const x2 = s.x; g.handle(s, { t: "attack", dir: "east" }); expect(s.x).toBe(x2);                // 330 ms between dashes
+    s.nextDash = 0; g.handle(s, { t: "attack", dir: "west" }); expect(s.x).toBeLessThan(x2);        // any direction
+    s.nextDash = 0; g.handle(s, { t: "attack", dir: "west" }); expect(s.dashLeft).toBe(0);          // third dash: charges spent, cooldown starts
+    expect(s.abReady["eclipse:dash"]).toBeGreaterThan(Date.now() + 5000);
+    s.x = x; s.y = y; s.nextDash = 0;
     s.rootUntil = 0; g.handle(s, { t: "ability", n: 1 });                                          // Media Luna: pierces, damage arrives while it travels
     for (let i = 0; i < 80; i++) (g as unknown as { tickBullets(): void }).tickBullets();
     expect(v2.hp).toBeLessThan(50);

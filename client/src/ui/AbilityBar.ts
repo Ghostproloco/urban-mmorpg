@@ -3,7 +3,7 @@ import { WEAPONS } from "@urban/shared";
 /** glow colour of each limited weapon's buttons */
 const COLOUR: Record<string, string> = { tempest: "#35c8ff", eclipse: "#c867ff" };
 
-interface Btn { el: HTMLButtonElement; secs: HTMLElement; id: string; activeUntil: number; readyAt: number; total: number; state: string }
+interface Btn { count: number; el: HTMLButtonElement; secs: HTMLElement; id: string; activeUntil: number; readyAt: number; total: number; state: string }
 
 /** The round "effect" buttons of the weapon in the hand (one per ability: Sobrecarga/Riel, Corte Lunar/Media Luna/Eclipse).
  *  The server decides everything; this only shows ready / active / cooling down (conic sweep + seconds) and reports presses.
@@ -40,7 +40,7 @@ export class AbilityBar {
       const up = () => el.classList.remove("pressed");
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("pointerleave", up);
       this.root.append(el);
-      this.btns.push({ el, secs, id: ab.id, activeUntil: 0, readyAt: 0, total: 1, state: "ready" });
+      this.btns.push({ el, secs, id: ab.id, activeUntil: 0, readyAt: 0, total: 1, state: "ready", count: 0 });
     });
   }
   /** the server accepted a press: `active` ms of power, then `ready` ms (from now) until it can be used again */
@@ -51,6 +51,8 @@ export class AbilityBar {
     b.activeUntil = now + active; b.readyAt = now + ready; b.total = Math.max(1, ready - active);
     b.el.classList.add("flash"); setTimeout(() => b.el.classList.remove("flash"), 260);
   }
+  /** remaining charges shown on a button while it is active (Corte Lunar) */
+  setCount(id: string, n: number) { const b = this.btns.find((x) => x.id === id); if (b) b.count = n; }
   /** call every frame */
   tick() {
     if (!this.weapon) return;
@@ -65,7 +67,7 @@ export class AbilityBar {
         const left = b.readyAt - now;
         b.el.style.setProperty("--cd", String(Math.min(1, left / b.total)));
         b.secs.textContent = String(Math.ceil(left / 1000));
-      } else b.secs.textContent = "";
+      } else b.secs.textContent = st === "active" && b.count > 0 ? String(b.count) : "";
     }
   }
 }

@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-eclipse2", date: "5 Dec 2026", title: "ECLIPSE más bestia y robo de vida", items: [
+    "ECLIPSE es más grande, se sujeta en alto y ahora es automática: mantén el botón de ataque.",
+    "Maldición: cada golpe de ECLIPSE (a jugadores y NPC) lanza llamas y cintas moradas sobre la víctima y te roba vida. La TEMPESTAD también roba vida, con efecto azul.",
+    "CORTE LUNAR cambia: pulsa el botón y tienes 3 dashes en 6 s. Cada vez que ATACAS te lanzas hacia donde mires.",
+  ] },
   { id: "2026-12-05-eclipse", date: "5 Dec 2026", title: "ECLIPSE, botones nuevos y vida 50", items: [
     "Nueva espada limitada en la Armería: ECLIPSE. Solo 100 copias numeradas, por $1.000.000. Su ataque normal lanza una media luna gigante y suena brutal.",
     "ECLIPSE tiene 3 botones: CORTE LUNAR (Q, te lanzas cortando a todos), MEDIA LUNA (R, onda que atraviesa) y ECLIPSE (F, giras con la espada y estalla un eclipse a tu alrededor).",

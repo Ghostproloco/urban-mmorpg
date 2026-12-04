@@ -48,6 +48,7 @@ export class Player {
   wantedUntil = 0;
   abReady: Record<string, number> = {};                                         // "weapon:ability" -> ms epoch when it can be pressed again
   abilityUntil = 0; abilityActive = false; nextStrike = 0;                      // Sobrecarga (timed ability)
+  dashLeft = 0; dashUntil = 0; nextDash = 0;                                   // Corte Lunar: charges armed by the button, spent by attacking
   pending: { at: number; x: number; y: number; weapon: string } | null = null;  // Eclipse: the burst that is about to go off
   back = "";              // weapon slung on the back (shown to everybody)
   rootUntil = 0;          // planted after a shot or swing: cannot walk (or only slowly, see plantFactor) until then
@@ -898,6 +899,7 @@ export class Game {
     const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
+    if (p.dashLeft > 0 && now < p.dashUntil && w.id === "eclipse" && !p.deadUntil && p.anim !== "sit" && !this.cars.role(p) && !this.world.isWater(p.x, p.y)) { this.doDash(p, dir ?? p.dir, now); return; }
     const charged = p.abilityActive && now < p.abilityUntil && this.hasOvercharge(w);          // Sobrecarga: faster, piercing, free ammo
     if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < (charged ? w.cooldown * 0.55 : w.cooldown) || p.reloadUntil) return;
     if (this.world.isWater(p.x, p.y)) return;          // no fighting while swimming
@@ -953,7 +955,7 @@ export class Game {
     const reach = w.range, useMob = !!mh && (!best || mh.d < bestD);
     this.broadcastNear(p.x, p.y, { t: "swing", from: p.id, weapon: w.id, x: p.x, y: p.y, dir: p.dir,
       endX: useMob ? mh!.mob.x : best?.x ?? p.x + fx * reach, endY: useMob ? mh!.mob.y : best?.y ?? p.y + fy * reach });
-    if (useMob) { this.mobs.damage(p, mh!.mob, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - mh!.d / (w.range * 1.4)))) : w.damage); return; }
+    if (useMob) { const md = w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - mh!.d / (w.range * 1.4)))) : w.damage; this.mobs.damage(p, mh!.mob, md); this.drain(p, w.id, md, mh!.mob.x, mh!.mob.y); return; }
     if (!best) return;
     if (best.god) return;                                   // admin god mode
     const dmg = this.dmgTo(p, best, w.id === "shotgun" ? Math.max(12, Math.round(w.damage * (1 - bestD / (w.range * 1.4)))) : w.damage, false);
@@ -963,6 +965,7 @@ export class Game {
     best.x = kb.x; best.y = kb.y; best.lastMoveAt = Date.now();
     best.conn.send({ t: "correct", x: best.x, y: best.y, seq: -1 });
     this.broadcastNear(best.x, best.y, { t: "hit", target: best.id, from: p.id, dmg, hp: best.hp });
+    this.drain(p, w.id, dmg, best.x, best.y);
     if (best.hp <= 0) { p.kills++; this.addWanted(p); this.addXp(p, 40); this.kill(best); }
   }
 
@@ -987,7 +990,7 @@ export class Game {
         const raw = (b.dmg ?? Math.ceil(w.damage / (w.pellets ?? 1))) * (b.mult ?? 1);
         if (mob && !b.hit?.has(mob)) {
           if(w.element==="fire")this.burning.ignite(shooter,"mob",mob.id);
-          this.mobs.damage(shooter, mob, Math.round(raw * aimDamage(shooter.inv)));
+          const md = Math.round(raw * aimDamage(shooter.inv)); this.mobs.damage(shooter, mob, md); this.drain(shooter, w.id, md, mob.x, mob.y);
           if (b.pierce) { b.hit!.add(mob); if (!b.wave) this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
         }
         if(!stop) for(const target of this.players.values()) {
@@ -997,6 +1000,7 @@ export class Game {
           if(w.element==="fire")this.burning.ignite(shooter,"player",target.id);
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
+          this.drain(shooter,w.id,dmg,target.x,target.y);
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
           if (b.pierce) { b.hit!.add(target); if (!b.wave) this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
           stop=true; break;
@@ -1030,8 +1034,15 @@ export class Game {
       const dmg = this.dmgTo(shooter, o, Math.max(1, Math.round(raw)), true);
       o.hp = Math.max(0, o.hp - dmg);
       this.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: shooter.id, dmg, hp: o.hp });
+      this.drain(shooter, shooter.equipped, dmg, o.x, o.y);
       if (o.hp <= 0) { shooter.kills++; this.addWanted(shooter); this.addXp(shooter, 40); this.kill(o); }
-    } else this.mobs.damage(shooter, o, Math.max(1, Math.round(raw * aimDamage(shooter.inv))));
+    } else { const md = Math.max(1, Math.round(raw * aimDamage(shooter.inv))); this.mobs.damage(shooter, o, md); this.drain(shooter, shooter.equipped, md, o.x, o.y); }
+  }
+  /** lifesteal weapons (ECLIPSE curse, TEMPESTAD blue drain): part of the damage heals the attacker; everybody nearby sees it */
+  private drain(p: Player, weapon: string, dealt: number, x: number, y: number) {
+    const k = WEAPONS[weapon]?.lifesteal; if (!k || dealt <= 0 || p.deadUntil) return;
+    const heal = Math.max(1, Math.round(dealt * k)); p.hp = Math.min(MAX_HP, p.hp + heal);
+    this.broadcastNear(x, y, { t: "drain", x, y, kind: weapon, from: p.id, hp: p.hp, heal, fx: p.x, fy: p.y });
   }
   /** chain lightning: up to 3 jumps to the nearest victim within 140 px, 60% damage and less each jump */
   private chain(shooter: Player, x: number, y: number, hit: Set<object>, weapon: string, raw: number) {
@@ -1057,6 +1068,25 @@ export class Game {
     for (const v of victims) { if (marks) this.broadcastNear(v.x, v.y, { t: "cut", x: v.x, y: v.y }); this.zapHit(p, v, dmg); }
     return victims.length;
   }
+  /** one Corte Lunar dash toward `dir`: up to 230 px, stops at walls / water / safe zones, cuts everybody within 34 px of the line */
+  private doDash(p: Player, dir: Dir, now: number) {
+    if (!DIRS.includes(dir) || now < p.nextDash) return;
+    p.dir = dir;
+    const fx = dir === "west" ? -1 : dir === "east" ? 1 : 0, fy = dir === "north" ? -1 : dir === "south" ? 1 : 0;
+    let reach = 0;
+    for (let d = 8; d <= 230; d += 8) {
+      const x = p.x + fx * d, y = p.y + fy * d;
+      if (this.world.playerBlocked(x, y) || this.world.isWater(x, y) || this.inSafeZone(x, y)) break;
+      reach = d;
+    }
+    if (reach < 32) { p.conn.send({ t: "notice", text: "No hay sitio para el Corte Lunar." }); return; }
+    const x1 = p.x, y1 = p.y, x2 = x1 + fx * reach, y2 = y1 + fy * reach;
+    p.dashLeft--; p.nextDash = now + 330;
+    this.broadcastNear(x1, y1, { t: "dash", from: p.id, x1, y1, x2, y2, left: p.dashLeft });
+    this.lineHit(p, x1, y1, x2, y2, 34, 12, true);
+    p.x = x2; p.y = y2; p.lastMoveAt = now; p.rootUntil = now + 200; p.plantFactor = 0;
+    if (p.dashLeft <= 0) { p.dashUntil = 0; p.abReady["eclipse:dash"] = now + 7000; p.conn.send({ t: "cooldown", weapon: "eclipse", id: "dash", ready: 7000, active: 0 }); }
+  }
   private onAbility(p: Player, n = 0) {
     const now = Date.now(), w = WEAPONS[p.equipped], ab = w?.abilities?.[Number.isInteger(n) ? n : 0];
     if (!ab || p.deadUntil || p.pending || p.anim === "sit" || this.cars.role(p) || this.world.isWater(p.x, p.y)) return;
@@ -1080,20 +1110,9 @@ export class Game {
         this.lineHit(p, p.x, p.y, x2, y2, 20, 22, false);
         p.rootUntil = now + 380; p.plantFactor = 0; break;
       }
-      case "dash": {                                           // Corte Lunar: jump along the facing line, cutting everybody crossed
-        let reach = 0;
-        for (let d = 8; d <= 260; d += 8) {
-          const x = p.x + fx * d, y = p.y + fy * d;
-          if (this.world.playerBlocked(x, y) || this.world.isWater(x, y) || this.inSafeZone(x, y)) break;
-          reach = d;
-        }
-        if (reach < 32) { p.conn.send({ t: "notice", text: "No hay sitio para el Corte Lunar." }); return; }
-        const x1 = p.x, y1 = p.y, x2 = x1 + fx * reach, y2 = y1 + fy * reach;
-        announce(0);
-        this.broadcastNear(x1, y1, { t: "dash", from: p.id, x1, y1, x2, y2 });
-        this.lineHit(p, x1, y1, x2, y2, 34, 12, true);
-        p.x = x2; p.y = y2; p.lastMoveAt = now; p.rootUntil = now + 220; p.plantFactor = 0; break;
-      }
+      case "dash":                                             // Corte Lunar: arms 3 dashes for 6 s; every ATTACK then dashes where you point
+        p.dashLeft = 3; p.dashUntil = now + ab.duration; p.nextDash = 0;
+        announce(ab.duration); break;
       case "wave": {                                           // Media Luna: a crescent that travels 420 px piercing everybody
         const id = this.bulletSeq++, sx = p.x + fx * 26, sy = p.y + fy * 26;
         this.bullets.set(id, { safeHits: new Set(), from: p.id, weapon: w.id, x: sx, y: sy, fx, fy, traveled: 0, pierce: true, hit: new Set<object>(), range: 420, speed: 520, dmg: 14, wave: true });
@@ -1113,6 +1132,7 @@ export class Game {
   private tickAbilities() {
     const now = Date.now();
     for (const p of this.players.values()) {
+      if (p.dashLeft > 0 && now >= p.dashUntil) p.dashLeft = 0;
       if (p.pending && now >= p.pending.at) {
         const pd = p.pending; p.pending = null;
         if (!p.deadUntil && p.equipped === pd.weapon && !this.inSafeZone(p.x, p.y)) {

@@ -483,3 +483,9 @@
 - Validación: typecheck y build; 159 pruebas correctas (PostgreSQL omitido sin base de pruebas). Casos de rutas cerradas/abiertas en las cinco bases, deduplicación, reconstrucción sin aplastar actores, acceso de defensores, parábolas, paredes, quemaduras, extinción y bajas/recompensas únicas.
 - Recorrido ampliado en `tools/smoke-bases.mjs`: romper puertas y caminar a través de ambas brechas, captura, segundo jugador WebSocket quemado y apagado en agua, NPC quemado y granada sobre las dos líneas de paredes; además de entradas/salidas de las cinco bases en móvil y escritorio. Capturas guardadas por CI. No probado en iPhone físico, PostgreSQL ni partidas multitudinarias; equilibrio de combate requiere observación con jugadores reales.
 - Tras fusionar con lo de bases/quemaduras (Codex): también ×0,5 el daño de quemadura (`BURN_DAMAGE` 2→1), BRASA/VÍBORA/ARCO/MGL/CERO y el daño a puertas de base (`server/src/siege.ts`: factor .35→.7 porque el daño de arma bajó a la mitad, así una puerta cuesta los mismos golpes que antes).
+
+## ECLIPSE v2: robo de vida, automática, 3 dashes (5 dic 2026)
+- `WeaponDef.lifesteal` (ECLIPSE .5, TEMPESTAD .3, mín. 1 PV): `Game.drain()` se llama en golpe cuerpo a cuerpo, balas, habilidades (zapHit) a jugadores y NPC; mensaje `drain` → maldición (cintas/llamas de la hoja skin) o drenaje azul sobre la víctima y orbes que vuelan al atacante.
+- ECLIPSE: automática (mantener ataque), espada ×1.5 y agarre más alto (`holdDelta` en weapons.json), alcance 112.
+- Corte Lunar: el botón (Q) ARMA 3 dashes durante 6 s; cada ATAQUE hace dash en esa dirección (230 px, 330 ms entre dashes, corta lo que cruza). Contador de cargas en el botón. Recarga 7 s al gastarlos/expirar.
+- Probado: `npm test` (dash armado, 3 cargas, dirección libre, robo de vida) y navegador (ver abajo). NO probado en iPhone ni sonido.

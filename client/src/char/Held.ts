@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 interface ArtView { w: number; h: number; grip: P; tip?: P }
-interface WeaponArt extends ArtView { sc?: number; views?: Record<Dir, ArtView> }
+interface WeaponArt extends ArtView { holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
 const FEET: P = [40, 68];
 const WEAPON_SCALE = 1.9;
 
@@ -121,7 +121,7 @@ export class Held {
       default: {                                               // hold: follows the body bob
         const h = A(gun ? "aim" : "idle").h;
         hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(gun ? "aim" : "idle").s; otherPose = gun ? "cup" : null;
-        angle = (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"];
+        angle = (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"] + (gun ? 0 : this.meta[i.weapon]?.holdDelta ?? 0);
       }
     }
 

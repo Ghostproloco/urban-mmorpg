@@ -592,7 +592,8 @@
     7
    ],
    "kind": "melee",
-   "sc": 1
+   "sc": 1.5,
+   "holdDelta": -28
   }
  },
  "hands": {

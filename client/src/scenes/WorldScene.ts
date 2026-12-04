@@ -45,6 +45,8 @@ export class WorldScene extends Phaser.Scene {
   private weaponDock!: WeaponDock;
   private abilityBar!: AbilityBar;
   private slashFlip = false;
+  private dashLeft = 0; private dashUntil = 0; private lastDashSend = 0;
+  private drainAt = 0;
   private chargedUntil = 0;
   /** players whose Sobrecarga is on: ground ring + electric skin follow them */
   private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
@@ -447,13 +449,22 @@ export class WorldScene extends Phaser.Scene {
           if (m.from === this.myId) this.cameras.main.shake(260, 0.006);
         } else if (m.id === "eclipse") this.eclipseShow(ch, m.x, m.y, m.ms, dist);
         else if (m.id === "beam") this.audio.tempest("beam", dist);
-        else if (m.id === "dash") { ch?.playAttack("swing"); this.audio.eclipse("dash", dist); }
+        else if (m.id === "dash") {                                  // Corte Lunar armed: the next 3 attacks are dashes
+          const puff = this.add.sprite(m.x, m.y - 12, "ex_puff").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3);
+          puff.play("ex_puff"); puff.once("animationcomplete", () => puff.destroy());
+          if (m.from === this.myId) { this.dashLeft = 3; this.dashUntil = Date.now() + m.ms; this.abilityBar.setCount("dash", 3); }
+          this.audio.eclipse("show", dist);
+        }
         else if (m.id === "wave") { ch?.playAttack("swing"); this.audio.eclipse("wave", dist); }
         break;
       }
       case "cooldown": this.abilityBar.start(m.weapon, m.id, m.ready, m.active); if (m.id === "overcharge") this.chargedUntil = Date.now() + m.active; break;
       case "beam": this.beamFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22, m.from === this.myId); break;
-      case "dash": this.dashFx(m.from, m.x1, m.y1, m.x2, m.y2); break;
+      case "dash":
+        this.dashFx(m.from, m.x1, m.y1, m.x2, m.y2); this.audio.eclipse("dash", Math.hypot(m.x1 - this.player.x, m.y1 - this.player.y));
+        if (m.from === this.myId) { this.dashLeft = m.left; this.abilityBar.setCount("dash", m.left); }
+        break;
+      case "drain": this.drainFx(m); break;
       case "wave": this.waveFx(m.id, m.x, m.y - 26, m.dir, m.range, m.speed); break;
       case "cut": this.cutFx(m.x, m.y - 26); break;
       case "arc": this.arcFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22); break;
@@ -746,7 +757,10 @@ export class WorldScene extends Phaser.Scene {
       dir = this.controls.attackFacing() ?? dir;
       const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
-      if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
+      if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole && wNow.id === "eclipse" && this.dashLeft > 0 && Date.now() < this.dashUntil) {
+        const now = Date.now();                                                       // Corte Lunar armed: attacking = dashing that way
+        if (now - this.lastDashSend >= 330 && this.net.online) { this.lastDashSend = now; this.net.send({ t: "attack", dir }); }
+      } else if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
         const hot = !!w.abilities?.some(a => a.id === "overcharge") && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
         const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= (hot ? w.cooldown * 0.56 : w.cooldown) && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0 || hot)
@@ -866,6 +880,21 @@ export class WorldScene extends Phaser.Scene {
       .setRotation(dir === "east" ? 0 : dir === "west" ? Math.PI : dir === "north" ? -Math.PI / 2 : Math.PI / 2).setFlipY(this.slashFlip !== (dir === "west"));
     s.play("ex_slash"); s.once("animationcomplete", () => s.destroy());
     if (from === this.myId) this.cameras.main.shake(70, 0.002);
+  }
+  /** lifesteal: a curse (Eclipse, purple flames and ribbons) or a blue drain (Tempestad) on the victim; orbs of life fly to the attacker */
+  private drainFx(m: Extract<ServerMsg, { t: "drain" }>) {
+    const eclipse = m.kind === "eclipse", now = this.time.now;
+    if (m.from === this.myId) { this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); }
+    if (now - this.drainAt < 120) return; this.drainAt = now;
+    const tint = eclipse ? 0xd36bff : 0x66ccff;
+    const curse = this.add.sprite(m.x, m.y + 2, eclipse ? "ex_skin" : "tx_skin", Math.floor(Math.random() * 2)).setOrigin(.5, 1).setDepth(1_000_027)
+      .setBlendMode(Phaser.BlendModes.ADD).setScale(eclipse ? .55 : .5).setAlpha(.95);
+    this.tweens.add({ targets: curse, y: m.y - 14, alpha: 0, duration: 650, onComplete: () => curse.destroy() });
+    for (let i = 0; i < 3; i++) {
+      const orb = this.add.sprite(m.x + (Math.random() - .5) * 14, m.y - 24 + (Math.random() - .5) * 14, "ex_impact", 0).setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(.35).setTint(tint);
+      this.tweens.add({ targets: orb, x: m.fx, y: m.fy - 30, alpha: .2, duration: 320 + i * 90, delay: i * 50, ease: "Sine.easeIn", onComplete: () => orb.destroy() });
+    }
+    if (m.from === this.myId && m.heal > 0) this.floatText(this.player.x, this.player.y - 70, `+${m.heal}`, eclipse ? "#e29bff" : "#8fdcff");
   }
   /** Corte Lunar: a streak along the dash, dust at the start, a flash at the end */
   private dashFx(from: string, x1: number, y1: number, x2: number, y2: number) {

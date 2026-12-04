@@ -80,8 +80,9 @@ export type ServerMsg =
   | { t: "strike"; weapon: string; x: number; y: number }                                              // a bolt from the sky
   | { t: "shock"; weapon: string; x: number; y: number; radius: number }                               // the closing shockwave / eclipse burst
   | { t: "beam"; weapon: string; from: string; x1: number; y1: number; x2: number; y2: number }          // Riel: a long piercing beam
-  | { t: "dash"; from: string; x1: number; y1: number; x2: number; y2: number }                          // Corte Lunar: a dash that cuts everything on the line
+  | { t: "dash"; from: string; x1: number; y1: number; x2: number; y2: number; left: number }                          // Corte Lunar: a dash that cuts everything on the line
   | { t: "wave"; id: number; from: string; x: number; y: number; dir: Dir; range: number; speed: number } // Media Luna: a piercing crescent
+  | { t: "drain"; x: number; y: number; kind: string; from: string; hp: number; heal: number; fx: number; fy: number }   // curse on a victim, life flies to the attacker
   | { t: "cut"; x: number; y: number }                                                                   // a slash mark on a victim
   | { t: "blast"; id: number; x: number; y: number; radius: number; weapon?: string }
   | { t: "impact"; id: number; x: number; y: number; weapon?: string }
