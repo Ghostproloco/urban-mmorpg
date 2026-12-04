@@ -1,3 +1,4 @@
+import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
 import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
@@ -101,6 +102,7 @@ export class WorldScene extends Phaser.Scene {
   private raceMsg: Extract<ServerMsg, { t: "race" }> | null = null;
   private raceGfx: Phaser.GameObjects.GameObject[] = [];
   private turfList: TurfInfo[] = [];
+  private gates!:GateLayer;
   private turfViews = new Map<string, { bar: Phaser.GameObjects.Rectangle; title: Phaser.GameObjects.Text; hp: number }>();
   private npcs: { ch: Character; x: number; y: number; line: string }[] = [];
 
@@ -112,9 +114,11 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     this.audio=new GameAudio();this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.audio.destroy());
-    this.world = new CollisionWorld(this.map, this.meta);
+    this.world = new CollisionWorld(this.map, this.meta);this.gates?.rebind();
     this.renderer_ = new WorldRenderer(this, this.map, this.meta);
     this.renderer_.build();
+    this.gates=new GateLayer(this,this.map,()=>this.world);
+    this.gates.apply((this.map.baseGates??[]).map(d=>({id:d.id,hp:d.maxHp,maxHp:d.maxHp,open:false,rebuildAt:0})));
     this.cityMotion=new CityMotion(this,this.map);
 
     const spawn = this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)];
@@ -411,7 +415,7 @@ export class WorldScene extends Phaser.Scene {
           const bullet = this.add.image(sx, sy, texture).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
           const hot = this.charge.has(m.from) && w.ability;                              // Sobrecarga: bigger, brighter bolts
-          const size = (w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
+          const size = (w.element === "fire" ? 40 : w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
           if (w.id === "tempest") {
             const flash = this.add.sprite(sx, sy, "tx_muzzle").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(hot ? .9 : .6).setRotation(Math.atan2(ey - sy, ex - sx));
             flash.play("tx_muzzle"); flash.once("animationcomplete", () => flash.destroy());
@@ -419,6 +423,7 @@ export class WorldScene extends Phaser.Scene {
           bullet.setDisplaySize(size, w.element ? size * bullet.height / bullet.width : w.blastRadius ? 14 : 6).setData("weapon", w.id);
           if (w.element && !w.blastRadius) {
             const trail = this.add.image(sx, sy, `fx_${w.id}_trail`).setDepth(1_000_023).setAlpha(.28).setDisplaySize(24, 16).setRotation(bullet.rotation);
+            bullet.setData("trail",trail);
             this.tweens.add({ targets: trail, x: ex, y: ey, alpha: 0, duration: Math.max(100, Math.hypot(ex-sx,ey-sy)/(w.projectileSpeed ?? 650)*1000), onComplete: () => trail.destroy() });
           }
           if(m.projectile !== undefined) this.projectiles.set(m.projectile,bullet);
@@ -454,7 +459,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case "impact": {
         const bullet=this.projectiles.get(m.id);
-        if(bullet){this.tweens.killTweensOf(bullet);bullet.destroy();this.projectiles.delete(m.id);}
+        if(bullet){const trail=bullet.getData("trail") as Phaser.GameObjects.Image|undefined;if(trail){this.tweens.killTweensOf(trail);trail.destroy();}this.tweens.killTweensOf(bullet);bullet.destroy();this.projectiles.delete(m.id);}
         this.weaponImpact(m.weapon ?? "pistol", m.x, m.y - 22);
         break;
       }
@@ -525,7 +530,7 @@ export class WorldScene extends Phaser.Scene {
           else if (a.op.k === "bld+") this.renderer_.addBuilding(a.op.b);
           else this.renderer_.removeBuilding(a.op.id);
         }
-        if (applied.length) { this.world = new CollisionWorld(this.map, this.meta); this.miniDirty = Date.now() + 400; this.refreshDecor(); }
+        if (applied.length) { this.world = new CollisionWorld(this.map, this.meta);this.gates?.rebind(); this.miniDirty = Date.now() + 400; this.refreshDecor(); }
         break;
       }
       case "reload": this.hud.addChat("", m.reason + " Reloading...", true); setTimeout(() => location.reload(), 1500); break;
@@ -569,8 +574,9 @@ export class WorldScene extends Phaser.Scene {
         if (m.id === this.myId) { session.look = m.look; this.panel.updateLook(m.look); }
         break;
       }
+      case "gates": this.gates.apply(m.list); break;
       case "mobs": {
-        this.mobLayer.apply(m.list);
+        this.mobLayer.apply(m.list,this.serverTimeOffset);
         const now = Date.now();
         if (now > this.nextCopShout && m.list.some((c) => c.k === "cop" && Math.hypot(c.x - this.player.x, c.y - this.player.y) < 260)) {
           if (this.audio.voice(`cop_${1 + Math.floor(Math.random() * 4)}`)) this.nextCopShout = now + 9000;
@@ -628,6 +634,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private syncSelf(p: SnapPlayer) {
+    this.player.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
     this.player.carry=p.carry;
     this.player.hp = p.hp;
     if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
@@ -641,6 +648,7 @@ export class WorldScene extends Phaser.Scene {
       this.remotes.set(p.id, r);
     }
     r.tx = p.x; r.ty = p.y;
+    r.ch.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
@@ -743,6 +751,7 @@ export class WorldScene extends Phaser.Scene {
     p.refresh(dtMs);
 
     // interactions, in priority order: pizza delivery > door > trash > shop counter
+    const gate=this.gates.nearest(p.x,p.y);
     const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
     const deliver = this.job && Math.hypot(this.job.x - p.x, this.job.y - p.y) < DELIVERY_RANGE ? this.job : null;
     let pick: { data: Pickup } | null = null;
@@ -753,13 +762,14 @@ export class WorldScene extends Phaser.Scene {
     const depot=recyclingPoint(this.map);
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
-    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("ability")) this.pressAbility();
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });
+      else if(gate)this.net.send({t:"gate",id:gate.id});
       else if (door) {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
         else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
@@ -979,6 +989,7 @@ export class WorldScene extends Phaser.Scene {
         v={title,bar,hp:t.hp??50};this.turfViews.set(t.zone,v);
       }
       const hp=t.hp??50;
+      this.renderer_.safeHealth(t.x,t.y,hp);
       if(hp<v.hp && Math.hypot(this.player.x-t.x,this.player.y-t.y)<700){
         const n=this.add.text(t.x+30,t.y-45,'−1',{fontSize:'18px',fontStyle:'bold',color:'#ffcc76',stroke:'#172131',strokeThickness:3}).setDepth(t.y+10);
         this.tweens.add({targets:n,y:n.y-32,alpha:0,duration:500,onComplete:()=>n.destroy()});

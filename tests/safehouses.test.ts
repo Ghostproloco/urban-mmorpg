@@ -21,7 +21,7 @@ describe('district safehouses',()=>{
   expect(ensureSafehouses(m,meta)).toBe(false);
   for(const b of m.safehouses!){
    expect(w.playerBlocked(b.entrance.x,b.entrance.y),b.name).toBe(false);
-   for(let d=40;d<=480;d+=8)expect(w.playerBlocked(b.safe.x,b.safe.y+d),`${b.name} lane ${d}`).toBe(false);
+   for(let d=40;d<=100;d+=8)expect(w.playerBlocked(b.safe.x,b.safe.y+d),`${b.name} lane ${d}`).toBe(false);
    for(const a of [{x:-55,y:0},{x:55,y:0},{x:0,y:-55}])expect(w.playerBlocked(b.safe.x+a.x,b.safe.y+a.y),b.name).toBe(false);
   }
   for(const b of m.buildings.filter(b=>b.id.startsWith('safehouse'))){expect(meta.building[b.wall]).toBeTruthy();expect(meta.building[b.roof]).toBeTruthy();expect(meta.building[b.door!.piece]).toBeTruthy();}

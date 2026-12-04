@@ -1,3 +1,5 @@
+import { SiegeWorld } from "./siege";
+import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
@@ -23,6 +25,7 @@ const ANIMS: Anim[] = ["idle", "walk", "run", "attack", "hold", "sit", "dead"];
 const DIRS: Dir[] = ["south", "north", "west", "east"];
 
 export class Player {
+  burnUntil=0;
   x: number; y: number; dir: Dir = "south"; anim: Anim = "idle";
   hp = MAX_HP; money = 0;
   lastMoveAt = Date.now();
@@ -65,7 +68,7 @@ export class Player {
     this.x = x; this.y = y;
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
-  snap(): SnapPlayer { return { id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
+  snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
     carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.equipped, back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
@@ -93,6 +96,8 @@ export class Game {
   private nextRaid = 0;
   cars = new CarWorld(this);
   turf = new TurfWorld(this);
+  siege = new SiegeWorld(this);
+  burning = new BurningWorld(this);
   race = new RaceWorld(this);
   market = new MarketWorld(this);
   baseOwnerId() { return this.baseOwner; }
@@ -145,7 +150,7 @@ export class Game {
   readonly social: Social;
 
   constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
-    this.world = new CollisionWorld(map, meta);
+    this.world = new CollisionWorld(map, meta); this.siege.sync();
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -180,6 +185,7 @@ export class Game {
     this.timers.push(setInterval(() => this.race.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
+    this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll();
     this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
@@ -223,7 +229,7 @@ export class Game {
     this.arsenal(p);
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
-    p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); this.market.collect(p);
+    p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); this.market.collect(p);
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
@@ -260,6 +266,7 @@ export class Game {
       case "selltrash": return this.sellTrash(p);
       case "move": return this.onMove(p, m);
       case "chat": return this.onChat(p, m.text);
+      case "gate": return this.siege.use(p,m.id);
       case "attack": return this.onAttack(p, m.dir);
       case "car": return this.cars.handle(p, m.op, m.id);
       case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
@@ -496,7 +503,7 @@ export class Game {
     this.guard ??= protectedTiles(this.map);
     const applied = applyOps(this.map, this.meta, ops, this.guard);
     if (!applied.length) return;
-    this.world = new CollisionWorld(this.map, this.meta);
+    this.world = new CollisionWorld(this.map, this.meta); this.siege.sync();
     this.broadcast({ t: "edit", ops: applied.map((a) => a.op), by: p.id });
     this.onMapChanged(this.map);
   }
@@ -507,7 +514,7 @@ export class Game {
     this.map = map;
     ensureHousing(this.map);
     this.guard = null;
-    this.world = new CollisionWorld(this.map, this.meta);
+    this.world = new CollisionWorld(this.map, this.meta); this.siege.sync();
     this.onMapChanged(this.map);
     this.broadcast({ t: "reload", reason: `${p.name} loaded a new map.` });
   }
@@ -520,7 +527,7 @@ export class Game {
   private applyMapOps(ops: EditOp[], by: string) {
     const applied = applyOps(this.map, this.meta, ops, new Set());      // homes are not subject to the city's protected tiles
     if (!applied.length) return;
-    this.world = new CollisionWorld(this.map, this.meta);
+    this.world = new CollisionWorld(this.map, this.meta); this.siege.sync();
     for (let i = 0; i < applied.length; i += 1500) this.broadcast({ t: "edit", ops: applied.slice(i, i + 1500).map((a) => a.op), by });
     this.onMapChanged(this.map);
   }
@@ -907,8 +914,14 @@ export class Game {
         const angle = Math.atan2(fy, fx) + (count > 1 ? (pellet / (count - 1) - .5) * (w.spread ?? 0) : 0);
         const dx = Math.cos(angle), dy = Math.sin(angle), id = this.bulletSeq++;
         let reach = w.range;
-        if (w.blastRadius) { // stop the landing point before walls and safe areas
-          for (let d = 8; d <= reach; d += 8) if (this.world.playerBlocked(p.x + dx*d, p.y + dy*d) || this.inSafeZone(p.x + dx*d, p.y + dy*d)) { reach = Math.max(0, d-8); break; }
+        if (w.blastRadius) {
+          let landing=0;
+          for(let d=8;d<reach+8;d+=8){
+            const dist=Math.min(d,reach),x=p.x+dx*dist,y=p.y+dy*dist;
+            if(this.world.lobBlocked(x,y,this.map)||this.inSafeZone(x,y))break;
+            if(!this.world.playerBlocked(x,y))landing=dist;
+          }
+          reach=landing;
         }
         const endX = p.x + dx*reach, endY = p.y + dy*reach;
         this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined,pierce:charged||undefined,hit:charged?new Set<object>():undefined,mult:charged?1.3:undefined});
@@ -929,7 +942,8 @@ export class Game {
     const mh = this.mobs.pick(p, fx, fy, w.range, w.tolerance);
     // Sweep melee toward the safe; walls and nearer opponents still intercept the attack.
     for(let d=0;d<=Math.min(w.range,bestD,mh?.d??Infinity);d+=4){
-      const x=p.x+fx*d,y=p.y+fy*d, zone=this.turf.at(x,y);
+      const x=p.x+fx*d,y=p.y+fy*d, zone=this.turf.at(x,y), gate=this.siege.at(x,y);
+      if(gate){this.siege.hit(gate,p,w.id,safeHits);this.broadcastNear(p.x,p.y,{t:'swing',from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX:x,endY:y});return;}
       if(zone){this.turf.hit(zone,p,safeHits);this.broadcastNear(p.x,p.y,{t:'swing',from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX:x,endY:y});return;}
       if(d>0&&this.world.playerBlocked(x,y))break;
     }
@@ -962,12 +976,15 @@ export class Game {
       for(let step=0;step<4;step++) {
         const stepDistance=(w.projectileSpeed ?? 650)*.025/4;
         b.x+=b.fx*stepDistance; b.y+=b.fy*stepDistance; b.traveled+=stepDistance;
+        const gate=this.siege.at(b.x,b.y);
+        if(gate && b.traveled<=w.range)this.siege.hit(gate,shooter,w.id,b.safeHits);
         const safe=this.turf.at(b.x,b.y);
         if(safe && b.traveled<=w.range && !this.inSafeZone(b.x,b.y))this.turf.hit(safe,shooter,b.safeHits);
-        let stop=!!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
+        let stop=!!gate || !!safe || this.world.playerBlocked(b.x,b.y) || this.inSafeZone(b.x,b.y) || b.traveled>=w.range;
         const mob = stop ? null : this.mobs.at(b.x, b.y);
         const raw = Math.ceil(w.damage / (w.pellets ?? 1)) * (b.mult ?? 1);
         if (mob && !b.hit?.has(mob)) {
+          if(w.element==="fire")this.burning.ignite(shooter,"mob",mob.id);
           this.mobs.damage(shooter, mob, Math.round(raw * aimDamage(shooter.inv)));
           if (b.pierce) { b.hit!.add(mob); this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
         }
@@ -975,6 +992,7 @@ export class Game {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
           if(Math.hypot(target.x-b.x,target.y-b.y)>14 || b.hit?.has(target)) continue;
           const dmg=this.dmgTo(shooter,target,Math.round(raw),true);
+          if(w.element==="fire")this.burning.ignite(shooter,"player",target.id);
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
@@ -1058,7 +1076,9 @@ export class Game {
   private explode(id: number, b: {x:number;y:number;weapon:string;safeHits?:Set<string>}, shooter: Player) {
     const w=WEAPONS[b.weapon], radius=w.blastRadius!;
     this.broadcastNear(b.x,b.y,{t:"blast",id,x:b.x,y:b.y,radius,weapon:b.weapon});
-    this.turf.blast(b.x,b.y,radius,shooter,b.safeHits??new Set<string>());
+    const hits=b.safeHits??new Set<string>();
+    this.siege.blast(b.x,b.y,radius,shooter,w.id,hits);
+    this.turf.blast(b.x,b.y,radius,shooter,hits);
     const damageAt=(x:number,y:number) => {
       const d=Math.hypot(x-b.x,y-b.y);
       if(d>radius || this.inSafeZone(x,y)) return 0;
@@ -1078,6 +1098,7 @@ export class Game {
   }
 
   kill(p: Player) {
+    this.burning.clear("player",p.id);
     this.cancelCollection(p);
     this.cars.leaveCar(p);
     for(const [id,b] of this.bullets) if(b.from===p.id){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});}

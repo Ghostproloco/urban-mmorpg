@@ -85,7 +85,7 @@ export class Held {
     this.setWeapon(i.weapon);
     const dir = i.dir, east = dir === "west" ? "east" : dir;       // west is the mirror of east
     const mirror = dir === "west";
-    const gun = def.kind === "gun";
+    const gun = def.kind === "gun", zoom=def.visualScale??1;
     let hand: P, other: P, angle: number;               // angle for east/south/north
     let pose: string = gun ? "trigger" : "grip_v", otherPose: string | null = null;
     const A = (row: string) => ANCHORS[row][dir];
@@ -131,18 +131,18 @@ export class Held {
       const meta = this.meta[i.weapon], view = meta.views?.[dir];
       if (view) {
         this.weapon.setTexture(`wp_${i.weapon}_${dir}`).setOrigin(view.grip[0] / view.w, view.grip[1] / view.h)
-          .setVisible(true).setScale(meta.sc ?? 1).setFlipX(false).setRotation(0)
+          .setVisible(true).setScale((meta.sc ?? 1)*zoom).setFlipX(false).setRotation(0)
           .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
       } else {
         this.weapon.setTexture(`wp_${i.weapon}`).setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
-        this.weapon.setVisible(true).setScale(meta.sc ?? WEAPON_SCALE).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
+        this.weapon.setVisible(true).setScale((meta.sc ?? WEAPON_SCALE)*zoom).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
           .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
       }
     } else this.weapon.setVisible(false);
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
     if(gun && otherPose) {
       const compact = ["pistol","revolver","laser"].includes(i.weapon);
-      const distance = compact ? 3 : Math.min(38, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65*(this.meta[i.weapon].sc ?? WEAPON_SCALE));
+      const distance = compact ? 3 : Math.min(38, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65*(this.meta[i.weapon].sc ?? WEAPON_SCALE)*zoom);
       const r=Phaser.Math.DegToRad(screen);
       other=[hand[0]+Math.cos(r)*distance,hand[1]+Math.sin(r)*distance+3];
       otherPose="cup";
@@ -156,12 +156,12 @@ export class Held {
 
     // effects: slash trail while swinging, muzzle flash right after a shot
     const m = this.meta[i.weapon];
-    const reach = (m ? m.w - m.grip[0] : 12) * (m?.sc ?? WEAPON_SCALE);
+    const reach = (m ? m.w - m.grip[0] : 12) * (m?.sc ?? WEAPON_SCALE)*zoom;
     const cx = hand[0] - FEET[0], cy = hand[1] - FEET[1];
     const rad = Phaser.Math.DegToRad(screen);
     const view = m?.views?.[dir];
     const tip: P = view?.tip
-      ? [cx + (view.tip[0] - view.grip[0]) * (m.sc ?? 1), cy + (view.tip[1] - view.grip[1]) * (m.sc ?? 1)]
+      ? [cx + (view.tip[0] - view.grip[0]) * (m.sc ?? 1)*zoom, cy + (view.tip[1] - view.grip[1]) * (m.sc ?? 1)*zoom]
       : [cx + Math.cos(rad) * reach, cy + Math.sin(rad) * reach];
     if (i.mode === "swing" && armed) {
       const a0 = mirror ? 180 - lerp(ANGLES.windup[east as "east"], ANGLES.swing[east as "east"], ease(Math.max(0, i.u - 0.45)))
