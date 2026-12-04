@@ -37,6 +37,13 @@ const TWO_HAND = {
   walk: { row: "reload", angle: { east: -46, south: -78,  north: -102 }, sway: [.011, 4] },
   run:  { row: "idle",   angle: { east: -150, south: -128, north: -52 }, sway: [.019, 6] },
 } as const;
+/** flair guns (TEMPESTAD) in the hold stance are drawn rotated like a sword: blade-less angles for idle (low-ready, breathing),
+ *  walk (carried lower) and run (barrel up across the chest, swaying). While shooting the fixed per-direction art is used again. */
+const GUN_POSE = {
+  idle: { row: "aim",    angle: { east: -32, south: 52, north: -52 },   sway: [.003, 2.5] },
+  walk: { row: "reload", angle: { east: -16, south: 66, north: -68 },   sway: [.011, 4] },
+  run:  { row: "idle",   angle: { east: -62, south: 120, north: -118 }, sway: [.019, 6] },
+} as const;
 const FORWARD: Record<Dir, P> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
 const POSES = ["open", "fist", "grip_v", "grip_h", "trigger", "cup"];
 const VIEWS: Dir[] = ["south", "north", "west", "east"];
@@ -130,9 +137,11 @@ export class Held {
       default: {                                               // hold: follows the body bob
         const two = !gun && armed && !!this.meta[i.weapon]?.twoHand;
         const T = TWO_HAND[i.move === "run" ? "run" : i.move === "walk" ? "walk" : "idle"];
-        const h = A(gun ? "aim" : two ? T.row : "idle").h;
-        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(gun ? "aim" : two ? T.row : "idle").s; otherPose = gun ? "cup" : null;
-        angle = two ? T.angle[east as "east"] + Math.sin((i.t ?? 0) * T.sway[0]) * T.sway[1]
+        const fg = gun && !!this.meta[i.weapon]?.flair, G = GUN_POSE[i.move === "run" ? "run" : i.move === "walk" ? "walk" : "idle"];
+        const row = fg ? G.row : gun ? "aim" : two ? T.row : "idle";
+        const h = A(row).h;
+        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(row).s; otherPose = gun ? "cup" : null;
+        angle = fg ? G.angle[east as "east"] + Math.sin((i.t ?? 0) * G.sway[0]) * G.sway[1] : two ? T.angle[east as "east"] + Math.sin((i.t ?? 0) * T.sway[0]) * T.sway[1]
           : (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"] + (gun ? 0 : this.meta[i.weapon]?.holdDelta ?? 0);
       }
     }
@@ -140,18 +149,14 @@ export class Held {
     const art = this.meta[i.weapon];
     if (art?.flair && i.mode === "hold" && i.t !== undefined) {
       const t = i.t, mv = i.move;
-      if (gun) {                                                // ready stance: breathing when idle, lowered when walking, tucked and bouncing when running
-        if (mv === "run") hand = [hand[0] - 3, hand[1] + 5 + Math.sin(t * .02) * 1.6];
-        else if (mv === "walk") hand = [hand[0] - 1.5, hand[1] + 2.5 + Math.sin(t * .012)];
-        else hand = [hand[0], hand[1] + Math.sin(t * .003) * 1.1];
-      }
+      if (gun && mv === "run") hand = [hand[0], hand[1] + Math.sin(t * .02) * 1.4];     // bounce of the run
       const dk = Math.min(1, (t - this.drawAt) / 450);           // draw: the weapon swings up into the hands
       if (dk < 1) { const e = 1 - Math.pow(1 - dk, 3); hand = [hand[0], hand[1] + (1 - e) * 18]; angle -= (1 - e) * 85; }
     }
     // weapon sprite: for west the sprite is mirrored and the angle reflected
     const screen = mirror ? 180 - angle : angle;
     if (armed) {
-      const meta = this.meta[i.weapon], view = meta.views?.[dir];
+      const meta = this.meta[i.weapon], view = meta.flair && gun && i.mode === "hold" ? undefined : meta.views?.[dir];
       if (view) {
         this.weapon.setTexture(`wp_${i.weapon}_${dir}`).setOrigin(view.grip[0] / view.w, view.grip[1] / view.h)
           .setVisible(true).setScale((meta.sc ?? 1)*zoom).setFlipX(false).setRotation(0)
@@ -170,13 +175,14 @@ export class Held {
       this.arms.lineStyle(4, 0xc58a63).lineBetween(cuff[0] - FEET[0], cuff[1] - FEET[1], other[0] - FEET[0], other[1] - FEET[1]);
     }
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
+    const other0: P = [other[0], other[1]];
     if(gun && otherPose) {
       const compact = ["pistol","revolver","laser"].includes(i.weapon);
       const distance = compact ? 3 : Math.min(38, (this.meta[i.weapon].w-this.meta[i.weapon].grip[0])*.65*(this.meta[i.weapon].sc ?? WEAPON_SCALE)*zoom);
       const r=Phaser.Math.DegToRad(screen);
       other=[hand[0]+Math.cos(r)*distance,hand[1]+Math.sin(r)*distance+3];
       otherPose="cup";
-      const sleeve=A(i.mode === "reload" ? "reload" : "aim").s;
+      const sleeve = i.mode === "hold" && this.meta[i.weapon]?.flair ? other0 : A(i.mode === "reload" ? "reload" : "aim").s;
       this.arms.lineStyle(7,0x26373e).lineBetween(sleeve[0]-FEET[0],sleeve[1]-FEET[1],other[0]-FEET[0],other[1]-FEET[1]);
       this.arms.lineStyle(4,0xc58a63).lineBetween(sleeve[0]-FEET[0],sleeve[1]-FEET[1],other[0]-FEET[0],other[1]-FEET[1]);
     }
