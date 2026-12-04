@@ -30,6 +30,13 @@ const ANGLES = {
   aim:    { east: 0, south: 90, north: -90 },
   reload: { east: -55, south: -70, north: -70 },
 };
+/** two-handed swords (ECLIPSE): blade angle (east/south/north; west mirrors east) and the body pose the hands copy, per movement.
+ *  idle = guard with the blade up in front, walk = carried forward and low, run = held low with the blade trailing behind. */
+const TWO_HAND = {
+  idle: { row: "aim",    angle: { east: -72, south: -100, north: -80 },  sway: [.003, 2.5] },
+  walk: { row: "reload", angle: { east: -46, south: -78,  north: -102 }, sway: [.011, 4] },
+  run:  { row: "idle",   angle: { east: -150, south: -128, north: -52 }, sway: [.019, 6] },
+} as const;
 const FORWARD: Record<Dir, P> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
 const POSES = ["open", "fist", "grip_v", "grip_h", "trigger", "cup"];
 const VIEWS: Dir[] = ["south", "north", "west", "east"];
@@ -37,7 +44,7 @@ const ease = (t: number) => 1 - (1 - t) * (1 - t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export interface HeldInput {
-  weapon: string; dir: Dir; mode: HeldMode; u: number; neckDelta: P; visible: boolean;
+  weapon: string; dir: Dir; mode: HeldMode; u: number; neckDelta: P; visible: boolean; move?: string; t?: number;
 }
 
 export class Held {
@@ -119,9 +126,12 @@ export class Held {
         pose = "grip_h"; otherPose = "cup"; break;
       }
       default: {                                               // hold: follows the body bob
-        const h = A(gun ? "aim" : "idle").h;
-        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(gun ? "aim" : "idle").s; otherPose = gun ? "cup" : null;
-        angle = (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"] + (gun ? 0 : this.meta[i.weapon]?.holdDelta ?? 0);
+        const two = !gun && armed && !!this.meta[i.weapon]?.twoHand;
+        const T = TWO_HAND[i.move === "run" ? "run" : i.move === "walk" ? "walk" : "idle"];
+        const h = A(gun ? "aim" : two ? T.row : "idle").h;
+        hand = [h[0] + i.neckDelta[0], h[1] + i.neckDelta[1]]; other = A(gun ? "aim" : two ? T.row : "idle").s; otherPose = gun ? "cup" : null;
+        angle = two ? T.angle[east as "east"] + Math.sin((i.t ?? 0) * T.sway[0]) * T.sway[1]
+          : (gun ? ANGLES.hold.gun : ANGLES.hold.melee)[east as "east"] + (gun ? 0 : this.meta[i.weapon]?.holdDelta ?? 0);
       }
     }
 
@@ -140,8 +150,11 @@ export class Held {
       }
     } else this.weapon.setVisible(false);
     if (!gun && armed && this.meta[i.weapon]?.twoHand && i.mode !== "windup") {          // two-handed grip: the other hand sits on the pommel
-      const r = Phaser.Math.DegToRad(screen);
+      const r = Phaser.Math.DegToRad(screen), cuff = other;
       other = [hand[0] - Math.cos(r) * 7, hand[1] - Math.sin(r) * 7]; otherPose = "grip_h";
+      // the other arm reaches the grip too: a sleeve from its cuff to the hand
+      this.arms.lineStyle(7, 0x26373e).lineBetween(cuff[0] - FEET[0], cuff[1] - FEET[1], other[0] - FEET[0], other[1] - FEET[1]);
+      this.arms.lineStyle(4, 0xc58a63).lineBetween(cuff[0] - FEET[0], cuff[1] - FEET[1], other[0] - FEET[0], other[1] - FEET[1]);
     }
     // Support hand follows the weapon transform, never a disconnected sleeve anchor.
     if(gun && otherPose) {

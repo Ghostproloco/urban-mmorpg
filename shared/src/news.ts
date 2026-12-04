@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-eclipse4", date: "5 Dec 2026", title: "ECLIPSE a dos manos", items: [
+    "ECLIPSE se agarra con las dos manos de verdad: el otro brazo llega a la empuñadura.",
+    "Poses nuevas: parado, guardia con la hoja en alto; andando, la espada baja hacia delante; corriendo, la hoja va echada hacia atrás.",
+  ] },
   { id: "2026-12-05-eclipse3", date: "5 Dec 2026", title: "ECLIPSE: maldición, Círculo y show; TEMPESTAD: Tormenta", items: [
     "ECLIPSE ahora pega 10 pero mucho más rápido, y se agarra con las dos manos.",
     "Los golpes de ECLIPSE dejan MALDITOS a jugadores y NPC: llamas moradas encima y caminan flojos (más lentos) durante 2,5 s.",

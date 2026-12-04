@@ -274,7 +274,7 @@ export class Character extends Phaser.GameObjects.Container {
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
     const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
-    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry });
+    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry, move: this.anim, t: now });
     this.work.update(this.carry,this.dir,ny-idleNeck[1],now<this.pickupUntil?Math.sin((1-(this.pickupUntil-now)/650)*Math.PI):0,showHeld);
     const north = this.dir === "north";
     if (north !== this.heldNorth) {
