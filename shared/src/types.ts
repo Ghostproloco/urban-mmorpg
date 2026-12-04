@@ -43,6 +43,8 @@ export interface Zone extends Rect { name: string; safe?: boolean }
 
 export interface MapData {
   safehouses?: import("./safehouses").Safehouse[];
+  /** art passes already applied to this map (see hallart.ts) */
+  art?: string[];
   name: string;
   version: number;
   width: number;      // tiles

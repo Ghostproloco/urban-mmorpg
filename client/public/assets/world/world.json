@@ -99,7 +99,44 @@
   "arm_gravel": "ground/arm_gravel.png",
   "arm_stone": "ground/arm_stone.png",
   "arm_curb": "ground/arm_curb.png",
-  "arm_grate": "ground/arm_grate.png"
+  "arm_grate": "ground/arm_grate.png",
+  "fl_bs_steel": "ground/fl_bs_steel.png",
+  "fl_bs_concrete": "ground/fl_bs_concrete.png",
+  "fl_bs_cracked": "ground/fl_bs_cracked.png",
+  "fl_bs_wood": "ground/fl_bs_wood.png",
+  "fl_bs_checker": "ground/fl_bs_checker.png",
+  "fl_bs_carpet": "ground/fl_bs_carpet.png",
+  "fl_bs_rubber": "ground/fl_bs_rubber.png",
+  "wall_in_bsbrick_t": "ground/wall_in_bsbrick_t.png",
+  "wall_in_bsbrick_b": "ground/wall_in_bsbrick_b.png",
+  "wall_in_bsconcrete_t": "ground/wall_in_bsconcrete_t.png",
+  "wall_in_bsconcrete_b": "ground/wall_in_bsconcrete_b.png",
+  "wall_in_bssteel_t": "ground/wall_in_bssteel_t.png",
+  "wall_in_bssteel_b": "ground/wall_in_bssteel_b.png",
+  "wall_in_bscontainer_t": "ground/wall_in_bscontainer_t.png",
+  "wall_in_bscontainer_b": "ground/wall_in_bscontainer_b.png",
+  "wall_in_bsneon_t": "ground/wall_in_bsneon_t.png",
+  "wall_in_bsneon_b": "ground/wall_in_bsneon_b.png",
+  "fl_ev_parquet": "ground/fl_ev_parquet.png",
+  "fl_ev_parquet2": "ground/fl_ev_parquet2.png",
+  "fl_ev_dance": "ground/fl_ev_dance.png",
+  "fl_ev_carpet": "ground/fl_ev_carpet.png",
+  "fl_ev_carpet_corner": "ground/fl_ev_carpet_corner.png",
+  "fl_ev_planks": "ground/fl_ev_planks.png",
+  "fl_ev_tile": "ground/fl_ev_tile.png",
+  "wall_in_evbrick_t": "ground/wall_in_evbrick_t.png",
+  "wall_in_evbrick_b": "ground/wall_in_evbrick_b.png",
+  "wall_in_evwood_t": "ground/wall_in_evwood_t.png",
+  "wall_in_evwood_b": "ground/wall_in_evwood_b.png",
+  "wall_in_evcurtain_t": "ground/wall_in_evcurtain_t.png",
+  "wall_in_evcurtain_b": "ground/wall_in_evcurtain_b.png",
+  "fl_ad_marble": "ground/fl_ad_marble.png",
+  "fl_ad_carpet": "ground/fl_ad_carpet.png",
+  "fl_ad_tile": "ground/fl_ad_tile.png",
+  "wall_in_adslate_t": "ground/wall_in_adslate_t.png",
+  "wall_in_adslate_b": "ground/wall_in_adslate_b.png",
+  "wall_in_admarble_t": "ground/wall_in_admarble_t.png",
+  "wall_in_admarble_b": "ground/wall_in_admarble_b.png"
  },
  "objects": {
   "tree_green": {
@@ -2397,6 +2434,848 @@
    "w": 18,
    "h": 17,
    "kind": "decal"
+  },
+  "bs_safe_0": {
+   "file": "objects/bs_safe_0.png",
+   "w": 60,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    36,
+    14
+   ]
+  },
+  "bs_safe_1": {
+   "file": "objects/bs_safe_1.png",
+   "w": 60,
+   "h": 59,
+   "kind": "prop",
+   "body": [
+    36,
+    14
+   ]
+  },
+  "bs_safe_2": {
+   "file": "objects/bs_safe_2.png",
+   "w": 60,
+   "h": 64,
+   "kind": "prop",
+   "body": [
+    36,
+    14
+   ]
+  },
+  "bs_safe_3": {
+   "file": "objects/bs_safe_3.png",
+   "w": 60,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    36,
+    14
+   ]
+  },
+  "bs_sandbags_0": {
+   "file": "objects/bs_sandbags_0.png",
+   "w": 84,
+   "h": 38,
+   "kind": "prop",
+   "body": [
+    80,
+    12
+   ]
+  },
+  "bs_sandbags_1": {
+   "file": "objects/bs_sandbags_1.png",
+   "w": 84,
+   "h": 50,
+   "kind": "prop",
+   "body": [
+    80,
+    12
+   ]
+  },
+  "bs_sandbags_2": {
+   "file": "objects/bs_sandbags_2.png",
+   "w": 72,
+   "h": 50,
+   "kind": "prop",
+   "body": [
+    68,
+    12
+   ]
+  },
+  "bs_sandbags_3": {
+   "file": "objects/bs_sandbags_3.png",
+   "w": 52,
+   "h": 78,
+   "kind": "prop",
+   "body": [
+    49,
+    12
+   ]
+  },
+  "bs_rack_0": {
+   "file": "objects/bs_rack_0.png",
+   "w": 70,
+   "h": 51,
+   "kind": "decal"
+  },
+  "bs_rack_1": {
+   "file": "objects/bs_rack_1.png",
+   "w": 70,
+   "h": 58,
+   "kind": "decal"
+  },
+  "bs_rack_2": {
+   "file": "objects/bs_rack_2.png",
+   "w": 70,
+   "h": 67,
+   "kind": "decal"
+  },
+  "bs_rack_3": {
+   "file": "objects/bs_rack_3.png",
+   "w": 70,
+   "h": 56,
+   "kind": "decal"
+  },
+  "bs_lockers": {
+   "file": "objects/bs_lockers.png",
+   "w": 96,
+   "h": 108,
+   "kind": "prop",
+   "body": [
+    91,
+    14
+   ]
+  },
+  "bs_locker": {
+   "file": "objects/bs_locker.png",
+   "w": 34,
+   "h": 86,
+   "kind": "prop",
+   "body": [
+    32,
+    14
+   ]
+  },
+  "bs_map_table": {
+   "file": "objects/bs_map_table.png",
+   "w": 112,
+   "h": 81,
+   "kind": "prop",
+   "body": [
+    101,
+    16
+   ]
+  },
+  "bs_ammo_green": {
+   "file": "objects/bs_ammo_green.png",
+   "w": 40,
+   "h": 59,
+   "kind": "prop",
+   "body": [
+    36,
+    10
+   ]
+  },
+  "bs_ammo_open": {
+   "file": "objects/bs_ammo_open.png",
+   "w": 40,
+   "h": 41,
+   "kind": "prop",
+   "body": [
+    36,
+    10
+   ]
+  },
+  "bs_ammo_small": {
+   "file": "objects/bs_ammo_small.png",
+   "w": 36,
+   "h": 24,
+   "kind": "prop",
+   "body": [
+    32,
+    8
+   ]
+  },
+  "bs_crates": {
+   "file": "objects/bs_crates.png",
+   "w": 84,
+   "h": 78,
+   "kind": "prop",
+   "body": [
+    80,
+    18
+   ]
+  },
+  "bs_chest": {
+   "file": "objects/bs_chest.png",
+   "w": 40,
+   "h": 39,
+   "kind": "prop",
+   "body": [
+    36,
+    10
+   ]
+  },
+  "bs_barrel_red": {
+   "file": "objects/bs_barrel_red.png",
+   "w": 38,
+   "h": 70,
+   "kind": "prop",
+   "body": [
+    30,
+    10
+   ]
+  },
+  "bs_barrel_blue": {
+   "file": "objects/bs_barrel_blue.png",
+   "w": 36,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    29,
+    10
+   ]
+  },
+  "bs_cable": {
+   "file": "objects/bs_cable.png",
+   "w": 28,
+   "h": 44,
+   "kind": "prop",
+   "body": [
+    22,
+    8
+   ]
+  },
+  "bs_banner": {
+   "file": "objects/bs_banner.png",
+   "w": 56,
+   "h": 85,
+   "kind": "decal"
+  },
+  "bs_floodlight": {
+   "file": "objects/bs_floodlight.png",
+   "w": 38,
+   "h": 66,
+   "kind": "prop",
+   "body": [
+    19,
+    8
+   ]
+  },
+  "bs_sofa": {
+   "file": "objects/bs_sofa.png",
+   "w": 118,
+   "h": 63,
+   "kind": "prop",
+   "body": [
+    112,
+    16
+   ]
+  },
+  "bs_vending": {
+   "file": "objects/bs_vending.png",
+   "w": 50,
+   "h": 74,
+   "kind": "prop",
+   "body": [
+    45,
+    12
+   ]
+  },
+  "bs_mat": {
+   "file": "objects/bs_mat.png",
+   "w": 58,
+   "h": 34,
+   "kind": "decal"
+  },
+  "ev_stage": {
+   "file": "objects/ev_stage.png",
+   "w": 300,
+   "h": 128,
+   "kind": "prop",
+   "body": [
+    285,
+    24
+   ]
+  },
+  "ev_speaker": {
+   "file": "objects/ev_speaker.png",
+   "w": 46,
+   "h": 98,
+   "kind": "prop",
+   "body": [
+    41,
+    12
+   ]
+  },
+  "ev_dj": {
+   "file": "objects/ev_dj.png",
+   "w": 190,
+   "h": 136,
+   "kind": "prop",
+   "body": [
+    171,
+    18
+   ]
+  },
+  "ev_podium": {
+   "file": "objects/ev_podium.png",
+   "w": 46,
+   "h": 80,
+   "kind": "prop",
+   "body": [
+    37,
+    10
+   ]
+  },
+  "ev_prizes": {
+   "file": "objects/ev_prizes.png",
+   "w": 130,
+   "h": 93,
+   "kind": "prop",
+   "body": [
+    124,
+    14
+   ]
+  },
+  "ev_board": {
+   "file": "objects/ev_board.png",
+   "w": 140,
+   "h": 70,
+   "kind": "decal"
+  },
+  "ev_table4": {
+   "file": "objects/ev_table4.png",
+   "w": 84,
+   "h": 63,
+   "kind": "prop",
+   "body": [
+    59,
+    12
+   ]
+  },
+  "ev_table2": {
+   "file": "objects/ev_table2.png",
+   "w": 70,
+   "h": 46,
+   "kind": "prop",
+   "body": [
+    49,
+    10
+   ]
+  },
+  "ev_buffet": {
+   "file": "objects/ev_buffet.png",
+   "w": 190,
+   "h": 81,
+   "kind": "prop",
+   "body": [
+    180,
+    14
+   ]
+  },
+  "ev_balloons_0": {
+   "file": "objects/ev_balloons_0.png",
+   "w": 38,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    15,
+    6
+   ]
+  },
+  "ev_balloons_1": {
+   "file": "objects/ev_balloons_1.png",
+   "w": 38,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    15,
+    6
+   ]
+  },
+  "ev_balloons_2": {
+   "file": "objects/ev_balloons_2.png",
+   "w": 38,
+   "h": 66,
+   "kind": "prop",
+   "body": [
+    15,
+    6
+   ]
+  },
+  "ev_balloons_3": {
+   "file": "objects/ev_balloons_3.png",
+   "w": 38,
+   "h": 66,
+   "kind": "prop",
+   "body": [
+    15,
+    6
+   ]
+  },
+  "ev_lights": {
+   "file": "objects/ev_lights.png",
+   "w": 44,
+   "h": 56,
+   "kind": "prop",
+   "body": [
+    22,
+    8
+   ]
+  },
+  "ev_discoball": {
+   "file": "objects/ev_discoball.png",
+   "w": 34,
+   "h": 69,
+   "kind": "prop",
+   "body": [
+    14,
+    8
+   ]
+  },
+  "ev_led": {
+   "file": "objects/ev_led.png",
+   "w": 40,
+   "h": 60,
+   "kind": "prop",
+   "body": [
+    20,
+    8
+   ]
+  },
+  "ev_ticket": {
+   "file": "objects/ev_ticket.png",
+   "w": 88,
+   "h": 87,
+   "kind": "prop",
+   "body": [
+    79,
+    14
+   ]
+  },
+  "ev_sofa": {
+   "file": "objects/ev_sofa.png",
+   "w": 104,
+   "h": 60,
+   "kind": "prop",
+   "body": [
+    99,
+    14
+   ]
+  },
+  "ev_sofa_corner": {
+   "file": "objects/ev_sofa_corner.png",
+   "w": 112,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    106,
+    14
+   ]
+  },
+  "ev_seat": {
+   "file": "objects/ev_seat.png",
+   "w": 44,
+   "h": 55,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "ev_palm": {
+   "file": "objects/ev_palm.png",
+   "w": 76,
+   "h": 95,
+   "kind": "prop",
+   "body": [
+    30,
+    10
+   ]
+  },
+  "ev_palm_small": {
+   "file": "objects/ev_palm_small.png",
+   "w": 50,
+   "h": 65,
+   "kind": "prop",
+   "body": [
+    20,
+    8
+   ]
+  },
+  "ev_photowall": {
+   "file": "objects/ev_photowall.png",
+   "w": 150,
+   "h": 111,
+   "kind": "prop",
+   "body": [
+    142,
+    14
+   ]
+  },
+  "ev_rope_a": {
+   "file": "objects/ev_rope_a.png",
+   "w": 46,
+   "h": 39,
+   "kind": "prop",
+   "body": [
+    37,
+    6
+   ]
+  },
+  "ev_rope_b": {
+   "file": "objects/ev_rope_b.png",
+   "w": 46,
+   "h": 49,
+   "kind": "prop",
+   "body": [
+    37,
+    6
+   ]
+  },
+  "ev_arcade": {
+   "file": "objects/ev_arcade.png",
+   "w": 54,
+   "h": 80,
+   "kind": "prop",
+   "body": [
+    49,
+    12
+   ]
+  },
+  "ev_poster_0": {
+   "file": "objects/ev_poster_0.png",
+   "w": 38,
+   "h": 52,
+   "kind": "decal"
+  },
+  "ev_poster_1": {
+   "file": "objects/ev_poster_1.png",
+   "w": 38,
+   "h": 51,
+   "kind": "decal"
+  },
+  "ev_poster_2": {
+   "file": "objects/ev_poster_2.png",
+   "w": 38,
+   "h": 51,
+   "kind": "decal"
+  },
+  "ev_poster_3": {
+   "file": "objects/ev_poster_3.png",
+   "w": 38,
+   "h": 52,
+   "kind": "decal"
+  },
+  "ev_poster_4": {
+   "file": "objects/ev_poster_4.png",
+   "w": 38,
+   "h": 50,
+   "kind": "decal"
+  },
+  "ad_screen": {
+   "file": "objects/ad_screen.png",
+   "w": 240,
+   "h": 95,
+   "kind": "decal"
+  },
+  "ad_rack_0": {
+   "file": "objects/ad_rack_0.png",
+   "w": 44,
+   "h": 95,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "ad_rack_1": {
+   "file": "objects/ad_rack_1.png",
+   "w": 44,
+   "h": 87,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "ad_rack_2": {
+   "file": "objects/ad_rack_2.png",
+   "w": 44,
+   "h": 91,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "ad_desk": {
+   "file": "objects/ad_desk.png",
+   "w": 200,
+   "h": 96,
+   "kind": "prop",
+   "body": [
+    190,
+    20
+   ]
+  },
+  "ad_table": {
+   "file": "objects/ad_table.png",
+   "w": 150,
+   "h": 105,
+   "kind": "prop",
+   "body": [
+    120,
+    18
+   ]
+  },
+  "ad_sofa": {
+   "file": "objects/ad_sofa.png",
+   "w": 130,
+   "h": 62,
+   "kind": "prop",
+   "body": [
+    124,
+    14
+   ]
+  },
+  "ad_armchair": {
+   "file": "objects/ad_armchair.png",
+   "w": 60,
+   "h": 61,
+   "kind": "prop",
+   "body": [
+    54,
+    12
+   ]
+  },
+  "ad_coffee": {
+   "file": "objects/ad_coffee.png",
+   "w": 92,
+   "h": 49,
+   "kind": "prop",
+   "body": [
+    83,
+    12
+   ]
+  },
+  "ad_sofa2": {
+   "file": "objects/ad_sofa2.png",
+   "w": 112,
+   "h": 71,
+   "kind": "prop",
+   "body": [
+    106,
+    14
+   ]
+  },
+  "ad_lamp": {
+   "file": "objects/ad_lamp.png",
+   "w": 34,
+   "h": 69,
+   "kind": "prop",
+   "body": [
+    14,
+    8
+   ]
+  },
+  "ad_cabinet": {
+   "file": "objects/ad_cabinet.png",
+   "w": 44,
+   "h": 76,
+   "kind": "prop",
+   "body": [
+    40,
+    12
+   ]
+  },
+  "ad_drawers": {
+   "file": "objects/ad_drawers.png",
+   "w": 88,
+   "h": 71,
+   "kind": "prop",
+   "body": [
+    84,
+    12
+   ]
+  },
+  "ad_shelf": {
+   "file": "objects/ad_shelf.png",
+   "w": 140,
+   "h": 112,
+   "kind": "prop",
+   "body": [
+    133,
+    14
+   ]
+  },
+  "ad_coffeemachine": {
+   "file": "objects/ad_coffeemachine.png",
+   "w": 56,
+   "h": 77,
+   "kind": "prop",
+   "body": [
+    50,
+    10
+   ]
+  },
+  "ad_water": {
+   "file": "objects/ad_water.png",
+   "w": 36,
+   "h": 96,
+   "kind": "prop",
+   "body": [
+    29,
+    8
+   ]
+  },
+  "ad_trophies": {
+   "file": "objects/ad_trophies.png",
+   "w": 112,
+   "h": 93,
+   "kind": "prop",
+   "body": [
+    106,
+    14
+   ]
+  },
+  "ad_plant": {
+   "file": "objects/ad_plant.png",
+   "w": 52,
+   "h": 61,
+   "kind": "prop",
+   "body": [
+    26,
+    8
+   ]
+  },
+  "ad_plant2": {
+   "file": "objects/ad_plant2.png",
+   "w": 52,
+   "h": 63,
+   "kind": "prop",
+   "body": [
+    26,
+    8
+   ]
+  },
+  "ad_lamp2": {
+   "file": "objects/ad_lamp2.png",
+   "w": 28,
+   "h": 88,
+   "kind": "prop",
+   "body": [
+    11,
+    8
+   ]
+  },
+  "ad_lamp3": {
+   "file": "objects/ad_lamp3.png",
+   "w": 58,
+   "h": 84,
+   "kind": "prop",
+   "body": [
+    17,
+    8
+   ]
+  },
+  "ad_vault_door": {
+   "file": "objects/ad_vault_door.png",
+   "w": 96,
+   "h": 60,
+   "kind": "decal"
+  },
+  "ad_camera": {
+   "file": "objects/ad_camera.png",
+   "w": 34,
+   "h": 33,
+   "kind": "decal"
+  },
+  "ad_monitors": {
+   "file": "objects/ad_monitors.png",
+   "w": 72,
+   "h": 61,
+   "kind": "prop",
+   "body": [
+    58,
+    10
+   ]
+  },
+  "ad_planter": {
+   "file": "objects/ad_planter.png",
+   "w": 130,
+   "h": 61,
+   "kind": "prop",
+   "body": [
+    124,
+    12
+   ]
+  },
+  "hall_events_front": {
+   "file": "objects/hall_events_front.png",
+   "w": 300,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    300,
+    16
+   ]
+  },
+  "hall_admin_front": {
+   "file": "objects/hall_admin_front.png",
+   "w": 300,
+   "h": 56,
+   "kind": "prop",
+   "body": [
+    300,
+    16
+   ]
+  },
+  "hall_flag": {
+   "file": "objects/hall_flag.png",
+   "w": 44,
+   "h": 53,
+   "kind": "decal"
+  },
+  "hall_topiary": {
+   "file": "objects/hall_topiary.png",
+   "w": 40,
+   "h": 59,
+   "kind": "prop",
+   "body": [
+    24,
+    8
+   ]
+  },
+  "hall_rope": {
+   "file": "objects/hall_rope.png",
+   "w": 46,
+   "h": 31,
+   "kind": "prop",
+   "body": [
+    37,
+    6
+   ]
+  },
+  "hall_carpet": {
+   "file": "objects/hall_carpet.png",
+   "w": 200,
+   "h": 42,
+   "kind": "decal"
+  },
+  "hall_floodlight": {
+   "file": "objects/hall_floodlight.png",
+   "w": 40,
+   "h": 49,
+   "kind": "prop",
+   "body": [
+    20,
+    8
+   ]
   }
  },
  "building": {

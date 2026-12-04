@@ -6,6 +6,7 @@ import { ensureHousing } from "./housing";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
 import { ensureHalls } from "./halls";
+import { refreshHallArt } from "./hallart";
 
 const T = 48;
 const M = 3;           // outer margin (tiles)
@@ -570,5 +571,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   ensureCombatZone(map);       // the walled wasteland where the street fighters live
   ensureSafehouses(map, meta);
   ensureHalls(map, meta);       // Admin House + Events Hall near the plaza
+  refreshHallArt(map, meta);    // their art, and the art of the five gang bases
   return map;
 }

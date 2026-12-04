@@ -21,3 +21,4 @@ export * from "./combat";
 
 export * from "./safehouses";
 export * from "./halls";
+export * from "./hallart";
