@@ -8,7 +8,7 @@ type Players = Extract<ServerMsg, { t: "adminplayers" }>["list"];
 
 const TABS: [string, string, string][] = [
   ["self", "⚡", "Powers"], ["go", "🧭", "Travel"], ["players", "👥", "Players"],
-  ["fight", "⚔️", "Fights"], ["city", "🏙️", "City"],
+  ["fight", "⚔️", "Fights"], ["bases", "🚩", "Bases"], ["event", "🎉", "Events"], ["server", "🖥️", "Server"], ["city", "🏙️", "City"],
 ];
 
 export class AdminPanel {
@@ -104,6 +104,8 @@ export class AdminPanel {
         this.section("Size", [["Tiny", 0.4], ["Small", 0.55], ["Normal", 0.72], ["Big", 1.2], ["Huge", 1.8], ["Giant", 2.2]]
           .map(([l, n]) => this.chip(String(l), `/size ${n}`, Math.abs(s.scale - (n as number)) < 0.02))),
         this.section("Cash", [100, 1000, 10000, 100000, 1000000].map(money).concat(this.chip("Empty", "/setmoney 0", false, "danger"))),
+        this.section("My title", [this.tile("⭐", "Poner Manager", "/title manager"), this.tile("✖️", "Quitar Manager", "/title off")], "admin-tiles"),
+        this.section("Level", [100, 500, 2000, 10000].map((n) => this.chip(`+${n} XP`, `/xp ${n}`))),
         this.section("Reset", [this.chip("Back to normal", "/normal", false, "danger")]));
     } else if (this.tab === "go") {
       out.push(
@@ -122,8 +124,33 @@ export class AdminPanel {
         this.section("Spawn next to me", [
           this.tile("🥊", "Thug", "/mob thug"), this.tile("🏏", "Enforcer", "/mob enforcer"), this.tile("👑", "Boss", "/mob boss"),
           this.tile("🥊", "5 Thugs", "/mob thug 5")], "admin-tiles"),
+        this.section("Set a player's number", [
+          this.input("name kills 100", "Kills", (v) => `/set ${v.replace(/^(\S+)\s+(?:kills\s+)?/, "$1 kills ")}`),
+          this.input("name deaths 0", "Deaths", (v) => `/set ${v.replace(/^(\S+)\s+(?:deaths\s+)?/, "$1 deaths ")}`),
+          this.input("name npckills 50", "NPC kills", (v) => `/set ${v.replace(/^(\S+)\s+(?:npckills\s+)?/, "$1 npckills ")}`),
+          this.input("name 3  (stars)", "Wanted", (v) => `/set ${v.replace(/^(\S+)\s+/, "$1 stars ")}`)], "admin-col"),
         this.section("My stats", [this.chip("NPC kills: 0", "/npckills 0", false, "danger"), this.chip("NPC kills: 100", "/npckills 100")]),
         this.section("Gear", [this.chip("All weapons", "/arms"), this.chip("Infinite ammo", "/ammo", !!s.infAmmo), this.chip("Heal me", "/heal")]));
+    } else if (this.tab === "bases") {
+      out.push(
+        this.section("Overview", [this.tile("📋", "List bases + hours", "/turf list"), this.tile("🧹", "Free every base", "/turf reset", false, "danger")], "admin-tiles"),
+        this.section("Give a base to a gang", [this.input("TAG zone  (e.g. LAW Eastside)", "Give", (v) => `/turf owner ${v}`), this.input("zone  (e.g. Skatepark)", "Free it", (v) => `/turf free ${v}`)], "admin-col"),
+        this.section("Hold hours of a gang", [this.input("TAG base 12   (or turf)", "Set hours", (v) => `/turf hours ${v}`)], "admin-col"),
+        this.section("Safe HP", [this.input("25 Eastside", "Set HP", (v) => `/turf hp ${v}`)], "admin-col"));
+    } else if (this.tab === "event") {
+      out.push(
+        this.section("Events Hall", [this.tile("🎉", "Go to the hall", "/goto Events Hall"), this.tile("🧲", "Pull everyone in", "/event pull"), this.tile("🏁", "End event", "/event close", false, "danger"), this.tile("🏠", "Admin House", "/goto Admin House")], "admin-tiles"),
+        this.section("Announce an event", [this.input("Title (e.g. Hide and seek)", "Open", (v) => `/event open ${v}`)], "admin-col"),
+        this.section("Give a prize", [this.input("name 500", "Prize", (v) => `/event prize ${v}`)], "admin-col"),
+        this.section("Quick games", [this.tile("🏁", "Open street race", "/race"), this.tile("🚨", "Gang raid", "/raid")], "admin-tiles"));
+    } else if (this.tab === "server") {
+      out.push(
+        this.section("Status", [this.tile("📈", "Server stats", "/stats"), this.tile("👥", "Players list", () => { this.tab = "players"; this.run("/players"); this.render(); }), this.tile("📍", "Where am I?", "/where")], "admin-tiles"),
+        this.section("Moderation", [
+          this.input("name [minutes]", "Mute", (v) => `/mute ${v}`), this.input("name", "Unmute", (v) => `/unmute ${v}`),
+          this.input("name [seconds]", "Freeze", (v) => `/freeze ${v}`), this.input("name", "Unfreeze", (v) => `/unfreeze ${v}`),
+          this.input("name [minutes]", "Ban", (v) => `/ban ${v}`), this.input("name", "Unban", (v) => `/unban ${v}`)], "admin-col"),
+        this.section("Give", [this.input("name weapon|all", "Weapon", (v) => `/giveweapon ${v}`), this.input("name car_id", "Car", (v) => { const [n, c] = v.split(/\s+/); return `/givecar ${c ?? ""} ${n}`; })], "admin-col"));
     } else {
       out.push(
         this.section("Announcement", [this.input("Message for everyone", "Send", (v) => `/announce ${v}`)], "admin-col"),
@@ -146,7 +173,8 @@ export class AdminPanel {
       const acts = document.createElement("div"); acts.className = "admin-chips";
       const n = p.name;
       acts.append(this.chip("Go to", `/tpto ${n}`), this.chip("Bring", `/bring ${n}`), this.chip("Heal", `/heal ${n}`), this.chip("+$1000", `/give ${n} 1000`),
-        this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"));
+        this.chip("Manager", `/title ${n} manager`), this.chip("Freeze 15s", `/freeze ${n} 15`), this.chip("Mute 10m", `/mute ${n} 10`),
+        this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"), this.chip("Ban 1h", `/ban ${n} 60`, false, "danger"));
       const head = document.createElement("div"); head.className = "admin-phead"; head.append(name, info); row.append(head, acts); list.append(row);
     }
   }

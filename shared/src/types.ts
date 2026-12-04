@@ -35,6 +35,8 @@ export interface Door {
   /** where the player appears (px, feet) */
   to: { x: number; y: number; dir: Dir };
   label: string;
+  /** only admins may use it (checked on the server) */
+  admin?: boolean;
 }
 
 export interface Zone extends Rect { name: string; safe?: boolean }

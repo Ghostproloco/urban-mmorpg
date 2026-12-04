@@ -8,7 +8,11 @@ import { WorldScene } from "./scenes/WorldScene";
 import { serverBase } from "./net/Net";
 import { session } from "./session";
 import { isTouchDevice, tagDevice } from "./device";
+import { initI18n } from "./i18n";
+import { applyTouchPrefs, loadSettings } from "./ui/Menu";
 
+initI18n();                    // Spanish / English / Portuguese / French (Menu > Settings)
+applyTouchPrefs(loadSettings());
 const { http, ws } = serverBase();
 session.httpUrl = http;
 session.wsUrl = ws;

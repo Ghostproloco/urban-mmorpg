@@ -3,7 +3,7 @@ import {
   CollisionWorld, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, runSpeed, aimRoot, levelOfInv,
+  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, plantFactor, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -50,6 +50,7 @@ export class WorldScene extends Phaser.Scene {
   private lastAttack = 0;
   private wantedStars = 0;
   private nextCopShout = 0;
+  private plantF = 0;
   private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
   private predicted = false;
   private shopWin!: ShopWindow;
@@ -678,14 +679,14 @@ export class WorldScene extends Phaser.Scene {
     if (this.dead) anim = "dead";
     else {
       const planted = !this.carRole && Date.now() < this.rootUntil;
-      if (planted && (v.x || v.y)) {      // turn on the spot
+      if (planted && this.plantF === 0 && (v.x || v.y)) {      // heavy weapon: turn on the spot
         if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
       } else if ((v.x || v.y) && this.carRole !== "passenger") {
         this.sitting = false;
         const run = this.controls.running();
         const swim = !this.carRole && this.world.isWater(p.x, p.y);
-        const speed = this.carRole === "driver" ? this.carSpeed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1);
+        const speed = (planted ? this.plantF : 1) * (this.carRole === "driver" ? this.carSpeed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1));
         const next = this.admin && this.adminPowers.noclip
           ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
@@ -704,7 +705,7 @@ export class WorldScene extends Phaser.Scene {
         const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= w.cooldown && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
-        if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
+        if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.plantF = plantFactor(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms
         if (this.net.online) this.net.send({ t: "attack", dir });
         if (w.kind === "gun" && this.ammo <= 0 && now >= this.reloadUntil && now - this.lastEmpty > 450) { this.lastEmpty = now; this.audio.empty(); }
         }
@@ -725,7 +726,7 @@ export class WorldScene extends Phaser.Scene {
     const depot=recyclingPoint(this.map);
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
-    const prompt = this.carRole ? "Get out of the car" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
@@ -871,19 +872,16 @@ export class WorldScene extends Phaser.Scene {
   private drawRace() {
     for (const o of this.raceGfx) o.destroy();
     this.raceGfx = [];
-    const m = this.raceMsg; let hud = document.getElementById("racehud");
-    if (!hud) { hud = document.createElement("div"); hud.id = "racehud"; document.body.append(hud); }
-    if (!m || m.state === "idle" || !m.start) { hud.hidden = true; return; }
-    const ring = (x: number, y: number, color: number, label: string) => {
+    document.getElementById("racehud")?.remove();                // no text on screen: only the rings in the world
+    const m = this.raceMsg;
+    if (!m || m.state === "idle" || !m.start) return;
+    const ring = (x: number, y: number, color: number) => {
       const c = this.add.circle(x, y, 110, color, 0.12).setStrokeStyle(4, color, 0.95).setDepth(y - 2);
-      const t = this.add.text(x, y - 130, label, { fontFamily: "Inter, sans-serif", fontSize: "13px", color: "#fff", backgroundColor: "#111c", padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(y + 500);
       this.tweens.add({ targets: c, scale: 1.12, yoyo: true, repeat: -1, duration: 600 });
-      this.raceGfx.push(c, t);
+      this.raceGfx.push(c);
     };
-    if (m.state === "open") ring(m.start.x, m.start.y, 0xffd166, `🏁 RACE START · drive in · ${m.racers} in`);
-    else if (m.checkpoints[m.next]) { const c = m.checkpoints[m.next]; ring(c.x, c.y, 0x70deba, `Checkpoint ${m.next + 1}/${m.checkpoints.length}`); }
-    hud.hidden = false;
-    hud.textContent = m.state === "open" ? `🏁 Race opens · ${m.racers} joined` : `🏁 Checkpoint ${m.next + 1}/${m.checkpoints.length}`;
+    if (m.state === "open") ring(m.start.x, m.start.y, 0xffd166);
+    else if (m.checkpoints[m.next]) { const c = m.checkpoints[m.next]; ring(c.x, c.y, 0x70deba); }
   }
   /** World art draws the safe; these are its authoritative owner label and health bar. */
   private drawTurfs() {

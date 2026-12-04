@@ -20,3 +20,4 @@ export * from "./skills";
 export * from "./combat";
 
 export * from "./safehouses";
+export * from "./halls";

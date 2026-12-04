@@ -3,6 +3,13 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-staff-halls-lang", date: "6 Dec 2026", title: "Casa de Eventos, Admin y más idiomas", items: [
+    "Idiomas: español, inglés, portugués y francés. Cámbialo en Menú > Configuración > Idioma.",
+    "Nueva CASA DE EVENTOS cerca de la plaza: los admins organizan concursos y reparten premios. También hay una CASA DE ADMINS (solo staff).",
+    "En los perfiles, los admins llevan ADMIN en rojo y el título MANAGER en dorado.",
+    "Botones táctiles: tamaño, transparencia y modo zurdo en Configuración. Ya no sale el aviso de salir del coche ni el texto de la carrera en pantalla.",
+    "Las armas rápidas (puños, cuchillo, subfusiles) solo te frenan un poco al atacar; las pesadas te plantan del todo.",
+  ] },
   { id: "2026-12-04-safehouse-bases", date: "4 Dec 2026", title: "Bases: conquista la caja fuerte", items: [
     "Cinco bases en Industrial, Eastside, Skatepark, Nightlife y Harbor Front. Busca sus entradas en el GPS del móvil; Eastside usa la entrada de Gang HQ.",
     "Entra con tu pandilla y ataca la caja fuerte con espada o disparos: tiene 50 HP y cada ataque que impacta quita 1. El último golpe conquista la base para tu pandilla y restaura la caja a 50 HP para defenderla.",

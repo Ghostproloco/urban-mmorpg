@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { ensureSafehouses, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { ensureSafehouses, ensureHalls, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -28,6 +28,7 @@ if (existsSync(MAP_FILE)) {  // new shops (Hat Shop, PK Rewards...) also reach m
 }
 const meta = JSON.parse(readFileSync(join(ROOT, "client/public/assets/world/world.json"), "utf8")) as WorldMeta;
 ensureSafehouses(map, meta);
+if (ensureHalls(map, meta)) console.log("map grew: Admin House and Events Hall added");
 const movedTrees=tidyStreetTrees(map,meta);
 if(movedTrees) console.log("Street trees repositioned:",movedTrees);
 const store = makeStore();
@@ -120,7 +121,11 @@ const server = createServer(async (req, res) => {
       let file = join(CLIENT_DIR, rel || "index.html");
       if (!file.startsWith(CLIENT_DIR)) { res.writeHead(403); return res.end(); }
       if (!existsSync(file) || statSync(file).isDirectory()) file = join(CLIENT_DIR, "index.html");
-      res.writeHead(200, { "Content-Type": MIME[extname(file)] ?? "application/octet-stream" });
+      // always revalidate (ETag): a phone must never keep an old sprite sheet next to a new characters.json
+      const st = statSync(file), etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+      const head = { "Content-Type": MIME[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-cache", ETag: etag, "Last-Modified": st.mtime.toUTCString() };
+      if (req.headers["if-none-match"] === etag) { res.writeHead(304, head); return res.end(); }
+      res.writeHead(200, head);
       return res.end(readFileSync(file));
     }
     json(res, 404, { error: "not found" });
@@ -172,6 +177,7 @@ wss.on("connection", (ws: WebSocket, req) => {
         player.money = START_MONEY;
       }
       clearTimeout(helloTimer);
+      if (game.isBanned(player.name)) { conn.send({ t: "error", code: "kicked", text: "You are banned for a while." }); ws.close(4005, "banned"); return; }
       game.join(player);
       return;
     }

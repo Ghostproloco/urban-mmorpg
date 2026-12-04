@@ -1049,3 +1049,71 @@ describe("player market", () => {
   });
 });
 
+
+describe("admin tools, staff titles, halls and planting", () => {
+  const mk2 = (admin: boolean, name: string) => {
+    const spawn = map.spawns[0], c = fakeConn();
+    const p = new Player(name, name, { head: "default", body: "default" }, c, spawn.x, spawn.y, null);
+    p.admin = admin; return { p, c };
+  };
+  const run = (g: Game, p: Player, text: string) => { p.lastChat = 0; p.tokens = 40; g.handle(p, { t: "chat", text }); };
+  const mkGame = () => new Game(map, meta, new FileStore("/tmp/urban-admin3.json"));
+
+  it("/set changes kills, deaths and stars for admins only", () => {
+    const g = mkGame(), A = mk2(true, "Boss"), B = mk2(false, "Vic");
+    g.join(A.p); g.join(B.p);
+    run(g, B.p, "/set Vic kills 99"); expect(B.p.kills).toBe(0);
+    run(g, A.p, "/set Vic kills 99"); run(g, A.p, "/set Vic deaths 7"); run(g, A.p, "/set Vic stars 3");
+    expect(B.p.kills).toBe(99); expect(B.p.deaths).toBe(7); expect(B.p.wanted).toBe(3);
+    run(g, A.p, "/set Vic kills -5"); expect(B.p.kills).toBe(99);              // invalid numbers are ignored
+    g.leave(A.p.id); g.leave(B.p.id);
+  });
+  it("Manager title and red ADMIN show in the profile; only admins can grant the title", async () => {
+    const g = mkGame(), A = mk2(true, "Boss"), B = mk2(false, "Vic");
+    g.join(A.p); g.join(B.p);
+    run(g, B.p, "/title Vic manager"); expect(B.p.inv.title_manager ?? 0).toBe(0);
+    run(g, A.p, "/title manager"); expect(A.p.inv.title_manager).toBe(1);
+    g.handle(A.p, { t: "profile", id: "Boss" });
+    await new Promise((r) => setTimeout(r, 5));
+    const pr = (A.c.got.find((x) => x.t === "profile") as Extract<ServerMsg, { t: "profile" }>).profile;
+    expect(pr.admin).toBe(true); expect(pr.title).toBe("Manager");
+    run(g, A.p, "/title off"); expect(A.p.inv.title_manager).toBe(0);
+    g.leave(A.p.id); g.leave(B.p.id);
+  });
+  it("mute, freeze, ban and base tools work", () => {
+    const g = mkGame(), A = mk2(true, "Boss"), B = mk2(false, "Vic");
+    g.join(A.p); g.join(B.p);
+    run(g, A.p, "/mute Vic 5"); expect(B.p.mutedUntil).toBeGreaterThan(Date.now());
+    run(g, B.p, "hola"); expect(B.c.got.some((m) => m.t === "notice" && /muted/.test(m.text))).toBe(true);
+    run(g, A.p, "/unmute Vic"); expect(B.p.mutedUntil).toBe(0);
+    run(g, A.p, "/freeze Vic 10"); expect(B.p.rootUntil).toBeGreaterThan(Date.now() + 5000);
+    run(g, A.p, "/unfreeze Vic"); expect(B.p.rootUntil).toBe(0);
+    run(g, A.p, "/turf hp 10 Skatepark"); expect(g.turf.health("Skatepark")).toBe(10);
+    run(g, A.p, "/turf reset"); expect(g.turf.health("Skatepark")).toBe(50);
+    run(g, A.p, "/turf list"); expect(A.c.got.some((m) => m.t === "notice" && /Skatepark: free/.test(m.text))).toBe(true);
+    run(g, A.p, "/ban Vic 30"); expect(g.isBanned("Vic")).toBe(true); expect(g.isBanned("Boss")).toBe(false);
+    g.leave(A.p.id);
+  });
+  it("the Admin House only opens for admins; the Events Hall is open and safe", () => {
+    const g = mkGame(), A = mk2(true, "Boss"), B = mk2(false, "Vic");
+    g.join(A.p); g.join(B.p);
+    const ad = g.map.doors.find((d) => d.id === "hall_admin_in")!, ev = g.map.doors.find((d) => d.id === "hall_events_in")!;
+    expect(ad.admin).toBe(true); expect(ev.admin).toBeFalsy();
+    for (const d of [ad, ev]) expect(g.world.playerBlocked(d.to.x, d.to.y)).toBe(false);
+    const stand = (p: Player, d: typeof ad) => { p.x = d.rect.x + d.rect.w / 2; p.y = d.rect.y + d.rect.h / 2; };
+    stand(B.p, ad); g.handle(B.p, { t: "door", id: ad.id });
+    expect(Math.hypot(B.p.x - ad.to.x, B.p.y - ad.to.y)).toBeGreaterThan(50);       // refused
+    stand(A.p, ad); g.handle(A.p, { t: "door", id: ad.id });
+    expect(Math.hypot(A.p.x - ad.to.x, A.p.y - ad.to.y)).toBeLessThan(5);          // admin gets in
+    stand(B.p, ev); g.handle(B.p, { t: "door", id: ev.id });
+    expect(Math.hypot(B.p.x - ev.to.x, B.p.y - ev.to.y)).toBeLessThan(5);
+    expect(g.inSafeZone(ev.to.x, ev.to.y)).toBe(true);
+    run(g, A.p, "/event prize Vic 500"); expect(B.p.money).toBeGreaterThanOrEqual(500);
+    g.leave(A.p.id); g.leave(B.p.id);
+  });
+  it("quick weapons only slow you down while planted; heavy ones stop you", async () => {
+    const { plantFactor } = await import("../shared/src");
+    expect(plantFactor("fists")).toBeGreaterThan(0); expect(plantFactor("smg")).toBeGreaterThan(0);
+    expect(plantFactor("shotgun")).toBe(0); expect(plantFactor("hunter")).toBe(0);
+  });
+});

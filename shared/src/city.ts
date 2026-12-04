@@ -5,6 +5,7 @@ import type { Building, Dir, MapData, Placed, WorldMeta, Zone } from "./types";
 import { ensureHousing } from "./housing";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
+import { ensureHalls } from "./halls";
 
 const T = 48;
 const M = 3;           // outer margin (tiles)
@@ -568,5 +569,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   ensureHousing(map);          // player-home plots on the far side of the map
   ensureCombatZone(map);       // the walled wasteland where the street fighters live
   ensureSafehouses(map, meta);
+  ensureHalls(map, meta);       // Admin House + Events Hall near the plaza
   return map;
 }

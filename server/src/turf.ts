@@ -92,6 +92,38 @@ export class TurfWorld {
   }
   message() { return { t: "turfs" as const, list: this.list(), ranking: this.ranking() }; }
 
+  // ---- admin tools (the permission check is in Game.command)
+  zoneNamed(q: string) { this.setup(); const s = q.toLowerCase(); return [...this.points.keys()].find((z) => z.toLowerCase().startsWith(s)); }
+  gangByTag(tag: string): { id: string; tag: string } | null {
+    const t = tag.toLowerCase();
+    for (const [id, s] of Object.entries(this.stats)) if (s.tag.toLowerCase() === t) return { id, tag: s.tag };
+    for (const o of Object.values(this.owners)) if (o.tag.toLowerCase() === t) return { id: o.gangId, tag: o.tag };
+    for (const p of this.g.players.values()) if (p.gangId && p.tag?.toLowerCase() === t) return { id: p.gangId, tag: p.tag! };
+    return null;
+  }
+  /** give a district to a gang (tag) or free it (null) */
+  adminSetOwner(zone: string, gang: { id: string; tag: string } | null) {
+    this.hp[zone] = SAFE_HP;
+    if (zone === "Industrial Zone") this.g.setBaseOwner(gang);
+    else if (gang) this.owners[zone] = { gangId: gang.id, tag: gang.tag }; else delete this.owners[zone];
+    if (gang) this.noteBase(gang.id, gang.tag);
+    this.flush(); this.g.broadcast(this.message());
+  }
+  adminHealth(zone: string, hp: number) { this.hp[zone] = Math.max(1, Math.min(SAFE_HP, Math.round(hp))); this.flush(); this.g.broadcast(this.message()); }
+  /** set the held hours of a gang (base = Industrial base, turf = districts) */
+  adminHours(gang: { id: string; tag: string }, kind: "base" | "turf", hours: number) {
+    const s = this.stat(gang.id, gang.tag); const ms = Math.max(0, Math.round(hours * 3_600_000));
+    if (kind === "base") s.baseMs = ms; else s.turfMs = ms;
+    this.flush(); this.g.broadcast(this.message());
+  }
+  adminReset() { this.owners = {}; this.hp = {}; this.g.setBaseOwner(null); this.flush(); this.g.broadcast(this.message()); }
+  describe(): string[] {
+    this.setup();
+    const lines = [...this.points.keys()].map((z) => `${z}: ${(z === "Industrial Zone" ? this.g.baseOwnerTag() : this.owners[z]?.tag) || "free"} (${this.health(z)}/${SAFE_HP})`);
+    const rk = this.ranking().slice(0, 5).map((r) => `[${r.tag}] base ${Math.round(r.baseMs / 360000) / 10}h · turf ${Math.round(r.turfMs / 360000) / 10}h`);
+    return [...lines, ...rk];
+  }
+
   /** every second */
   tick() {
     this.setup();

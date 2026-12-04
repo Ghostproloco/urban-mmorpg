@@ -70,6 +70,9 @@ export const ROOT_MS: Record<string, number> = {
   tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
 };
 export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
+/** how fast you can still walk while planted: quick weapons (fists, knife, SMGs...) only slow you down so mashing the
+ *  attack button does not stutter; heavy ones plant you completely */
+export const plantFactor = (id: string) => rootMs(id) <= 150 ? 0.4 : 0;
 
 /** rate of fire in rounds (or swings) per minute, from the cooldown the server enforces */
 export const rpm = (w: WeaponDef) => Math.round(60000 / w.cooldown);

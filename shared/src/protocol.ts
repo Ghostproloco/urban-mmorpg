@@ -9,6 +9,8 @@ export interface PlayerProfile {
   id: string; name: string; look: Appearance; tag?: string; online: boolean;
   kills: number; deaths: number; playSeconds: number; joined: number; guest: boolean; status?: string; npcKills?: number;
   hp?: number; maxHp?: number; money?: number; weapon?: string; level?: number;
+  /** server admin (shown in red) and an optional staff title such as "Manager" (shown in gold) */
+  admin?: boolean; title?: string;
 }
 
 export type ClientMsg =

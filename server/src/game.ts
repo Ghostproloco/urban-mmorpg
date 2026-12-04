@@ -8,7 +8,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -37,12 +37,14 @@ export class Player {
   tokens = 40;              // rate-limit bucket (messages)
   strikes = 0;              // anti-cheat corrections
   admin = false;
+  mutedUntil = 0;
   status = "";
   npcKills = 0;
   driveAcc = 0;
   wanted = 0;
   wantedUntil = 0;
-  rootUntil = 0;          // planted after a shot or swing: cannot walk until then
+  rootUntil = 0;          // planted after a shot or swing: cannot walk (or only slowly, see plantFactor) until then
+  plantFactor = 0;
   /** owner id of the car this player is sitting in */
   carOf: string | null = null;
   sawMobs = false;
@@ -286,7 +288,8 @@ export class Game {
     const dt = now - p.lastMoveAt;
     const role = this.cars.role(p);
     if (role === "passenger") return;                       // passengers just ride along
-    if (!role && now < p.rootUntil - 120 && !(p.admin && p.noclip)) {   // planted after firing (120 ms of grace for lag): turning is allowed, walking is not
+    const planted = !role && now < p.rootUntil - 200 && !(p.admin && p.noclip);          // 200 ms of grace for lag and jitter
+    if (planted && p.plantFactor === 0) {                                                // planted after firing: turning is allowed, walking is not
       if (DIRS.includes(m.dir)) p.dir = m.dir;
       if (Math.hypot(m.x - p.x, m.y - p.y) > 3) p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
       p.lastMoveAt = now; return;
@@ -295,7 +298,8 @@ export class Game {
     if (role === "driver" && this.world.isWater(m.x, m.y)) {        // cars do not go into the sea
       p.lastMoveAt = now; p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq }); return;
     }
-    const boost = swimming ? SWIM_SPEED : role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv);
+    const slow = planted ? p.plantFactor : 1;
+    const boost = slow * (swimming ? SWIM_SPEED : role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv));
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
       : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
@@ -320,6 +324,7 @@ export class Game {
     if (now - p.lastChat < (p.admin && isCmd ? 60 : 800)) return;     // admin panel buttons may be pressed quickly
     p.lastChat = now;
     if (isCmd) return this.command(p, text.slice(1).trim().split(/\s+/));
+    if (now < p.mutedUntil) return p.conn.send({ t: "notice", text: "You are muted." });
     const clean = filterChat(text.slice(0, CHAT_MAX).replace(/[\u0000-\u001f]/g, "").trim());
     if (!clean) return;
     const msg: ServerMsg = { t: "chat", from: p.id, name: p.name, text: clean };
@@ -383,7 +388,7 @@ export class Game {
       case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
       case "arms": p.weapons = Object.keys(WEAPONS); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
       case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
-      case "givecar": { const id = a ?? "hatch"; if (!carModel(id)) return say("Models: " + CAR_MODELS.map((c) => c.id).join(", ")); p.inv[`car_${id}`] = 1; this.wallet(p); this.save(p); this.cars.seat(p); say(`You own the ${id} now.`); break; }
+      case "givecar": { const id = a ?? "hatch"; if (!carModel(id)) return say("Models: " + CAR_MODELS.map((c) => c.id).join(", ")); const o = byName(b) ?? p; o.inv[`car_${id}`] = 1; this.wallet(o); this.save(o); this.cars.seat(o); say(`${o.name} owns the ${id} now.`); break; }
       case "heal": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); if (o !== p) say(`Healed ${o.name}.`); break; }
       case "revive": { const o = byName(a) ?? p; if (!o.deadUntil) return say("Not knocked out."); o.deadUntil = 0; o.hp = MAX_HP; const s = this.spawnPoint(); o.x = s.x; o.y = s.y; this.broadcastNear(o.x, o.y, { t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); break; }
       case "bringall": { let n = 0; for (const o of this.players.values()) { if (o === p || o.deadUntil) continue; const f = free(p.x + (Math.random() - .5) * 120, p.y + 40 + Math.random() * 60); if (!f) continue; o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); n++; } say(`Brought ${n} players.`); break; }
@@ -410,6 +415,70 @@ export class Game {
       case "kick": { const o = byName(a); if (!o || o === p) return say("Player not found."); o.conn.send({ t: "error", code: "kicked", text: "You were removed by an admin." }); o.conn.close(4005, "kicked"); break; }
       case "announce": { const text = args.slice(1).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 120); if (!text) return say("Usage: /announce text"); this.broadcast({ t: "notice", text: `📢 ${text}` }); break; }
       case "trash": { const n = Math.min(40, Math.max(1, Number(a) || 10)); for (let i = 0; i < n; i++) this.spawnTrash(); say(`Spawned up to ${n} trash pickups.`); break; }
+      case "set": {                         // /set <player> kills|deaths|npckills|money|xp|hp|wanted <n>
+        const o = byName(a), field = (args[2] ?? "").toLowerCase(), n = Number(args[3]);
+        if (!o || !Number.isInteger(n) || n < 0 || n > 1e9) return say("Usage: /set <player> kills|deaths|npckills|money|xp|hp|stars <number>");
+        if (field === "kills") o.kills = n; else if (field === "deaths") o.deaths = n; else if (field === "npckills") o.npcKills = n;
+        else if (field === "money") o.money = n;
+        else if (field === "xp") { o.inv.xp = n; o.conn.send({ t: "notice", text: "An admin set your XP." }); }
+        else if (field === "hp") { o.hp = Math.max(1, Math.min(MAX_HP, n)); o.conn.send({ t: "hp", hp: o.hp }); }
+        else if (field === "stars") { o.wanted = Math.min(5, n); o.wantedUntil = o.wanted ? Date.now() + 60_000 : 0; o.conn.send({ t: "wanted", stars: o.wanted }); }
+        else return say("Fields: kills deaths npckills money xp hp stars");
+        this.wallet(o); this.save(o); say(`${o.name}: ${field} = ${n}`); break;
+      }
+      case "mute": { const o = byName(a); if (!o || o === p) return say("Usage: /mute <player> [minutes]"); const m = Math.min(1440, Math.max(1, Number(b) || 10)); o.mutedUntil = Date.now() + m * 60_000; o.conn.send({ t: "notice", text: `You were muted for ${m} min.` }); say(`${o.name} muted ${m} min.`); break; }
+      case "unmute": { const o = byName(a); if (!o) return say("Player not found."); o.mutedUntil = 0; o.conn.send({ t: "notice", text: "You can chat again." }); say(`${o.name} unmuted.`); break; }
+      case "freeze": { const o = byName(a); if (!o) return say("Usage: /freeze <player> [seconds]"); const s = Math.min(300, Math.max(1, Number(b) || 15)); o.rootUntil = Date.now() + s * 1000; o.conn.send({ t: "notice", text: `You were frozen for ${s}s.` }); say(`${o.name} frozen ${s}s.`); break; }
+      case "unfreeze": { const o = byName(a); if (!o) return say("Player not found."); o.rootUntil = 0; say(`${o.name} can move.`); break; }
+      case "ban": {
+        const o = byName(a); if (!o || o === p || o.admin) return say("Usage: /ban <player> [minutes]  (not admins)");
+        const m = Math.min(10080, Math.max(1, Number(b) || 60)); this.banned.set(o.name.toLowerCase(), Date.now() + m * 60_000);
+        o.conn.send({ t: "error", code: "kicked", text: `You were banned for ${m} min.` }); o.conn.close(4005, "banned"); say(`${o.name} banned ${m} min (until the server restarts).`); break;
+      }
+      case "unban": { if (a) this.banned.delete(a.toLowerCase()); say(`Unbanned ${a}.`); break; }
+      case "giveweapon": {
+        const o = byName(a) ?? p, id = (byName(a) ? b : a) ?? "";
+        if (id === "all") o.weapons = Object.keys(WEAPONS); else if (WEAPONS[id]) { if (!o.weapons.includes(id)) o.weapons.push(id); } else return say("Usage: /giveweapon [player] <weapon|all>");
+        this.arsenal(o); this.save(o); say(`${o.name} now has ${id}.`); break;
+      }
+      case "title": {                       // /title <player> manager|off : the gold Manager badge in the profile
+        const o = byName(a) ?? p, v = ((byName(a) ? b : a) ?? "").toLowerCase();
+        if (v !== "manager" && v !== "off") return say("Usage: /title [player] manager|off");
+        o.inv.title_manager = v === "manager" ? 1 : 0; this.wallet(o); this.save(o); say(`${o.name}: title ${v === "manager" ? "Manager ON" : "OFF"}.`); break;
+      }
+      case "event": {                       // /event open <title> | pull | prize <player> <$> | close   (the Events Hall)
+        const sub = (a ?? "").toLowerCase(), hall = this.map.doors.find((d) => d.id === "hall_events_in");
+        if (sub === "open") {
+          const title = args.slice(2).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 80) || "Evento";
+          this.broadcast({ t: "notice", text: `🎉 EVENTO: ${title} · ¡Ven a la Casa de Eventos! (cerca de la plaza)` }); break;
+        }
+        if (sub === "pull") {
+          if (!hall) return say("There is no Events Hall on this map.");
+          let n = 0; for (const o of this.players.values()) { if (o.deadUntil || o.carOf) continue; o.x = hall.to.x + (Math.random() - .5) * 360; o.y = hall.to.y - Math.random() * 120; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: o.x, y: o.y, dir: "north" }); n++; }
+          say(`Pulled ${n} players into the Events Hall.`); break;
+        }
+        if (sub === "prize") {
+          const o = byName(b), n = Number(args[3]);
+          if (!o || !Number.isInteger(n) || n < 1 || n > 1_000_000) return say("Usage: /event prize <player> <amount>");
+          o.money += n; this.wallet(o, n); this.save(o); this.broadcast({ t: "notice", text: `🏆 ${o.name} gana $${n.toLocaleString("en-US")} en el evento.` }); break;
+        }
+        if (sub === "close") { this.broadcast({ t: "notice", text: "🎉 El evento ha terminado. ¡Gracias por participar!" }); break; }
+        say("Usage: /event open <title> | pull | prize <player> <amount> | close"); break;
+      }
+      case "stats": {
+        const mem = Math.round(process.memoryUsage().rss / 1048576), up = Math.round((Date.now() - this.startedAt) / 60000);
+        say(`Players ${this.players.size} · uptime ${Math.floor(up / 60)}h ${up % 60}m · RAM ${mem} MB · fighters ${this.mobs.count()} · cars ${this.cars.cars.size}`); break;
+      }
+      case "turf": {                        // /turf list | owner <TAG> <zone> | free <zone> | hours <TAG> base|turf <h> | hp <zone> <n> | reset
+        const sub = (a ?? "list").toLowerCase();
+        if (sub === "list") { for (const l of this.turf.describe()) say(l); break; }
+        if (sub === "reset") { this.turf.adminReset(); say("All bases freed."); break; }
+        if (sub === "hours") { const g = this.turf.gangByTag(args[2] ?? ""), kind = args[3], h = Number(args[4]); if (!g || (kind !== "base" && kind !== "turf") || !(h >= 0 && h <= 100000)) return say("Usage: /turf hours <TAG> base|turf <hours>"); this.turf.adminHours(g, kind, h); say(`[${g.tag}] ${kind} hours = ${h}.`); break; }
+        if (sub === "owner") { const g = this.turf.gangByTag(args[2] ?? ""), z = this.turf.zoneNamed(args.slice(3).join(" ")); if (!g || !z) return say("Usage: /turf owner <TAG> <zone>"); this.turf.adminSetOwner(z, g); say(`${z} → [${g.tag}]`); break; }
+        if (sub === "free") { const z = this.turf.zoneNamed(args.slice(2).join(" ")); if (!z) return say("Usage: /turf free <zone>"); this.turf.adminSetOwner(z, null); say(`${z} is free.`); break; }
+        if (sub === "hp") { const z = this.turf.zoneNamed(args.slice(3).join(" ")), n = Number(args[2]); if (!z || !Number.isFinite(n)) return say("Usage: /turf hp <1-50> <zone>"); this.turf.adminHealth(z, n); say(`${z} safe: ${this.turf.health(z)} HP.`); break; }
+        say("Usage: /turf list|owner|free|hours|hp|reset"); break;
+      }
       case "players": p.conn.send({ t: "adminplayers", list: [...this.players.values()].map((o) => ({ id: o.id, name: o.name, hp: o.hp, money: o.money, admin: o.admin, guest: !o.userId })) }); break;
       default: say("Use the ADMIN button for the full list of powers.");
     }
@@ -754,7 +823,7 @@ export class Game {
       const registered = target.userId ? await this.store.userById(target.userId) : null;
       if (!this.players.has(viewer.id) || !this.players.has(target.id)) return;
       viewer.conn.send({ t: "profile", profile: {
-        id: target.id, name: target.name, look: target.look, tag: target.tag, online: true,
+        id: target.id, name: target.name, look: target.look, tag: target.tag, online: true, admin: target.admin, title: target.inv.title_manager ? "Manager" : undefined,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
         level: levelOfInv(target.inv), joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
         hp: target.hp, maxHp: MAX_HP, weapon: target.equipped,
@@ -810,7 +879,7 @@ export class Game {
     if (w.kind === "gun" && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     if (dir) p.dir = dir;
     p.lastPunch = now;
-    if (!this.cars.role(p)) p.rootUntil = now + rootMs(w.id) * aimRoot(p.inv);
+    if (!this.cars.role(p)) { p.rootUntil = now + rootMs(w.id) * aimRoot(p.inv); p.plantFactor = plantFactor(w.id); }
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
     if (w.kind === "gun" && !p.infAmmo) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
@@ -946,6 +1015,7 @@ export class Game {
   private onDoor(p: Player, id: string) {
     const d = this.map.doors.find((x) => x.id === id);
     if (!d || p.deadUntil) return;
+    if (d.admin && !p.admin) return p.conn.send({ t: "notice", text: "Solo los admins pueden entrar aquí." });
     const r = d.rect, pad = 24;
     if (!pointInRect(p.x, p.y, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad })) return;
     let to = d.to;
@@ -966,6 +1036,15 @@ export class Game {
   }
 
   baseOwnerTag() { return this.baseTag; }
+  /** admin: hand the main base to a gang, or free it */
+  setBaseOwner(gang: { id: string; tag: string } | null) {
+    this.baseOwner = gang?.id ?? null; this.baseTag = gang?.tag ?? null;
+    void this.store.saveBase(gang ? { gangId: gang.id, tag: gang.tag } : null).catch((e) => console.error("save base", e));
+    this.broadcast(this.baseMessage());
+  }
+  private banned = new Map<string, number>();
+  isBanned(name: string) { const t = this.banned.get(name.toLowerCase()); if (!t) return false; if (t < Date.now()) { this.banned.delete(name.toLowerCase()); return false; } return true; }
+  private startedAt = Date.now();
   captureBase(p: Player) {
     if(!p.gangId)return;
     this.baseOwner=p.gangId; this.baseTag=p.tag??'Gang';

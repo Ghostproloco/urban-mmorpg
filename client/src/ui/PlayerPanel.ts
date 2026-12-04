@@ -70,6 +70,12 @@ export class PlayerPanel {
     this.backdrop.classList.toggle("profile-editing", this.editing);
     this.backdrop.querySelector(".profile-footer")?.remove();
     this.title.textContent = p.name + (p.tag ? ` [${p.tag}]` : "");
+    if (p.admin || p.title) {                                   // staff badges: ADMIN in red, MANAGER in gold
+      const badges = this.el("span", "staff-badges");
+      if (p.admin) badges.append(this.el("b", "staff-admin", "ADMIN"));
+      if (p.title) badges.append(this.el("b", "staff-title", p.title.toUpperCase()));
+      this.title.append(" ", badges);
+    }
     if (this.editing) { this.renderEdit(); return; }
     const mine = p.id === this.myId;
     const tabs = this.el("nav", "profile-tabs"); tabs.setAttribute("aria-label", "Secciones del perfil");

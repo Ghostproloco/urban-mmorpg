@@ -20,7 +20,7 @@
 .urban .mini-compass { display: none; }
 .urban #hud.map-open:not(.no-minimap) .zoom { display: flex; flex-direction: column; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: calc(max(var(--edge), env(safe-area-inset-right)) + 120px); gap: 4px; }
 .urban .zoom button { width: 30px; height: 30px; border: 1px solid var(--uc-line); border-radius: 6px; background: var(--uc-panel); color: white; font: 700 20px/1 system-ui; }
-.urban #joy { left: max(var(--edge), env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: var(--pad-size); height: var(--pad-size); transform: none; opacity: .76; border: 1px solid #a3bcc366; border-radius: 26%; background: #0c18245e; box-shadow: inset 0 0 0 8px #111f2a4d; }
+.urban #joy { left: max(var(--edge), env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: var(--pad-size); height: var(--pad-size); transform: scale(var(--pad-scale, 1)); transform-origin: bottom left; opacity: var(--pad-opacity, .76); border: 1px solid #a3bcc366; border-radius: 26%; background: #0c18245e; box-shadow: inset 0 0 0 8px #111f2a4d; }
 .urban #joy.on { border-color: #7ee4d0; background: #173a3d70; }
 .urban #joy-knob { left: calc(50% - 19px); top: calc(50% - 19px); width: 38px; height: 38px; border-radius: 35%; border: 1px solid #a8c1c78f; background: #80999c70; opacity: 1; }
 .urban .pad-arrow { width: 10px; height: 10px; border-width: 2px; }
@@ -28,7 +28,7 @@
 .urban .pad-arrow.south { bottom: 10px; left: calc(50% - 5px); }
 .urban .pad-arrow.west { left: 10px; top: calc(50% - 5px); }
 .urban .pad-arrow.east { right: 10px; top: calc(50% - 5px); }
-.urban #btns { right: max(var(--edge), env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: calc(var(--pad-size) + 56px); height: var(--pad-size); transform: none; }
+.urban #btns { right: max(var(--edge), env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: calc(var(--pad-size) + 56px); height: var(--pad-size); transform: scale(var(--pad-scale, 1)); transform-origin: bottom right; }
 .urban #btns #attack-pad { right: 0; bottom: 0; width: var(--pad-size); height: var(--pad-size); border-radius: 26%; border: 1px solid #b5cecc88; background: #142a326e; box-shadow: inset 0 0 0 8px #11232b50; opacity: .85; }
 .urban #btns #attack-pad.down { border-color: #ffcd7d; background: #473c2870; }
 .urban .attack-icon { inset: 30%; }
@@ -154,3 +154,6 @@ body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }
 .urban.compact-viewport .citizen-item { width: 65px; min-height: 40px; padding: 3px; gap: 2px; font-size: 10px; }
 .urban.compact-viewport .citizen-item img { width: 22px; height: 22px; }
 .urban.compact-viewport .citizen-presence, .urban.compact-viewport .citizen-status-button { display: none; }
+
+.urban.lefty #joy { left: auto; right: max(var(--edge), env(safe-area-inset-right)); transform-origin: bottom right; }
+.urban.lefty #btns { right: auto; left: max(var(--edge), env(safe-area-inset-left)); transform-origin: bottom left; }

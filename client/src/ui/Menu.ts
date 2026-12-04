@@ -11,13 +11,22 @@ function el(tag: string, cls = "", text = ""): HTMLElement {
   if (text) e.textContent = text;
   return e;
 }
+import { LANGS, getLang, setLang, type Lang } from "../i18n";
+
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
-export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean }
+export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean; padSize: number; padOpacity: number; lefty: boolean }
 type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
 
 const KEY = "urban.settings";
-const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true };
+const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true, padSize: 1, padOpacity: 1, lefty: false };
+
+/** touch controls: size (0 small, 1 normal, 2 large), opacity (0 faint .. 2 solid) and left-handed layout */
+export function applyTouchPrefs(s: Settings) {
+  const r = document.documentElement.style, size = [0.82, 1, 1.22][s.padSize] ?? 1, op = [0.45, 0.76, 1][s.padOpacity] ?? 0.76;
+  r.setProperty("--pad-scale", String(size)); r.setProperty("--pad-opacity", String(op));
+  document.body.classList.toggle("lefty", !!s.lefty);
+}
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULTS }; }
@@ -504,6 +513,10 @@ export class Menu {
       const row = (k: keyof Settings, label: string, icon: string) =>
         `<label class="set"><span>${ic(icon)}${label}</span><input type="checkbox" data-k="${k}" ${this.settings[k] ? "checked" : ""}/><i></i></label>`;
       this.body.innerHTML = `${row("names", "Show player names", "user")}${row("minimap", "Show minimap", "map")}${row("chat", "Show chat", "bell")}${row("night", "Day / night lighting", "lamp")}${row("sound", "Sound effects & ambience", "bell")}
+        <label class="set"><span>${ic("user")}Idioma</span><select data-lang>${LANGS.map(([c, n]) => `<option value="${c}" ${c === getLang() ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="set"><span>${ic("energy")}Tamaño de los botones</span><select data-pad="padSize">${["S", "M", "L"].map((n, i) => `<option value="${i}" ${this.settings.padSize === i ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="set"><span>${ic("energy")}Transparencia de los botones</span><select data-pad="padOpacity">${["−", "·", "+"].map((n, i) => `<option value="${i}" ${this.settings.padOpacity === i ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="set"><span>${ic("energy")}Modo zurdo (botones al revés)</span><input type="checkbox" data-k="lefty" ${this.settings.lefty ? "checked" : ""}/><i></i></label>
         <details class="controls"><summary>${ic("energy")}Controls</summary>
         <table class="keys">
           <tr><td>Move</td><td><kbd>WASD</kbd> / arrows · joystick</td></tr>
@@ -522,8 +535,15 @@ export class Menu {
       this.body.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((c) => c.addEventListener("change", () => {
         this.settings = { ...this.settings, [c.dataset.k!]: c.checked };
         try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* ignore */ }
+        applyTouchPrefs(this.settings);
         this.onSettings(this.settings);
       }));
+      this.body.querySelectorAll<HTMLSelectElement>("select[data-pad]").forEach((c) => c.addEventListener("change", () => {
+        this.settings = { ...this.settings, [c.dataset.pad!]: Number(c.value) };
+        try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* ignore */ }
+        applyTouchPrefs(this.settings);
+      }));
+      this.body.querySelector<HTMLSelectElement>("select[data-lang]")!.addEventListener("change", (e) => setLang((e.target as HTMLSelectElement).value as Lang));
       this.body.querySelector(".logout")!.addEventListener("click", () => this.onLogout());
       this.body.querySelector(".howto")!.addEventListener("click", () => { this.toggle(false); showHelp(); });
     }

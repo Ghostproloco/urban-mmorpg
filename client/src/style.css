@@ -635,6 +635,10 @@ body.admin-open #touch { display: none; } .admin-rail button { padding: 6px 2px;
 @keyframes wantedPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 .holds { margin-top: 10px; }
 .holds .lb li { flex-wrap: wrap; }
+.staff-badges { display: inline-flex; gap: 4px; vertical-align: middle; }
+.staff-badges b { font: 900 11px/1 Inter, sans-serif; letter-spacing: .08em; padding: 3px 6px; border-radius: 5px; }
+.staff-admin { color: #ff4d4d; background: #3a0d0d; border: 1px solid #ff4d4d; }
+.staff-title { color: #ffd166; background: #3a2b05; border: 1px solid #ffd166; }
 #racehud { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 4px 12px; border-radius: 999px; font: 800 12px/1 Inter, sans-serif; color: #fff; background: #1c2536ee; border: 2px solid #ffd166; pointer-events: none; }
 #racehud[hidden] { display: none; }
 .profile-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 4px; }
@@ -708,6 +712,12 @@ body.desktop .hud-tools { top: 50px; }
   #btns .b-run { right: 64px; bottom: 148px; }
 }
 body.desktop .weapon-dock { top: 14px; right: 190px; flex-direction: row; }
+/* touch-control preferences (Menu > Settings): size, opacity and left-handed layout */
+#joy { transform: scale(var(--pad-scale, 1)); transform-origin: bottom left; }
+#btns { transform: scale(var(--pad-scale, 1)); transform-origin: bottom right; }
+body.lefty #joy { left: auto; right: max(var(--edge, 12px), env(safe-area-inset-right)); transform-origin: bottom right; }
+body.lefty #btns { right: auto; left: max(var(--edge, 12px), env(safe-area-inset-left)); transform-origin: bottom left; }
+select[data-lang], select[data-pad] { background: #172433; color: #fff; border: 1px solid #455867; border-radius: 8px; padding: 6px 8px; font: 700 13px Inter, sans-serif; }
 
 /* Full-screen city profile and phone: the live city remains visible behind them. */
 .city-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px max(18px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: #20232bd9; border-top: 1px solid #ffffff12; }
