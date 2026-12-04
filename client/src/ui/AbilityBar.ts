@@ -1,7 +1,7 @@
 import { WEAPONS } from "@urban/shared";
 
 /** glow colour of each limited weapon's buttons */
-const COLOUR: Record<string, string> = { tempest: "#35c8ff", eclipse: "#c867ff" };
+const COLOUR: Record<string, string> = { tempest: "#35c8ff", eclipse: "#c867ff", nocturna: "#ff2f56" };
 
 interface Btn { count: number; el: HTMLButtonElement; secs: HTMLElement; id: string; activeUntil: number; readyAt: number; total: number; state: string }
 
@@ -50,6 +50,12 @@ export class AbilityBar {
     const now = Date.now();
     b.activeUntil = now + active; b.readyAt = now + ready; b.total = Math.max(1, ready - active);
     b.el.classList.add("flash"); setTimeout(() => b.el.classList.remove("flash"), 260);
+  }
+  /** a stance button (Colmillos, Silenciador, Francotirador): lit while it is on */
+  setOn(id: string, on: boolean) {
+    const b = this.btns.find((x) => x.id === id); if (!b) return;
+    b.el.classList.toggle("on", on);
+    const img = b.el.querySelector("img"); if (img) img.src = `assets/weapons/ab_${this.weapon}_${id}${on ? "_on" : ""}.png`;
   }
   /** remaining charges shown on a button while it is active (Corte Lunar) */
   setCount(id: string, n: number) { const b = this.btns.find((x) => x.id === id); if (b) b.count = n; }

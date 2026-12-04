@@ -9,7 +9,8 @@ const SAMPLES = ["shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "s
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
   "voice_wanted_1", "voice_wanted_2", "voice_wanted_3", "voice_wanted_4", "voice_wanted_5", "voice_wanted_clear", "voice_cop_1", "voice_cop_2", "voice_cop_3", "voice_cop_4",
-  "voice_race_open", "voice_race_win", "voice_raid", "shot_tempest", "tempest_overcharge", "tempest_thunder", "tempest_arc", "tempest_shock", "tempest_ready", "tempest_beam", "eclipse_slash", "eclipse_dash", "eclipse_wave", "eclipse_show", "eclipse_burst"];
+  "voice_race_open", "voice_race_win", "voice_raid", "shot_tempest", "tempest_overcharge", "tempest_thunder", "tempest_arc", "tempest_shock", "tempest_ready", "tempest_beam", "eclipse_slash", "eclipse_dash", "eclipse_wave", "eclipse_show", "eclipse_burst",
+  "shot_nocturna", "shot_nocturna_fangs", "nocturna_silent", "nocturna_pistols", "nocturna_silencer", "nocturna_prone", "nocturna_bite", "nocturna_bitehit", "nocturna_heartbeat", "nocturna_wake"];
 interface SampleEngine { a: AudioBufferSourceNode; b: AudioBufferSourceNode; ga: GainNode; gb: GainNode; key: string }
 
 /** Game SFX: recorded samples when they are loaded, otherwise synthesised locally with Web Audio. */
@@ -215,6 +216,15 @@ export class GameAudio {
     if (kind === "burst") { this.burst(.4, .3 * v, 2500); this.tone(70, .4, .22 * v, "sawtooth"); }
     else if (kind === "show") { this.tone(220, .6, .12 * v, "sine"); this.tone(330, .6, .1 * v, "sine", .2); }
     else { this.burst(.12, .16 * v, 5200); this.tone(kind === "dash" ? 600 : 400, .15, .08 * v, "triangle"); }
+  }
+  /** NOCTURNA sounds (recorded; synthesised fallbacks keep it audible without the files) */
+  nocturna(kind: "silent" | "pistols" | "silencer" | "prone" | "bite" | "bitehit" | "heartbeat" | "wake", distance = 0) {
+    const v = Math.max(0, 1 - distance / (kind === "silent" ? 260 : kind === "heartbeat" ? 220 : 650)); if (!v) return;
+    const vol = { silent: .55, pistols: .8, silencer: .7, prone: .6, bite: .85, bitehit: .9, heartbeat: .4, wake: .8 }[kind];
+    if (this.play(`nocturna_${kind}`, v * vol, kind === "silent" ? .96 + Math.random() * .08 : 1)) return;
+    if (kind === "heartbeat") { this.tone(60, .12, .1 * v, "sine"); this.tone(55, .14, .08 * v, "sine", .2); return; }
+    if (kind === "silent") { this.burst(.05, .08 * v, 1800); return; }
+    this.burst(.1, .14 * v, kind === "prone" ? 700 : 3200); this.tone(kind === "bite" || kind === "wake" ? 90 : 420, .18, .1 * v, "triangle");
   }
   explosion(distance = 0) {
     const v = Math.max(0, 1 - distance / 900);

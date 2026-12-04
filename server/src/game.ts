@@ -10,7 +10,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, TRADE_RANGE, TRADE_TTL_MS, TRADE_MAX_MONEY, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, TRADE_RANGE, TRADE_TTL_MS, TRADE_MAX_MONEY, NOC_BITE_MS, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -53,6 +53,9 @@ export class Player {
   storm: { x: number; y: number; until: number; next: number } | null = null;  // Tormenta
   dashLeft = 0; dashUntil = 0; nextDash = 0;                                   // Corte Lunar: charges armed by the button, spent by attacking
   pending: { at: number; x: number; y: number; weapon: string } | null = null;  // Eclipse: the burst that is about to go off
+  noc = { pistols: false, silent: false, prone: false, biteUntil: 0 };         // NOCTURNA: twin-pistol mode, silencer, lying down, armed blood bite
+  /** the weapon id everybody sees in the hand (NOCTURNA turns into its twin pistols) */
+  shown() { return this.equipped === "nocturna" && this.noc.pistols ? "nocturna_fangs" : this.equipped; }
   back = "";              // weapon slung on the back (shown to everybody)
   rootUntil = 0;          // planted after a shot or swing: cannot walk (or only slowly, see plantFactor) until then
   plantFactor = 0;
@@ -75,7 +78,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.equipped, back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now() }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now() }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -90,7 +93,7 @@ export class Game {
   private pickupSeq = 1;
   private reservedTrash = new Map<number,string>();
   private bulletSeq = 1;
-  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number; range?: number; speed?: number; dmg?: number; wave?: boolean }>();
+  private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number; range?: number; speed?: number; dmg?: number; wave?: boolean; nochain?: boolean; bite?: boolean }>();
   private limitedSold: Record<string, number> = {};
   private trashSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
@@ -312,6 +315,11 @@ export class Game {
     const dt = now - p.lastMoveAt;
     const role = this.cars.role(p);
     if (role === "passenger") return;                       // passengers just ride along
+    if (p.noc.prone && !role) {                              // lying down with the rifle: turning only
+      if (DIRS.includes(m.dir)) p.dir = m.dir;
+      if (Math.hypot(m.x - p.x, m.y - p.y) > 3) p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
+      p.lastMoveAt = now; return;
+    }
     const planted = !role && now < p.rootUntil - 200 && !(p.admin && p.noclip);          // 200 ms of grace for lag and jitter
     if (planted && p.plantFactor === 0) {                                                // planted after firing: turning is allowed, walking is not
       if (DIRS.includes(m.dir)) p.dir = m.dir;
@@ -412,7 +420,7 @@ export class Game {
       case "god": p.god = !p.god; state(); say(p.god ? "God mode ON" : "God mode OFF"); break;
       case "invis": p.invisible = !p.invisible; state(); say(p.invisible ? "You are invisible to other players" : "You are visible again"); break;
       case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
-      case "arms": p.weapons = Object.keys(WEAPONS); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
+      case "arms": p.weapons = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].hidden); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
       case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
       case "givecar": { const id = a ?? "hatch"; if (!carModel(id)) return say("Models: " + CAR_MODELS.map((c) => c.id).join(", ")); const o = byName(b) ?? p; o.inv[`car_${id}`] = 1; this.wallet(o); this.save(o); this.cars.seat(o); say(`${o.name} owns the ${id} now.`); break; }
       case "heal": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); if (o !== p) say(`Healed ${o.name}.`); break; }
@@ -464,7 +472,7 @@ export class Game {
       case "unban": { if (a) this.banned.delete(a.toLowerCase()); say(`Unbanned ${a}.`); break; }
       case "giveweapon": {
         const o = byName(a) ?? p, id = (byName(a) ? b : a) ?? "";
-        if (id === "all") o.weapons = Object.keys(WEAPONS); else if (WEAPONS[id]) { if (!o.weapons.includes(id)) o.weapons.push(id); } else return say("Usage: /giveweapon [player] <weapon|all>");
+        if (id === "all") o.weapons = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].hidden); else if (WEAPONS[id] && !WEAPONS[id].hidden) { if (!o.weapons.includes(id)) o.weapons.push(id); } else return say("Usage: /giveweapon [player] <weapon|all>");
         this.arsenal(o); this.save(o); say(`${o.name} now has ${id}.`); break;
       }
       case "title": {                       // /title <player> manager|off : the gold Manager badge in the profile
@@ -960,29 +968,44 @@ export class Game {
 
   // ------------------------------------------------------------------ weapons
   private ammoOf(p: Player, id: string) { return p.ammo[id] ?? WEAPONS[id]?.magazine ?? 0; }
+  /** the weapon whose stats, magazine and bullets count right now */
+  private cur(p: Player) { return WEAPONS[p.shown()] ?? WEAPONS[DEFAULT_WEAPON]; }
+  /** NOCTURNA: put everything back (switching weapon, dying, driving): rifle, no silencer, standing */
+  private nocReset(p: Player) {
+    const n = p.noc; if (!n.pistols && !n.silent && !n.prone && !n.biteUntil) return;
+    n.pistols = n.silent = n.prone = false; n.biteUntil = 0; this.nocSync(p);
+  }
+  private nocSync(p: Player) {
+    this.broadcastNear(p.x, p.y, { t: "noc", from: p.id, pistols: p.noc.pistols, silent: p.noc.silent, prone: p.noc.prone, bite: p.noc.biteUntil > Date.now() });
+  }
+  /** a silenced shot is only heard and seen by those who are close */
+  private broadcastWithin(x: number, y: number, r: number, m: ServerMsg) {
+    const space = homeAreaAt(this.map, x, y);
+    for (const q of this.players.values()) if (Math.hypot(q.x - x, q.y - y) < r && homeAreaAt(this.map, q.x, q.y) === space) q.conn.send(m);
+  }
 
   arsenal(p: Player) {
     const left: Record<string, number> = {}, serial: Record<string, number> = {};
     for (const w of Object.values(WEAPONS)) if (w.limited) { left[w.id] = Math.max(0, w.limited - (this.limitedSold[w.id] ?? 0)); if (p.inv[`serial_${w.id}`]) serial[w.id] = p.inv[`serial_${w.id}`]; }
-    p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, p.equipped), reloadUntil: p.reloadUntil, left, serial });
+    p.conn.send({ t: "arsenal", owned: p.weapons, equipped: p.equipped, ammo: this.ammoOf(p, this.cur(p).id), reloadUntil: p.reloadUntil, left, serial });
   }
 
   private onWeapon(p: Player, op: string, id: unknown) {
     if (p.deadUntil) return;
     if (op === "reload") {
-      const cur = WEAPONS[p.equipped];
+      const cur = this.cur(p);
       if (!cur || cur.kind !== "gun" || this.ammoOf(p, cur.id) >= cur.magazine || p.reloadUntil) return;
       p.reloadUntil = Date.now() + cur.reload;
       this.arsenal(p);
       setTimeout(() => {
-        if (!this.players.has(p.id) || p.equipped !== cur.id || !p.reloadUntil) return;
+        if (!this.players.has(p.id) || p.shown() !== cur.id || !p.reloadUntil) return;
         p.ammo[cur.id] = cur.magazine; p.reloadUntil = 0; this.arsenal(p);
       }, cur.reload);
       return;
     }
     if (op === "back") { p.back = typeof id === "string" && id !== "fists" && p.weapons.includes(id) ? id : ""; return; }
     const w = typeof id === "string" ? WEAPONS[id] : undefined;
-    if (!w) return;
+    if (!w || w.hidden) return;
     if (op === "buy") {
       const kind = w.shop ?? "weapons";
       const shop = this.map.shops?.find((s) => s.kind === kind && Math.hypot(s.x - p.x, s.y - p.y) <= SHOP_RANGE);
@@ -999,6 +1022,7 @@ export class Game {
       this.wallet(p); this.arsenal(p); this.save(p);
     } else if (op === "equip" && p.weapons.includes(w.id) ) {
       this.cancelCollection(p);p.cleanup=false;
+      if (p.equipped !== w.id) this.nocReset(p);
       p.equipped = w.id; p.reloadUntil = 0;        // switching cancels a reload; each gun keeps its own ammo
       this.arsenal(p); this.save(p);
     }
@@ -1007,7 +1031,7 @@ export class Game {
   private onAttack(p: Player, dir?: Dir) {
     if (dir !== undefined && !DIRS.includes(dir)) return;
     const now = Date.now();
-    const w = WEAPONS[p.equipped] ?? WEAPONS[DEFAULT_WEAPON];
+    const w = this.cur(p);
     if(p.delivery && p.delivery.until<=now) p.delivery=null;
     if (p.delivery || p.cleanup) return;
     if (p.dashLeft > 0 && now < p.dashUntil && w.id === "eclipse" && !p.deadUntil && p.anim !== "sit" && !this.cars.role(p) && !this.world.isWater(p.x, p.y)) { this.doDash(p, dir ?? p.dir, now); return; }
@@ -1023,6 +1047,16 @@ export class Game {
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     const safeHits = new Set<string>();
+    // NOCTURNA: silencer, lying down and the armed blood bite change the bullet (the rifle only)
+    const rifle = w.id === "nocturna", silent = (rifle || w.id === "nocturna_fangs") && p.noc.silent;
+    const bite = rifle && p.noc.biteUntil > now; if (rifle && p.noc.biteUntil) p.noc.biteUntil = 0;
+    const lying = rifle && p.noc.prone;
+    const noc: { range?: number; dmg?: number; pierce?: boolean; bite?: boolean } = { bite };
+    if (silent || lying || bite) {
+      noc.dmg = w.damage * (silent ? .9 : 1) * (lying ? 1.5 : 1) * (bite ? 1.4 : 1);
+      noc.range = w.range * (silent ? .9 : 1) * (lying ? 1.25 : 1); noc.pierce = lying;
+    }
+    if (bite) this.nocSync(p);
     if (w.kind === "gun") {
       const count = w.pellets ?? 1;
       for (let pellet = 0; pellet < count; pellet++) {
@@ -1039,8 +1073,8 @@ export class Game {
           reach=landing;
         }
         const endX = p.x + dx*reach, endY = p.y + dy*reach;
-        this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined,pierce:charged||undefined,hit:charged?new Set<object>():undefined,mult:charged?1.3:undefined});
-        this.broadcastNear(p.x,p.y,{t:"swing",projectile:id,pellet,flightMs:w.flightMs,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX,endY});
+        this.bullets.set(id,{safeHits,from:p.id,weapon:w.id,x:w.blastRadius ? endX : p.x,y:w.blastRadius ? endY : p.y,fx:dx,fy:dy,traveled:0,landAt:w.blastRadius ? now + (w.flightMs ?? 850) : undefined,pierce:charged||noc.pierce||undefined,hit:charged||noc.pierce?new Set<object>():undefined,mult:charged?1.3:undefined,range:noc.range,dmg:noc.dmg,nochain:noc.pierce||undefined,bite:noc.bite||undefined});
+        { const sw: ServerMsg = {t:"swing",projectile:id,pellet,flightMs:w.flightMs,from:p.id,weapon:w.id,x:p.x,y:p.y,dir:p.dir,endX,endY,silent:silent||undefined,bite:bite||undefined}; if (silent) this.broadcastWithin(p.x,p.y,260,sw); else this.broadcastNear(p.x,p.y,sw); }
       }
       return;
     }
@@ -1102,7 +1136,8 @@ export class Game {
         if (mob && !b.hit?.has(mob)) {
           if(w.element==="fire")this.burning.ignite(shooter,"mob",mob.id);
           const md = Math.round(raw * aimDamage(shooter.inv)); this.mobs.damage(shooter, mob, md); this.drain(shooter, w.id, md, mob);
-          if (b.pierce) { b.hit!.add(mob); if (!b.wave) this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
+          if (b.bite) this.biteHeal(shooter, md, mob);
+          if (b.pierce) { b.hit!.add(mob); if (!b.wave && !b.nochain) this.chain(shooter, mob.x, mob.y, b.hit!, w.id, raw); } else stop = true;
         }
         if(!stop) for(const target of this.players.values()) {
           if(target===shooter || target.god || target.deadUntil || this.inSafeZone(target.x,target.y)) continue;
@@ -1112,8 +1147,9 @@ export class Game {
           target.hp=Math.max(0,target.hp-dmg);
           this.broadcastNear(target.x,target.y,{t:"hit",target:target.id,from:shooter.id,dmg,hp:target.hp});
           this.drain(shooter,w.id,dmg,target);
+          if(b.bite)this.biteHeal(shooter,dmg,target);
           if(target.hp<=0){shooter.kills++;this.addWanted(shooter);this.addXp(shooter,40);this.kill(target);}
-          if (b.pierce) { b.hit!.add(target); if (!b.wave) this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
+          if (b.pierce) { b.hit!.add(target); if (!b.wave && !b.nochain) this.chain(shooter, target.x, target.y, b.hit!, w.id, raw); continue; }
           stop=true; break;
         }
         if(stop){this.bullets.delete(id);this.broadcast({t:"impact",id,x:b.x,y:b.y,weapon:b.weapon});break;}
@@ -1159,6 +1195,12 @@ export class Game {
     }
     const heal = Math.max(1, Math.round(dealt * k)); p.hp = Math.min(MAX_HP, p.hp + heal);
     this.broadcastNear(v.x, v.y, { t: "drain", x: v.x, y: v.y, kind: weapon, from: p.id, hp: p.hp, heal, fx: p.x, fy: p.y });
+  }
+  /** Mordisco de sangre: half of the damage comes back as health, and everybody nearby sees the blood fly to the shooter */
+  private biteHeal(p: Player, dealt: number, v: { x: number; y: number }) {
+    if (dealt <= 0 || p.deadUntil) return;
+    const heal = Math.max(1, Math.round(dealt * .5)); p.hp = Math.min(MAX_HP, p.hp + heal);
+    this.broadcastNear(v.x, v.y, { t: "drain", x: v.x, y: v.y, kind: "nocturna", from: p.id, hp: p.hp, heal, fx: p.x, fy: p.y });
   }
   /** chain lightning: up to 3 jumps to the nearest victim within 140 px, 60% damage and less each jump */
   private chain(shooter: Player, x: number, y: number, hit: Set<object>, weapon: string, raw: number) {
@@ -1206,10 +1248,12 @@ export class Game {
   private onAbility(p: Player, n = 0) {
     const now = Date.now(), w = WEAPONS[p.equipped], ab = w?.abilities?.[Number.isInteger(n) ? n : 0];
     if (!ab || p.deadUntil || p.pending || p.anim === "sit" || this.cars.role(p) || this.world.isWater(p.x, p.y)) return;
+    if (ab.id === "bite" && p.noc.biteUntil > now) return;                                       // already armed
     if (p.delivery && p.delivery.until > now || p.cleanup) return;
     const key = `${w.id}:${ab.id}`;
     if (now < (p.abReady[key] ?? 0) || (ab.id === "overcharge" && p.abilityActive)) return;
-    if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
+    const stance = ab.id === "pistols" || ab.id === "silencer" || ab.id === "prone";            // NOCTURNA stances may change anywhere
+    if (!stance && this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0, fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     const announce = (ms: number) => this.broadcastNear(p.x, p.y, { t: "ability", from: p.id, weapon: w.id, id: ab.id, x: p.x, y: p.y, ms, dir: p.dir });
     switch (ab.id) {
@@ -1249,6 +1293,17 @@ export class Game {
       case "eclipse":                                          // Eclipse: a showy spin, then the burst around the owner
         p.pending = { at: now + 850, x: p.x, y: p.y, weapon: w.id }; p.rootUntil = now + 900; p.plantFactor = 0;
         announce(850); break;
+      case "pistols":                                          // Colmillos: the rifle becomes the twin pistols (own magazine) and back
+        p.noc.pistols = !p.noc.pistols; if (p.noc.pistols) { p.noc.prone = false; p.noc.biteUntil = 0; }
+        p.reloadUntil = 0; p.rootUntil = now + 250; p.plantFactor = 0; this.nocSync(p); this.arsenal(p); announce(0); break;
+      case "silencer":
+        p.noc.silent = !p.noc.silent; this.nocSync(p); announce(0); break;
+      case "prone":                                            // Francotirador: lie down (cannot walk), more damage and range, bullets pierce
+        if (p.noc.pistols) { p.conn.send({ t: "notice", text: "Vuelve al rifle para tirarte al suelo." }); return; }
+        p.noc.prone = !p.noc.prone; p.rootUntil = now + 350; p.plantFactor = 0; this.nocSync(p); announce(0); break;
+      case "bite":                                             // Mordisco de sangre: the next rifle shot is a blood bullet that heals you
+        if (p.noc.pistols) { p.conn.send({ t: "notice", text: "El mordisco es del rifle: vuelve al rifle." }); return; }
+        p.noc.biteUntil = now + NOC_BITE_MS; this.nocSync(p); announce(NOC_BITE_MS); break;
       default: return;
     }
     p.abReady[key] = now + ab.cooldown;
@@ -1326,6 +1381,7 @@ export class Game {
   }
 
   kill(p: Player) {
+    this.nocReset(p);
     this.burning.clear("player",p.id);
     this.cancelCollection(p);
     this.cars.leaveCar(p);

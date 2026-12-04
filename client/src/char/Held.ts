@@ -207,7 +207,7 @@ export class Held {
     }
     if (i.mode === "aim" && gun && i.u < 0.3) {
       const k = 1 - i.u / 0.3;
-      const colours = { fire: 0xffa236, acid: 0x8fe83d, electric: 0x60bfff, explosive: 0xffb454, ice: 0x99efff };
+      const colours = { fire: 0xffa236, acid: 0x8fe83d, electric: 0x60bfff, explosive: 0xffb454, ice: 0x99efff, blood: 0xff2a4a };
       const colour = def.element ? colours[def.element] : i.weapon === "laser" ? 0x7dffe8 : 0xffe9a0;
       this.fx.fillStyle(colour, 0.95).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 2.5 + 2 * k);
       this.fx.fillStyle(0xffffff, 0.9).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 1.4 * k + 0.6);

@@ -87,6 +87,7 @@ export type ServerMsg =
   | { t: "home"; home: HomeInfo | null }
   | { t: "arsenal"; owned: string[]; equipped: string; ammo: number; reloadUntil: number; left?: Record<string, number>; serial?: Record<string, number> }
   | { t: "ability"; from: string; weapon: string; id: string; x: number; y: number; ms: number; dir?: Dir }      // somebody pressed an ability button
+  | { t: "noc"; from: string; pistols: boolean; silent: boolean; prone: boolean; bite: boolean }                  // NOCTURNA stance of a player (to everybody near)
   | { t: "cooldown"; weapon: string; id: string; ready: number; active: number }                                   // (to the owner) ms until the button is ready again
   | { t: "arc"; weapon: string; x1: number; y1: number; x2: number; y2: number }                      // a chain-lightning jump
   | { t: "strike"; weapon: string; x: number; y: number }                                              // a bolt from the sky
@@ -100,7 +101,7 @@ export type ServerMsg =
   | { t: "cut"; x: number; y: number }                                                                   // a slash mark on a victim
   | { t: "blast"; id: number; x: number; y: number; radius: number; weapon?: string }
   | { t: "impact"; id: number; x: number; y: number; weapon?: string }
-  | { t: "swing"; projectile?: number; pellet?: number; flightMs?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number }
+  | { t: "swing"; projectile?: number; pellet?: number; flightMs?: number; from: string; weapon: string; x: number; y: number; dir: Dir; endX: number; endY: number; silent?: boolean; bite?: boolean }
   | { t: "snap"; time: number; players: SnapPlayer[] }
   | { t: "left"; id: string }
   | { t: "chat"; from: string; name: string; text: string }

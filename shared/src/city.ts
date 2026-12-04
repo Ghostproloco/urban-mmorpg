@@ -293,7 +293,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
         for (const fy of [3.5, 4.8, 6.1, 7.4, 8.7]) slots.push([1.7, fy]);
         for (const fy of [3.5, 4.8, 6.1, 7.4, 8.7]) slots.push([11.3, fy]);
         for (const fy of [3.5, 7.4, 8.7]) slots.push([3.7, fy]);
-        for (const fy of [3.5, 8.7]) slots.push([9.3, fy]);
+        for (const fy of [3.5, 7.4, 8.7]) slots.push([9.3, fy]);
         armoryShowcaseOrder().forEach((_, i) => { const [cx, fy] = slots[i] ?? [-1, -1]; if (cx > 0) objects.push({ type: "arm_showcase", x: Math.round((rx + cx) * T), y: Math.round((ry + fy) * T) }); });
       },
     };

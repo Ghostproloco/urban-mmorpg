@@ -20,6 +20,12 @@ const ECLIPSE_FX: Record<string, [number, number, number, number, boolean]> = {
   dash: [256, 64, 4, 22, false], ring: [192, 192, 8, 12, false], aura: [128, 112, 6, 14, true], rune: [192, 192, 6, 12, false], skin: [96, 120, 8, 1, false],
 };
 
+/** Nocturna effect strips (tools/import_nocturna.py): name -> [frame width, frame height, frames, fps, loops] */
+const NOCTURNA_FX: Record<string, [number, number, number, number, boolean]> = {
+  alive: [280, 120, 20, 10, false], tracer: [160, 28, 4, 24, true], puff: [64, 64, 4, 14, false], impact: [96, 96, 5, 22, false],
+  bite: [96, 48, 4, 16, true], bitehit: [96, 96, 4, 14, false], pbullet: [48, 16, 3, 20, true], skin: [96, 144, 8, 1, false],
+};
+
 export class BootScene extends Phaser.Scene {
   constructor() { super("boot"); }
 
@@ -66,6 +72,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });
     for (const [name, [fw, fh]] of Object.entries(ECLIPSE_FX)) this.load.spritesheet(`ex_${name}`, `assets/weapons/eclipse_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     for (const [name, [fw, fh]] of Object.entries(TEMPEST_FX)) this.load.spritesheet(`tx_${name}`, `assets/weapons/tempest_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
+    for (const [name, [fw, fh]] of Object.entries(NOCTURNA_FX)) this.load.spritesheet(`nx_${name}`, `assets/weapons/nocturna_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
+    this.load.image("fx_nocturna_bite_shot", "assets/weapons/nocturna_bite_shot.png");
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
@@ -75,6 +83,9 @@ export class BootScene extends Phaser.Scene {
       this.makeGlowTexture();
       for (const [name, [, , n, fps, loop]] of Object.entries(TEMPEST_FX)) if (name !== "skin") this.anims.create({ key: `tx_${name}`, frames: this.anims.generateFrameNumbers(`tx_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
       for (const [name, [, , n, fps, loop]] of Object.entries(ECLIPSE_FX)) if (name !== "skin") this.anims.create({ key: `ex_${name}`, frames: this.anims.generateFrameNumbers(`ex_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
+      for (const [name, [, , n, fps, loop]] of Object.entries(NOCTURNA_FX)) if (name !== "skin" && name !== "alive") this.anims.create({ key: `nx_${name}`, frames: this.anims.generateFrameNumbers(`nx_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
+      this.anims.create({ key: "nx_wake", frames: this.anims.generateFrameNumbers("nx_alive", { start: 12, end: 19 }), frameRate: 9 });
+      this.anims.create({ key: "nx_alive", frames: this.anims.generateFrameNumbers("nx_alive", { start: 0, end: 11 }), frameRate: 8, repeat: -1 });
       this.anims.create({ key: "ex_ring_in", frames: this.anims.generateFrameNumbers("ex_ring", { start: 0, end: 3 }), frameRate: 12 });
       this.anims.create({ key: "ex_ring_loop", frames: this.anims.generateFrameNumbers("ex_ring", { start: 3, end: 6 }), frameRate: 10, repeat: -1 });
       this.anims.create({ key: "ex_ring_out", frames: this.anims.generateFrameNumbers("ex_ring", { start: 6, end: 7 }), frameRate: 8 });

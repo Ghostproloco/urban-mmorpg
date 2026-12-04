@@ -184,7 +184,7 @@ export class ShopWindow {
   private pick = "";
   private renderWeapons(kind: "weapons" | "armory" = "weapons") {
     const a = this.arsenal;
-    const list = Object.values(WEAPONS).filter((w) => w.id !== "fists" && (kind === "armory" ? w.shop === "armory" : !w.shop));
+    const list = Object.values(WEAPONS).filter((w) => w.id !== "fists" && !w.hidden && (kind === "armory" ? w.shop === "armory" : !w.shop));
     if (this.pick && !list.some((w) => w.id === this.pick)) this.pick = "";
     const art = (id: string) => WEAPONS[id].limited ? `assets/weapons/${id}_card_0.png` : `assets/weapons/${id}_icon.png`;
     const money = (n: number) => "$" + n.toLocaleString("en-US");
@@ -216,6 +216,7 @@ export class ShopWindow {
           : `<button class="ui-btn yellow" data-wbuy="${w.id}" data-price="${w.price}">Comprar · ${money(w.price)}</button>`}
       </div>`;
       this.root.querySelector(".shop-win")!.append(pop);
+      if (w.id === "nocturna") this.liveCard(pop);
       pop.addEventListener("click", (e) => { if (e.target === pop) { this.pick = ""; this.renderWeapons(kind); } });
       pop.querySelector(".wclose")!.addEventListener("click", () => { this.pick = ""; this.renderWeapons(kind); });
       pop.querySelectorAll<HTMLButtonElement>("[data-wbuy]").forEach((b) => b.addEventListener("click", () => this.onWeapon("buy", b.dataset.wbuy!)));
@@ -223,5 +224,19 @@ export class ShopWindow {
       pop.querySelectorAll<HTMLButtonElement>("[data-price]").forEach((b) => { b.disabled = this.money() < Number(b.dataset.price); });
     }
     this.updateMoney();
+  }
+
+  /** NOCTURNA's card is alive: the supplied animation strip (eye, veins, wing, bats) loops, with the awakening now and then */
+  private liveCard(pop: HTMLElement) {
+    const img = pop.querySelector<HTMLImageElement>(".wc-art > img:first-child"); if (!img) return;
+    const box = document.createElement("div"); box.className = "wc-live"; box.style.backgroundImage = "url(assets/weapons/nocturna_fx/alive.png)"; img.replaceWith(box);
+    const seq = [...Array.from({ length: 4 }, () => Array.from({ length: 12 }, (_, k) => k)).flat(), ...Array.from({ length: 8 }, (_, k) => 12 + k)];
+    let n = 0;
+    const tick = () => {
+      if (!box.isConnected) { clearInterval(timer); return; }
+      const f = seq[n++ % seq.length];
+      box.style.backgroundPosition = `${(f % 10) * 100 / 9}% ${Math.floor(f / 10) * 100}%`;
+    };
+    const timer = window.setInterval(tick, 125); tick();
   }
 }

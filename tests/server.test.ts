@@ -1332,3 +1332,74 @@ describe("trading swords between players", () => {
     const guest = mk("guesty"); g.join(guest.p); guest.p.weapons.push("bat"); guest.p.money = 5; send(g, guest.p, { t: "tutorial" }); expect(guest.p.money).toBe(5);
   });
 });
+
+describe("NOCTURNA: vampire sniper with twin pistols and four buttons", () => {
+  const mkp = (id: string, x: number, y: number) => new Player(id, id, { head: "default", body: "default" }, fakeConn(), x, y, null);
+  const mkg = () => new Game(map, meta, new FileStore(`/tmp/urban-noc-${Date.now()}-${Math.random()}.json`));
+  const zone = () => map.zones.find((z) => z.name === "Industrial Zone")!;
+  const bullets = (g: Game) => { for (let i = 0; i < 80; i++) (g as unknown as { tickBullets(): void }).tickBullets(); };
+  const press = (g: Game, p: Player, n: number) => { p.abReady = {}; g.handle(p, { t: "ability", n }); };
+  const setup = (n = 3) => {
+    const g = mkg(), x = zone().x + 5 * map.tile, y = zone().y + 11 * map.tile, s = mkp("ns", x, y);
+    const vs = Array.from({ length: n }, (_, i) => mkp("nv" + i, x + 60 * (i + 1), y));
+    g.join(s); for (const v of vs) g.join(v); g.mobs.clear();
+    s.weapons.push("nocturna"); s.equipped = "nocturna"; s.dir = "east"; return { g, s, vs, x, y };
+  };
+  it("costs $2,000,000 at the Armory, is numbered, sells out after 75 and its twin pistols can never be bought or given", () => {
+    const g = mkg(), arm = map.shops!.find((s) => s.kind === "armory")!;
+    const a = mkp("na", arm.x, arm.y + 20); g.join(a);
+    expect(WEAPONS.nocturna.limited).toBe(75); expect(WEAPONS.nocturna.price).toBe(2_000_000); expect(WEAPONS.nocturna.abilities).toHaveLength(4);
+    a.money = 2_000_000; a.tokens = 40; g.handle(a, { t: "weapon", op: "buy", id: "nocturna" });
+    expect(a.weapons).toContain("nocturna"); expect(a.inv.serial_nocturna).toBe(1);
+    g.handle(a, { t: "weapon", op: "buy", id: "nocturna_fangs" }); g.handle(a, { t: "weapon", op: "equip", id: "nocturna_fangs" });
+    expect(a.weapons).not.toContain("nocturna_fangs"); expect(a.equipped).not.toBe("nocturna_fangs");
+    g.handle(a, { t: "chat", text: "/giveweapon all" }); expect(a.weapons).not.toContain("nocturna_fangs");
+    g.leave(a.id);
+  });
+  it("Colmillos: the rifle becomes the twin pistols (shown to everybody, own magazine, fast fire) and back", () => {
+    const { g, s, vs } = setup(1);
+    expect(s.shown()).toBe("nocturna");
+    press(g, s, 0); expect(s.noc.pistols).toBe(true); expect(s.shown()).toBe("nocturna_fangs"); expect(s.snap().weapon).toBe("nocturna_fangs");
+    s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" });
+    expect(s.ammo.nocturna_fangs).toBe(WEAPONS.nocturna_fangs.magazine - 1); expect(s.ammo.nocturna ?? 5).toBe(5);
+    bullets(g); expect(vs[0].hp).toBe(50 - 7);
+    s.lastPunch = Date.now() - 200; g.handle(s, { t: "attack", dir: "east" }); expect(s.ammo.nocturna_fangs).toBe(WEAPONS.nocturna_fangs.magazine - 2);   // 115 ms cooldown
+    press(g, s, 0); expect(s.shown()).toBe("nocturna");
+    g.handle(s, { t: "weapon", op: "equip", id: "knife" }); press(g, s, 0); expect(s.noc.pistols).toBe(false);       // buttons need the rifle in hand
+    g.leave(s.id); g.leave(vs[0].id);
+  });
+  it("Silenciador: only people close hear the shot, with less damage", () => {
+    const { g, s, vs, x, y } = setup(1);
+    const far = mkp("nfar", x, y + 600); g.join(far);
+    press(g, s, 1); expect(s.noc.silent).toBe(true);
+    const swings = (p: Player) => (p.conn as unknown as { got: ServerMsg[] }).got.filter((m) => m.t === "swing") as Extract<ServerMsg, { t: "swing" }>[];
+    s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); bullets(g);
+    expect(swings(vs[0])[0]?.silent).toBe(true); expect(swings(far)).toHaveLength(0);
+    expect(vs[0].hp).toBe(50 - Math.round(48 * .9));
+    press(g, s, 1); expect(s.noc.silent).toBe(false);
+    for (const p of [s, vs[0], far]) g.leave(p.id);
+  });
+  it("Francotirador: lying down you cannot walk, shots pierce, do more damage and reach further", () => {
+    const { g, s, vs, x, y } = setup(2);
+    vs[0].hp = vs[1].hp = 200 as number;
+    press(g, s, 2); expect(s.noc.prone).toBe(true);
+    g.handle(s, { t: "move", seq: 1, x: x + 40, y, dir: "east", anim: "walk" }); expect(Math.round(s.x)).toBe(Math.round(x));   // planted
+    s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); bullets(g);
+    expect(vs[0].hp).toBe(200 - Math.round(48 * 1.5)); expect(vs[1].hp).toBe(200 - Math.round(48 * 1.5));                           // pierced both
+    press(g, s, 2); expect(s.noc.prone).toBe(false);
+    s.rootUntil = 0; s.lastMoveAt = Date.now() - 500; g.handle(s, { t: "move", seq: 2, x: x + 6, y, dir: "east", anim: "walk" }); expect(s.x).toBeGreaterThan(x);   // standing again
+    press(g, s, 0); press(g, s, 2); expect(s.noc.prone).toBe(false);                                                               // not in pistol mode
+    for (const p of [s, ...vs]) g.leave(p.id);
+  });
+  it("Mordisco de sangre: the next rifle shot hits harder, heals half and is used up; dying or switching puts everything back", () => {
+    const { g, s, vs } = setup(1);
+    vs[0].hp = 200 as number; s.hp = 10;
+    press(g, s, 3); expect(s.noc.biteUntil).toBeGreaterThan(Date.now());
+    s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); bullets(g);
+    const dmg = 200 - vs[0].hp; expect(dmg).toBe(Math.round(48 * 1.4)); expect(s.hp).toBe(10 + Math.round(dmg * .5)); expect(s.noc.biteUntil).toBe(0);
+    s.lastPunch = 0; vs[0].hp = 200; s.hp = 10; g.handle(s, { t: "attack", dir: "east" }); bullets(g); expect(s.hp).toBe(10);       // a normal shot does not heal
+    press(g, s, 0); press(g, s, 1); expect(s.noc.pistols && s.noc.silent).toBe(true);
+    g.handle(s, { t: "weapon", op: "equip", id: "knife" }); expect(s.noc).toMatchObject({ pistols: false, silent: false, prone: false });
+    for (const p of [s, ...vs]) g.leave(p.id);
+  });
+});

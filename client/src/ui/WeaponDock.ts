@@ -54,13 +54,13 @@ export class WeaponDock {
       equip.querySelector("span")!.textContent=name;
     });
   }
-  setArsenal(owned:string[],equipped:string,ammo:number,reloadUntil:number) {
+  setArsenal(owned:string[],equipped:string,ammo:number,reloadUntil:number,shown=equipped) {
     const changed=this.owned.join(",")!==owned.join(",");
     this.owned=owned.filter(id=>!!WEAPONS[id]);this.equipped=equipped;
     this.slots=this.slots.map((id,i)=>this.owned.includes(id)?id:this.owned[i]??this.owned[0]??"fists");
     if (!this.slots.includes(equipped) && this.owned.includes(equipped)) this.slots[0] = equipped;
     this.paint();
-    const w=WEAPONS[equipped]??WEAPONS.fists;
+    const w=WEAPONS[shown]??WEAPONS[equipped]??WEAPONS.fists;
     this.reload.hidden=w.kind!=="gun";this.reload.disabled=reloadUntil>Date.now();
     this.ammoText.textContent=reloadUntil>Date.now()?"…":`${ammo}/${w.magazine}`;
     this.reload.title=`${w.ammoName??"Balas"} · tocar para recargar`;

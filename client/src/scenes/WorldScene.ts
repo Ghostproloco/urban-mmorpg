@@ -57,6 +57,11 @@ export class WorldScene extends Phaser.Scene {
   private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
   private menu!: Menu;
   private panel!: PlayerPanel;
+  /** NOCTURNA stance of everybody we know about (the server sends it when it changes) */
+  private nocState = new Map<string, { pistols: boolean; silent: boolean; prone: boolean; bite: boolean }>();
+  private myNoc = { pistols: false, silent: false, prone: false, bite: false };
+  private scope!: HTMLDivElement; private scopeFlash = 0; private look = { x: 0, y: 0 }; private nextBeat = 0;
+  private heldBefore = "fists";
   private trade!: Trade;
   private tutorial!: Tutorial;
   private myArsenal = { owned: [] as string[], equipped: "fists" };
@@ -164,6 +169,7 @@ export class WorldScene extends Phaser.Scene {
     this.abilityBar = new AbilityBar();
     this.abilityBar.onPress = n => this.pressAbility(n);
     this.abilityBar.onReady = () => this.audio.tempest("ready");
+    this.scope = document.createElement("div"); this.scope.className = "noc-scope"; document.body.append(this.scope);
     this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing && !this.menu?.isOpen() && !this.panel?.isOpen() && !this.shopWin?.isOpen() && !this.weaponDock.isOpen(); };
@@ -429,11 +435,14 @@ export class WorldScene extends Phaser.Scene {
       case "adminplayers": this.adminPanel?.setPlayers(m.list); break;
       case "arsenal": {
         this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; this.showcases?.refresh(m.owned, m.equipped, m.left); if (this.menu.isOpen()) this.menu.refresh();
-        this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
+        if (m.equipped !== "nocturna" && (this.myNoc.pistols || this.myNoc.prone || this.myNoc.silent)) this.setMyNoc({ pistols: false, silent: false, prone: false, bite: false });
+        if (m.equipped === "nocturna" && this.heldBefore !== "nocturna") this.nocWake();
+        this.heldBefore = m.equipped;
+        this.player.setWeapon(this.heldId(m.equipped)); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
         if (m.owned.some((w) => !START_WEAPONS.includes(w))) this.tutorial.done("buy");
-        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil); this.abilityBar.setWeapon(m.equipped);
+        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil, this.heldId(m.equipped)); this.abilityBar.setWeapon(m.equipped);
         break;
       }
       case "swing": {
@@ -442,24 +451,31 @@ export class WorldScene extends Phaser.Scene {
         if (!m.pellet && !(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
         const distance=Math.hypot(m.x-this.player.x,m.y-this.player.y);
-        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else if(w.id==="eclipse")this.audio.eclipse("slash",distance);else this.audio.melee(distance,m.weapon);}
+        if(!m.pellet){if(w.kind==="gun"){if(m.silent)this.audio.nocturna("silent",distance);else this.audio.shot(m.weapon,distance);}else if(w.id==="eclipse")this.audio.eclipse("slash",distance);else this.audio.melee(distance,m.weapon);}
         if (w.id === "eclipse" && !m.pellet) this.eclipseSlash(m.x, m.y, m.dir, m.from);
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
           const ex = m.endX, ey = m.endY - 22;
-          const texture = w.element ? `fx_${w.id}_shot` : w.blastRadius ? "grenade" : "bullet";
+          const texture = m.bite ? "fx_nocturna_bite_shot" : w.element ? `fx_${w.id}_shot` : w.blastRadius ? "grenade" : "bullet";
           const bullet = this.add.image(sx, sy, texture).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
           const hot = this.charge.has(m.from) && !!w.abilities?.some(a => a.id === "overcharge");                              // Sobrecarga: bigger, brighter bolts
-          const size = (w.element === "fire" ? 40 : w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
+          const size = (w.id === "nocturna" ? (m.bite ? 96 : 120) : w.id === "nocturna_fangs" ? 40 : w.element === "fire" ? 40 : w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
           if (w.id === "tempest") {
             const flash = this.add.sprite(sx, sy, "tx_muzzle").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(hot ? .9 : .6).setRotation(Math.atan2(ey - sy, ex - sx));
             flash.play("tx_muzzle"); flash.once("animationcomplete", () => flash.destroy());
           }
+          if (w.id === "nocturna" || w.id === "nocturna_fangs") {                           // vampire gun: muzzle flash (a thin smoke puff when silenced), kick, tracer
+            const key = m.silent ? "nx_puff" : "nx_impact", f = this.add.sprite(sx, sy, key).setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD)
+              .setScale(m.silent ? .6 : w.id === "nocturna" ? .5 : .28).setRotation(Math.atan2(ey - sy, ex - sx));
+            f.play(key); f.once("animationcomplete", () => f.destroy());
+            if (m.silent) bullet.setAlpha(.55);
+            if (m.from === this.myId) { if (this.myNoc.prone) this.scopeFlash = Date.now() + 140; if (w.id === "nocturna") this.cameras.main.shake(80, .0025); }
+          }
           bullet.setDisplaySize(size, w.element ? size * bullet.height / bullet.width : w.blastRadius ? 14 : 6).setData("weapon", w.id);
           if (w.element && !w.blastRadius) {
-            const trail = this.add.image(sx, sy, `fx_${w.id}_trail`).setDepth(1_000_023).setAlpha(.28).setDisplaySize(24, 16).setRotation(bullet.rotation);
+            const trail = this.add.image(sx, sy, `fx_${w.id}_trail`).setDepth(1_000_023).setAlpha(.28).setDisplaySize(w.id === "nocturna" ? 90 : 24, w.id === "nocturna" ? 14 : 16).setRotation(bullet.rotation);
             bullet.setData("trail",trail);
             this.tweens.add({ targets: trail, x: ex, y: ey, alpha: 0, duration: Math.max(100, Math.hypot(ex-sx,ey-sy)/(w.projectileSpeed ?? 650)*1000), onComplete: () => trail.destroy() });
           }
@@ -497,6 +513,22 @@ export class WorldScene extends Phaser.Scene {
           this.audio.eclipse("show", dist);
         }
         else if (m.id === "wave") { ch?.playAttack("swing"); this.audio.eclipse("wave", dist); }
+        else if (m.id === "pistols" || m.id === "silencer" || m.id === "prone") { if (m.from !== this.myId) this.audio.nocturna(m.id, dist); }
+        else if (m.id === "bite") { if (m.from !== this.myId) this.audio.nocturna("bite", dist); }
+        break;
+      }
+      case "noc": {
+        const st = { pistols: m.pistols, silent: m.silent, prone: m.prone, bite: m.bite };
+        this.nocState.set(m.from, st);
+        if (m.from === this.myId) {
+          const was = this.myNoc;
+          this.setMyNoc(st);
+          const d = Math.hypot(0, 0);
+          if (st.pistols !== was.pistols) this.audio.nocturna("pistols", d);
+          else if (st.silent !== was.silent) this.audio.nocturna("silencer", d);
+          else if (st.prone !== was.prone) this.audio.nocturna("prone", d);
+          else if (st.bite && !was.bite) this.audio.nocturna("bite", d);
+        } else this.remotes.get(m.from)?.ch.setNoc(st);
         break;
       }
       case "cooldown": this.abilityBar.start(m.weapon, m.id, m.ready, m.active); if (m.id === "overcharge") this.chargedUntil = Date.now() + m.active; break;
@@ -788,7 +820,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.dead) anim = "dead";
     else {
       const planted = !this.carRole && Date.now() < this.rootUntil;
-      if (planted && this.plantF === 0 && (v.x || v.y)) {      // heavy weapon: turn on the spot
+      if ((this.myNoc.prone && !this.carRole || planted && this.plantF === 0) && (v.x || v.y)) {      // heavy weapon: turn on the spot
         if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
       } else if ((v.x || v.y) && this.carRole !== "passenger") {
@@ -827,6 +859,7 @@ export class WorldScene extends Phaser.Scene {
     p.setSwimming(!this.carRole && !this.dead && this.world.isWater(p.x, p.y));
     p.setState_(dir, anim);
     p.refresh(dtMs);
+    this.nocFrame(p, dtMs);
 
     // interactions, in priority order: pizza delivery > door > trash > shop counter
     const gate=this.gates.nearest(p.x,p.y);
@@ -932,6 +965,49 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- Eclipse / Riel effects
   /** the big crescent of every Eclipse swing (mirrored each time) */
+  /** per frame: the scope overlay (locks red when somebody is in line), the camera looking ahead while lying down, the rifle's heartbeat */
+  private nocFrame(p: Character, dtMs: number) {
+    const now = Date.now(), cam = this.cameras.main;
+    if (this.myNoc.prone) {
+      const v = ({ east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] } as Record<string, number[]>)[p.dir] ?? [0, 1];
+      const k = Math.min(1, dtMs / 160); this.look.x += (v[0] * 150 - this.look.x) * k; this.look.y += (v[1] * 150 - this.look.y) * k;
+      cam.setFollowOffset(-this.look.x, -this.look.y);
+      let lock = false;
+      for (const r of this.remotes.values()) {
+        const dx = r.ch.x - p.x, dy = r.ch.y - p.y, fwd = dx * v[0] + dy * v[1], side = Math.abs(dx * v[1] - dy * v[0]);
+        if (fwd > 20 && fwd < 880 && side < 24) { lock = true; break; }
+      }
+      const frame = now < this.scopeFlash ? 2 : lock ? 1 : 0;
+      this.scope.style.backgroundImage = `url(assets/weapons/nocturna_fx/scope_${frame}.png)`;
+    }
+    if ((this.heldBefore === "nocturna") && !this.dead && now >= this.nextBeat) { this.nextBeat = now + 7000 + Math.random() * 3000; this.audio.nocturna("heartbeat"); }
+  }
+  /** the weapon drawn in the hand: NOCTURNA turns into its twin pistols in Colmillos mode */
+  private heldId(equipped: string) { return equipped === "nocturna" && this.myNoc.pistols ? "nocturna_fangs" : equipped; }
+  private setMyNoc(st: { pistols: boolean; silent: boolean; prone: boolean; bite: boolean }) {
+    this.myNoc = st; this.nocState.set(this.myId, st);
+    this.player.setNoc(st); this.player.setWeapon(this.heldId(this.myArsenal.equipped));
+    for (const id of ["pistols", "silencer", "prone"]) this.abilityBar.setOn(id, id === "pistols" ? st.pistols : id === "silencer" ? st.silent : st.prone);
+    this.scope.classList.toggle("show", st.prone);
+    if (!st.prone) { this.look.x = this.look.y = 0; this.cameras.main.setFollowOffset(0, 0); }
+  }
+  /** the rifle wakes up above the owner when it is drawn: the supplied awakening animation, a heartbeat */
+  private nocWake() {
+    const p = this.player, s = this.add.sprite(p.x, p.y - 62, "nx_alive", 12).setDepth(1_000_028).setScale(.5).setBlendMode(Phaser.BlendModes.ADD);
+    s.play("nx_wake"); s.once("animationcomplete", () => this.tweens.add({ targets: s, alpha: 0, y: s.y - 12, duration: 300, onComplete: () => s.destroy() }));
+    this.audio.nocturna("wake");
+  }
+  /** Mordisco de sangre: blood from the victim flows back into the shooter */
+  private biteFx(m: Extract<ServerMsg, { t: "drain" }>) {
+    if (m.from === this.myId) { this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); this.floatText(this.player.x, this.player.y - 70, `+${m.heal}`, "#ff6b86"); }
+    const heart = this.add.sprite(m.x, m.y - 28, "nx_bitehit").setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(.8);
+    heart.play("nx_bitehit"); heart.once("animationcomplete", () => heart.destroy());
+    for (let i = 0; i < 4; i++) {
+      const orb = this.add.sprite(m.x + (Math.random() - .5) * 12, m.y - 26 + (Math.random() - .5) * 12, "nx_impact", 1).setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(.22).setTint(0xff3356);
+      this.tweens.add({ targets: orb, x: m.fx, y: m.fy - 30, alpha: .2, duration: 380 + i * 90, delay: i * 45, ease: "Sine.easeIn", onComplete: () => orb.destroy() });
+    }
+    this.audio.nocturna("bitehit", Math.hypot(m.x - this.player.x, m.y - this.player.y));
+  }
   private eclipseSlash(x: number, y: number, dir: Dir, from: string) {
     const f = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] }[dir]; this.slashFlip = !this.slashFlip;
     const s = this.add.sprite(x + f[0] * 36, y - 26 + f[1] * 30, "ex_slash").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(.95)
@@ -941,6 +1017,7 @@ export class WorldScene extends Phaser.Scene {
   }
   /** lifesteal: a curse (Eclipse, purple flames and ribbons) or a blue drain (Tempestad) on the victim; orbs of life fly to the attacker */
   private drainFx(m: Extract<ServerMsg, { t: "drain" }>) {
+    if (m.kind === "nocturna") return this.biteFx(m);
     const eclipse = m.kind === "eclipse", now = this.time.now;
     if (m.from === this.myId) { this.player.hp = m.hp; this.hud.setHp(m.hp, this.player.maxHp); }
     if (now - this.drainAt < 120) return; this.drainAt = now;
@@ -1106,6 +1183,9 @@ export class WorldScene extends Phaser.Scene {
     if (weapon === "eclipse") {
       const s = this.add.sprite(x, y, "ex_impact").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(.9);
       s.play("ex_impact"); s.once("animationcomplete", () => s.destroy());
+    } else if (weapon === "nocturna" || weapon === "nocturna_fangs") {
+      const s = this.add.sprite(x, y, "nx_impact").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(weapon === "nocturna" ? .8 : .4);
+      s.play("nx_impact"); s.once("animationcomplete", () => s.destroy());
     } else if (def?.element) {
       const fx = this.add.image(x, y, `fx_${weapon}_impact`).setDepth(1_000_026);
       const size = large ? 110 : def.element === "fire" ? 38 : 28;

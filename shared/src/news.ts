@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-nocturna", date: "6 Dec 2026", title: "NOCTURNA: el rifle vampiro (edición limitada)", items: [
+    "Nuevo rifle francotirador limitado en la Armería: NOCTURNA, 75 copias numeradas, $2.000.000. Está vivo: el ojo late, hay chispas rojas y niebla de sangre al andar.",
+    "4 botones: Q Colmillos (cambia a las 2 pistolas gemelas), R Silenciador, F Francotirador (te tiras al suelo, miras por la mira, más daño y las balas perforan) y G Mordisco de sangre (la bala te cura la mitad del daño).",
+    "La tarjeta de la tienda tiene animación y el arma tiene sonidos propios.",
+  ] },
   { id: "2026-12-06-trade", date: "6 Dec 2026", title: "Tutorial e intercambio de espadas", items: [
     "Nuevo tutorial de primeros pasos (tarjeta bajo el botón CIUDAD). Al completarlo con una cuenta registrada cobras $150.",
     "Intercambio entre jugadores: abre la ficha de alguien cercano y pulsa «Intercambiar espada». Solo se pueden intercambiar espadas, por dinero y/o por otra espada; las ediciones limitadas conservan su número de serie.",

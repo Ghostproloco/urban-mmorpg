@@ -342,7 +342,7 @@ Ahora mismo la vitrina (`client/public/assets/world/objects/arm_showcase.png`) l
 Pixel-art game prop, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down city game style (same as the armory furniture: dark steel, brick-red wood floors, warm lights). A floor-standing weapon display case seen from the front-top: steel base cabinet with a small empty gold-edged price plate, a tall glass front with a dark navy empty interior lit by a warm spotlight from the lid, light-blue glass reflections, a thin lit lid strip. Size about 68x66 px, 4 variants: (1) normal steel, (2) gold-trimmed premium for limited editions, (3) same with a red "SOLD OUT" ribbon on the glass, (4) open door ajar. Weapon NOT included.
 ```
 
-## 27. Rifle francotirador limitado "Nocturna" (vampiro) + 2 pistolas + 4 botones  ·  PENDIENTE (aún no hay arte ni código)
+## 27. Rifle francotirador limitado "Nocturna" (vampiro) + 2 pistolas + 4 botones  ·  HECHO (importado con tools/import_nocturna.py; ver NOTAS.md). Faltan las hojas A (iconos), F (tumbado) y las 4 direcciones limpias de B/E
 Diseño (original, sin marcas): rifle de francotirador larguísimo, cuerpo negro mate, culata de hueso pálido con forma de ala de murciélago, detalles carmesí y oro, un ojo rojo que brilla en el cargador, venas rojas que laten. A la espalda lleva dos pistolas gemelas "Colmillos" (negras, cañón con forma de colmillo, empuñadura de hueso). Edición limitada numerada (propongo 75 copias, serie `inv.serial_nocturna`).
 Los 4 botones (teclas Q R F G):
 1. **Q · Colmillos** — cambia a las dos pistolas gemelas (ráfagas rápidas con las dos manos); pulsar otra vez vuelve al rifle.
@@ -402,3 +402,8 @@ Pixel-art overlay sheet on a pure black background (it will be added over the ch
 ```
 
 Cuando tengas las hojas, súbelas a `raw/` y las integro como la Tempestad y la Eclipse: arma limitada con stock y número de serie en el servidor, los 4 botones (cambio a pistolas, silenciador, tumbado con mira, mordisco de sangre) con cooldown y reglas validadas en el servidor, el arma en la espalda y los sonidos (los genero yo con ElevenLabs).
+
+**F2) Falta: personaje tumbado de verdad (sustituye al provisional) → `raw/nocturna_prone.png`**
+```
+Pixel-art sprite sheet on a solid flat green background (#00ff00), same 3/4 top-down city game character as the game (about 64x96 px, 1px dark outline). A character lying flat on the ground on their belly, holding a very long black sniper rifle with a bone bat-wing stock and a scope pointing forward, 4 directions in 4 columns (down, up, left, right). Row 1: aiming idle (2 breathing frames), row 2: firing recoil (2 frames), row 3: getting down to the floor (3 frames), row 4: getting up (3 frames). Each frame in its own clearly separated cell of 128x128 px, identical size. Original design, no real brands.
+```

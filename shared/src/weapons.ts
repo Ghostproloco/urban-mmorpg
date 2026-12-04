@@ -2,11 +2,14 @@
 
 export type WeaponStyle = "punch" | "swing" | "thrust" | "shoot";
 
-export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice";
+export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice" | "blood";
 /** an active power on its own button (needs the weapon in hand): lasts `duration` ms, then recharges for `cooldown` ms from the press */
 /** one button of a weapon: `duration` > 0 for timed powers (Sobrecarga), 0 for instant ones; `key` is the keyboard key */
+export const NOC_BITE_MS = 10_000;           // how long an armed Mordisco de sangre waits for the shot
 export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number; key: string }
 export interface WeaponDef {
+  /** internal second mode of another weapon (NOCTURNA's twin pistols): never sold, never owned, only equipped through its parent */
+  hidden?: boolean;
   /** swords only: these can be traded between players (see the trade system in game.ts) */
   tradable?: boolean;
   id: string;
@@ -89,6 +92,20 @@ Object.assign(WEAPONS, {
       { id: "curse", name: "Círculo Maldito", desc: "Un círculo de runas en el suelo durante 4,5 s: los que pisan se maldicen, andan flojos y te roban vida.", cooldown: 16_000, duration: 0, key: "G" },
     ] },
 });
+// Limited edition (numbered): NOCTURNA, a vampire sniper rifle with four buttons. In "Colmillos" mode the hidden twin
+// pistols `nocturna_fangs` are the weapon in the hand (the server swaps them; nobody can buy or own them).
+const NOC_ABILITIES: AbilityDef[] = [
+  { id: "pistols", name: "Colmillos", desc: "Cambia a las dos pistolas gemelas: ráfagas rápidas. Púlsalo otra vez para volver al rifle.", cooldown: 1_200, duration: 0, key: "Q" },
+  { id: "silencer", name: "Silenciador", desc: "Pone o quita el silenciador: casi nadie oye ni ve tus disparos, pero pierdes un poco de alcance y daño.", cooldown: 1_200, duration: 0, key: "R" },
+  { id: "prone", name: "Francotirador", desc: "Te tiras al suelo y miras por la mira: más daño y alcance, las balas perforan, pero no puedes moverte. Púlsalo para levantarte.", cooldown: 1_800, duration: 0, key: "F" },
+  { id: "bite", name: "Mordisco de sangre", desc: "Tu siguiente disparo del rifle es una bala carmesí que hace más daño y te cura la mitad de lo que haga.", cooldown: 14_000, duration: NOC_BITE_MS, key: "G" },
+];
+Object.assign(WEAPONS, {
+  nocturna: { id: "nocturna", name: "NOCTURNA", kind: "gun", style: "shoot", element: "blood", ammoName: "Balas de sangre", damage: 48, range: 880, cooldown: 1050, price: 2_000_000,
+    magazine: 5, reload: 2300, tolerance: 17, projectileSpeed: 1500, shop: "armory", limited: 75, abilities: NOC_ABILITIES },
+  nocturna_fangs: { id: "nocturna_fangs", name: "COLMILLOS", kind: "gun", style: "shoot", element: "blood", ammoName: "Colmillos", damage: 7, range: 430, cooldown: 115, price: 0,
+    magazine: 30, reload: 1500, tolerance: 19, projectileSpeed: 950, auto: true, hidden: true, abilities: NOC_ABILITIES },
+});
 export const START_WEAPONS = ["fists", "knife"];
 export const DEFAULT_WEAPON = "fists";
 
@@ -98,7 +115,7 @@ export const ROOT_MS: Record<string, number> = {
   fists: 120, knife: 140, pan: 200, bat: 280, skateboard: 220, wrench: 260, sword: 300,
   pistol: 260, laser: 150, shotgun: 520, revolver: 420, smg: 130, rifle: 200,
   flamer: 80, acid: 180, tesla: 110, grenadier: 420, cryo: 100,
-  tempest: 100, eclipse: 110, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
+  tempest: 100, eclipse: 110, nocturna: 420, nocturna_fangs: 100, tactical: 95, carbine: 115, pump: 480, battle: 200, drum: 300, hunter: 650, plasma: 105, launcher: 700,
 };
 export const rootMs = (id: string) => ROOT_MS[id] ?? 150;
 /** how fast you can still walk while planted: quick weapons (fists, knife, SMGs...) only slow you down so mashing the
@@ -119,7 +136,7 @@ export function weaponLine(w: WeaponDef): string {
 
 /** the armory's display cases, in the order they are placed in the room (cheapest first); the client draws one weapon over each `arm_showcase` object in this order */
 export function armoryShowcaseOrder(): string[] {
-  return Object.values(WEAPONS).filter((w) => w.shop === "armory").sort((a, b) => a.price - b.price || a.id.localeCompare(b.id)).map((w) => w.id);
+  return Object.values(WEAPONS).filter((w) => w.shop === "armory" && !w.hidden).sort((a, b) => a.price - b.price || a.id.localeCompare(b.id)).map((w) => w.id);
 }
 
 /** player-to-player trading: only weapons flagged `tradable` (the swords) can change hands */

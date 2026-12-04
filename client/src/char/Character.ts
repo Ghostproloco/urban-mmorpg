@@ -48,6 +48,9 @@ export class Character extends Phaser.GameObjects.Container {
   private skinFx?: Phaser.GameObjects.Sprite;
   private chargeKind: "tx" | "ex" = "tx";
   private auraFx?: Phaser.GameObjects.Sprite;
+  /** NOCTURNA: silencer, lying down and the armed blood bite (the weapon itself comes through setWeapon) */
+  private noc = { silent: false, prone: false, bite: false };
+  private nocGlow?: Phaser.GameObjects.Image; private proneGun?: Phaser.GameObjects.Image; private nextMist = 0; private nextSpark = 0;
   private curseFx?: Phaser.GameObjects.Sprite; private curseTick?: Phaser.Time.TimerEvent;
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
@@ -145,6 +148,21 @@ export class Character extends Phaser.GameObjects.Container {
     if (want) this.backImg.setTexture(`wp_${want}`);
     this.backImg.setVisible(!!want);
   }
+  setNoc(n: { silent: boolean; prone: boolean; bite: boolean }) { this.noc = { ...n }; if (!n.prone) this.proneGun?.setVisible(false); }
+  /** the vampire rifle is alive: a heartbeat glow on the weapon, rising sparks when still, blood mist behind the feet when walking */
+  private vampFx(now: number, prone: boolean) {
+    const sc = this.scene, wimg = this.held.objects[1] as Phaser.GameObjects.Image;
+    if (!this.nocGlow) { this.nocGlow = sc.add.image(0, 0, "glow").setTint(0xff2040).setBlendMode(Phaser.BlendModes.ADD); this.add(this.nocGlow); }
+    const beat = Math.pow(Math.max(0, Math.sin(now / 310)), 6) + .6 * Math.pow(Math.max(0, Math.sin(now / 310 - .9)), 6), big = this.noc.bite ? 1.7 : 1;
+    const gx = prone && this.proneGun ? this.proneGun.x : wimg.visible ? wimg.x : 8, gy = prone && this.proneGun ? this.proneGun.y : wimg.visible ? wimg.y : -26;
+    this.nocGlow.setVisible(true).setPosition(gx, gy).setScale((.2 + .1 * beat) * big).setAlpha(Math.min(1, (.3 + .5 * beat) * big));
+    const puff = (x: number, y: number, rise: number, from: number, to: number, ms: number, depth: number) => {
+      const p = sc.add.image(x, y, "glow").setTint(0xff2a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setScale(from).setAlpha(.55);
+      sc.tweens.add({ targets: p, y: y - rise, scale: to, alpha: 0, duration: ms, onComplete: () => p.destroy() });
+    };
+    if ((this.anim === "walk" || this.anim === "run") && !prone && now >= this.nextMist) { this.nextMist = now + 110; puff(this.x + (Math.random() - .5) * 8, this.y - 3, 4, .14, .36, 560, this.y - 1); }
+    else if ((this.anim === "idle" || prone) && now >= this.nextSpark) { this.nextSpark = now + (this.noc.bite ? 140 : 420); puff(this.x + (gx + (Math.random() - .5) * 14) * this.scaleX, this.y + (gy + (Math.random() - .5) * 6) * this.scaleY, 18, .05, .02, 760, 1_000_024); }
+  }
   /** Sobrecarga: electric hair, eyes and sparks over the character, plus a flame of lightning at the feet */
   setCharged(on: boolean, kind: "tx" | "ex" = "tx") {
     if (on === !!this.skinFx && (!on || this.chargeKind === kind)) return;
@@ -231,6 +249,8 @@ export class Character extends Phaser.GameObjects.Container {
     else a = this.anim;
     if (this.anim === "idle" && WEAPONS[this.weapon]?.kind === "gun" && a === "idle") a = "aim";
     if(this.carry && this.anim==="idle") a="aim";
+    const prone = this.noc.prone && this.anim !== "dead" && this.anim !== "sit" && !this.carry;
+    if (prone) { a = "dead"; mode = "hold"; }
     if(now<this.pickupUntil && this.carry==="trashpick") a="thrust";
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
@@ -252,6 +272,7 @@ export class Character extends Phaser.GameObjects.Container {
     let expr: HeadRow = "neutral";
     if (this.anim === "dead") expr = this.hp <= 0 ? "dead" : "unconscious";
     else if (now < this.hurtUntil) expr = "hurt";
+    else if (prone) expr = "angry";
     else if (mode !== "hold" && mode !== "reload") expr = "angry";
     else if (this.bubble && now < this.bubbleUntil && Math.floor(now / 160) % 2 === 0) expr = "talk";
     else if (this.hp < this.maxHp * 0.35) expr = "injured";
@@ -273,7 +294,7 @@ export class Character extends Phaser.GameObjects.Container {
     // hands and weapon: drawn above the body, but behind the head when we only see the character's back
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
-    const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit";
+    const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit" && !prone;
     this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry, move: this.anim, t: now });
     this.work.update(this.carry,this.dir,ny-idleNeck[1],now<this.pickupUntil?Math.sin((1-(this.pickupUntil-now)/650)*Math.PI):0,showHeld);
     const north = this.dir === "north";
@@ -300,6 +321,14 @@ export class Character extends Phaser.GameObjects.Container {
       this.skinFx.setFrame(col + 4 * (Math.floor(now / 110) % 2));
       this.auraFx?.setDepth(0);
     }
+    // NOCTURNA: lying with the long rifle on the ground in front of us; the rifle is alive (glow, sparks, blood mist)
+    if (prone) {
+      if (!this.proneGun) { this.proneGun = this.scene.add.image(0, 0, "wp_nocturna_east"); this.add(this.proneGun); }
+      const v = ({ east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] } as Record<Dir, number[]>)[this.dir];
+      this.proneGun.setTexture(`wp_nocturna_${this.dir}`).setVisible(true).setPosition(v[0] * 40, -9 + v[1] * 20).setScale(1.2);
+    } else this.proneGun?.setVisible(false);
+    if ((this.weapon === "nocturna" || this.weapon === "nocturna_fangs") && this.anim !== "dead" && this.anim !== "sit" && !this.carry && this.scene.textures.exists("glow")) this.vampFx(now, prone);
+    else this.nocGlow?.setVisible(false);
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
     const top = this.y + (ny - 38 - (this.hat.visible ? 9 : 0)) * this.scaleY;

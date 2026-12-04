@@ -152,3 +152,15 @@ describe("armory display cases and the single gang base", () => {
     expect(map.art).toContain(LAYOUT_ART);
   });
 });
+
+describe("armory cases reach maps saved before a new weapon went on sale", () => {
+  it("adds only the missing display cases, once", async () => {
+    const { graftArmoryCases } = await import("../shared/src");
+    const old = structuredClone(map), room = old.rooms!.find((r) => r.title === "Armory")!;
+    const cases = old.objects.filter((o) => o.type === "arm_showcase" && o.x > room.x && o.x < room.x + room.w && o.y > room.y && o.y < room.y + room.h);
+    old.objects = old.objects.filter((o) => o !== cases[0] && !(cases[1] && o === cases[1]));
+    expect(graftArmoryCases(old, map)).toBe(2);
+    expect(graftArmoryCases(old, map)).toBe(0);
+    expect(old.objects.filter((o) => o.type === "arm_showcase")).toHaveLength(map.objects.filter((o) => o.type === "arm_showcase").length);
+  });
+});

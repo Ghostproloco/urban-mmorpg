@@ -116,3 +116,17 @@ export function refreshArmory(saved: MapData, gen: MapData): boolean {
   saved.shops = (saved.shops ?? []).filter((s) => s.id !== shop.id).concat({ ...shop });
   return true;
 }
+
+/** A new weapon on sale needs one more display case in the Armory: copy the cases of the generated city that `saved` lacks
+ *  (same room, 6 px tolerance). Only for maps of the same size. Returns how many were added. */
+export function graftArmoryCases(saved: MapData, gen: MapData): number {
+  if (saved.width !== gen.width || saved.height !== gen.height || saved.tile !== gen.tile) return 0;
+  const room = gen.rooms?.find((r) => r.title === "Armory"); if (!room) return 0;
+  let n = 0;
+  for (const o of gen.objects) {
+    if (o.type !== "arm_showcase" || !inside(room, o.x, o.y)) continue;
+    if (saved.objects.some((s) => s.type === "arm_showcase" && Math.hypot(s.x - o.x, s.y - o.y) < 6)) continue;
+    saved.objects.push(structuredClone(o)); n++;
+  }
+  return n;
+}
