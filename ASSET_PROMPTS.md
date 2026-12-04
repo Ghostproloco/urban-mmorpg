@@ -265,3 +265,38 @@ Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, ori
 Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, original design, flat cartoon shading. Floors: black marble, dark carpet with a thin gold border, grey tile. Walls: slate grey and black marble (top and bottom faces, corners). Objects: long control desk with 3 monitors, big wall screen showing an abstract city map, server rack with blinking lights, round meeting table with 6 chairs, leather sofas, filing cabinets, coffee machine, water cooler, trophy shelf, potted monstera, floor lamps, a locked steel door piece.
 ```
 Cuando las tengas, súbelas a `raw/` y las integro (`tools/build_world_assets.py`): cada base usa su fachada y la sala común con la caja fuerte de 4 estados; la Casa de Eventos gana escenario, pista de baile y marcador.
+
+## 24. Arma limitada "Tempestad" (carabina de riel eléctrica) + habilidad
+Diseño original: carabina negra y cobre con bobinas azul eléctrico. Arma de **edición limitada** (numerada, ej. 250 unidades). Disparo normal = rayo rápido. **Botón de habilidad** (cooldown ~20 s): *Sobrecarga* → 3 s de ráfagas que perforan y saltan en cadena entre enemigos cercanos, con tormenta de rayos alrededor del jugador.
+
+**A) Icono del arma + variantes (inventario/tienda) → `raw/tempest_icons.png`**
+```
+Pixel-art sheet, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down game style. A limited-edition electric rail carbine called "Tempest": matte black body, copper coils, glowing electric-blue core, small gold serial plate. 4 icons 96x96 px in a row: 1) normal, 2) charged (coils glowing bright, sparks), 3) golden collector variant, 4) icon of a lightning bolt inside a hexagon (ability button). Plus a 64x64 "LIMITED EDITION" badge with no text, only a star and a number slot.
+```
+
+**B) Arma en la mano, 4 direcciones → `raw/tempest_hand.png`**
+```
+Pixel-art sprite sheet, transparent background, same style as a 3/4 top-down city game character, 1px dark outline. The Tempest rail carbine (black body, copper coils, blue glowing core) held by a character, 4 directions (down, up, left, right) x 3 frames: idle, aim, recoil. Each frame 64x64 px. Extra row: the same weapon with the core glowing white-blue and tiny lightning sparks around it (overcharge state), 4 directions x 2 frames.
+```
+
+**C) Efectos del disparo normal → `raw/tempest_fx.png`**
+```
+Pixel-art VFX sprite sheet, transparent background, additive-looking bright colours, no outline needed. Row 1: muzzle flash, 5 frames 64x64 (blue-white electric burst). Row 2: bullet projectile, a short bright blue lightning dart 48x16 px, 4 loop frames. Row 3: impact on a target, 6 frames 64x64 (blue spark ring, small arcs). Row 4: lightning chain arc segments, 3 variants 96x16 px, horizontal, to be rotated. Row 5: shell/energy cell ejected, 4 frames 16x16.
+```
+
+**D) Efectos de la habilidad "Sobrecarga" → `raw/tempest_ability.png`**
+```
+Pixel-art VFX sprite sheet, transparent background, bright electric blue, white and violet, original design. Row 1: ground ring of energy appearing around the player, 8 frames 192x192 px (lightning circle, expanding then looping). Row 2: lightning bolt striking from the sky, 7 frames 64x192 px, with impact flash. Row 3: aura around a character, 6 loop frames 96x96 px, crackling electricity. Row 4: big piercing beam segment, 5 frames 128x32 px, horizontal. Row 5: end-of-ability shockwave, 8 frames 256x256 px, with floating sparks. Row 6: scorch mark on the ground that fades, 4 frames 64x64 px.
+```
+
+**E) Botón de habilidad (UI) → `raw/tempest_button.png`**
+```
+Pixel-art UI sheet, transparent background, 96x96 px each. A round ability button: dark metal ring, copper rivets, central lightning-bolt icon in electric blue. 4 states: ready (glowing, pulsing), pressed, cooldown (greyed with a darker sector, 8 progressive fill frames in a second row), and active (white-gold glow while the ability lasts). No text.
+```
+
+**F) Piel del jugador al usar la habilidad (opcional) → `raw/tempest_skin.png`**
+```
+Pixel-art overlay sheet, transparent background, 64x64 px frames matching a 3/4 top-down character: glowing blue eyes, electric sparks on the arms and hair standing up, 4 directions x 2 loop frames. Original design, no real characters.
+```
+
+Sonidos (disparo, sobrecarga, trueno, "listo") los puedo generar yo con ElevenLabs. Cuando subas las hojas a `raw/`, las integro: arma limitada con stock en el servidor, botón de habilidad con cooldown validado en el servidor, cadena de rayos y efectos.
