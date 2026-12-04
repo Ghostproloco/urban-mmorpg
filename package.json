@@ -21,9 +21,15 @@
     "migrate:firebase": "tsx tools/migrate-firestore.ts"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^5.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "tsx": "4.19.2",
     "typescript": "5.6.3",
     "vitest": "2.1.8"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

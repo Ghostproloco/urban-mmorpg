@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@urban/shared": "0.1.0",
-    "firebase": "^12.19.0",
+    "firebase": "^13.4.0",
     "phaser": "3.80.1"
   },
   "devDependencies": {

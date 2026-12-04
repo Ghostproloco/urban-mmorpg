@@ -15,7 +15,7 @@ La integración está desactivada hasta configurar y migrar un proyecto real. Pu
 
 ## Crear el proyecto y prepararlo
 
-Requiere acceso a la cuenta Google propietaria y al host del servidor. No compartir claves privadas en chat ni en GitHub.
+Requiere Node.js 22 o superior, acceso a la cuenta Google propietaria y al host del servidor. No compartir claves privadas en chat ni en GitHub.
 
 1. Crear un proyecto Firebase independiente para Urban City. Crear Firestore en modo nativo y elegir su región antes de importar (por ejemplo, una región UE adecuada al servidor).
 2. En Authentication activar Google y Email/Password; seleccionar correo de soporte. Añadir `city.legendcourt.com` a dominios autorizados. Activar política de contraseña mínima de 8 caracteres y protección contra enumeración de correos. Configurar las plantillas y comprobar entrega de verificación y recuperación.
