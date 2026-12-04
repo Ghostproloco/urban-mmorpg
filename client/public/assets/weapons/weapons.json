@@ -532,7 +532,7 @@
     10
    ],
    "kind": "gun",
-   "sc": 0.85,
+   "sc": 1.25,
    "views": {
     "east": {
      "w": 68,
@@ -582,7 +582,8 @@
       65
      ]
     }
-   }
+   },
+   "flair": true
   },
   "eclipse": {
    "w": 78,
@@ -594,7 +595,8 @@
    "kind": "melee",
    "sc": 1.5,
    "holdDelta": -28,
-   "twoHand": true
+   "twoHand": true,
+   "flair": true
   }
  },
  "hands": {

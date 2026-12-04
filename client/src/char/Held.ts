@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 interface ArtView { w: number; h: number; grip: P; tip?: P }
-interface WeaponArt extends ArtView { twoHand?: boolean; holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
+interface WeaponArt extends ArtView { flair?: boolean; twoHand?: boolean; holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
 const FEET: P = [40, 68];
 const WEAPON_SCALE = 1.9;
 
@@ -54,6 +54,7 @@ export class Held {
   private fx: Phaser.GameObjects.Graphics;
   private arms: Phaser.GameObjects.Graphics;
   private current = "";
+  private drawAt = -1e9;
   private meta: Record<string, WeaponArt>;
   readonly objects: Phaser.GameObjects.GameObject[];
 
@@ -89,6 +90,7 @@ export class Held {
       this.weapon.setVisible(false); this.handH.setVisible(false); this.handS.setVisible(false);
       return null;
     }
+    if (this.current !== i.weapon && this.meta[i.weapon]?.flair) this.drawAt = i.t ?? 0;          // limited weapons are drawn with a flourish
     this.setWeapon(i.weapon);
     const dir = i.dir, east = dir === "west" ? "east" : dir;       // west is the mirror of east
     const mirror = dir === "west";
@@ -135,6 +137,17 @@ export class Held {
       }
     }
 
+    const art = this.meta[i.weapon];
+    if (art?.flair && i.mode === "hold" && i.t !== undefined) {
+      const t = i.t, mv = i.move;
+      if (gun) {                                                // ready stance: breathing when idle, lowered when walking, tucked and bouncing when running
+        if (mv === "run") hand = [hand[0] - 3, hand[1] + 5 + Math.sin(t * .02) * 1.6];
+        else if (mv === "walk") hand = [hand[0] - 1.5, hand[1] + 2.5 + Math.sin(t * .012)];
+        else hand = [hand[0], hand[1] + Math.sin(t * .003) * 1.1];
+      }
+      const dk = Math.min(1, (t - this.drawAt) / 450);           // draw: the weapon swings up into the hands
+      if (dk < 1) { const e = 1 - Math.pow(1 - dk, 3); hand = [hand[0], hand[1] + (1 - e) * 18]; angle -= (1 - e) * 85; }
+    }
     // weapon sprite: for west the sprite is mirrored and the angle reflected
     const screen = mirror ? 180 - angle : angle;
     if (armed) {

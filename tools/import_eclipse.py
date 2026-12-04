@@ -70,7 +70,7 @@ def main():
     def small(im, length): s = length / max(im.size); return im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.Resampling.LANCZOS)
     e = small(east, 78); w, h = e.size
     e.save(OUT / 'eclipse.png'); small(east, 84).save(OUT / 'eclipse_icon.png')
-    meta['weapons']['eclipse'] = {'w': w, 'h': h, 'grip': [round(w * .1), round(h * .5)], 'kind': 'melee', 'sc': 1.5, 'holdDelta': -28, 'twoHand': True}
+    meta['weapons']['eclipse'] = {'w': w, 'h': h, 'grip': [round(w * .1), round(h * .5)], 'kind': 'melee', 'sc': 1.5, 'holdDelta': -28, 'twoHand': True, 'flair': True}
     meta_path.write_text(json.dumps(meta, indent=1) + '\n')
 
     # ---- sword effects ------------------------------------------------------------------------------------------------

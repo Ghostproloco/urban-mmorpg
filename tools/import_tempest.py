@@ -111,7 +111,7 @@ def main():
         else: grip, tip = [round(w * .5), round(h * .28)], [round(w * .5), h - 1]
         im.save(OUT / f'tempest_{d}.png'); rec[d] = {'w': w, 'h': h, 'grip': grip, 'tip': tip}
     east.save(OUT / 'tempest.png'); small(cut_solid(hand, (1275, 134, 1727, 284)), 84).save(OUT / 'tempest_icon.png')
-    meta['weapons']['tempest'] = {**rec['east'], 'kind': 'gun', 'sc': .85, 'views': rec}
+    meta['weapons']['tempest'] = {**rec['east'], 'kind': 'gun', 'sc': 1.25, 'flair': True, 'views': rec}
     meta_path.write_text(json.dumps(meta, indent=1) + '\n')
 
     # ---- shop cards, ability icon and the limited badge --------------------------------------------------------

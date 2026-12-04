@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-tempest2", date: "5 Dec 2026", title: "TEMPESTAD más grande y con pose", items: [
+    "La TEMPESTAD se ve más grande en la mano.",
+    "Animación al sacarla (sube a las manos con un giro) y poses de parado (respira), andando (baja un poco) y corriendo (pegada al cuerpo y rebotando). ECLIPSE también se desenvaina con la misma animación.",
+  ] },
   { id: "2026-12-05-eclipse4", date: "5 Dec 2026", title: "ECLIPSE a dos manos", items: [
     "ECLIPSE se agarra con las dos manos de verdad: el otro brazo llega a la empuñadura.",
     "Poses nuevas: parado, guardia con la hoja en alto; andando, la espada baja hacia delante; corriendo, la hoja va echada hacia atrás.",
