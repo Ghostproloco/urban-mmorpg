@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Players communicate with the authoritative Node server. Even authenticated
+    // browsers cannot read password hashes/sessions or write wallets, roles or stock.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

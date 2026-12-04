@@ -1,10 +1,11 @@
 // Persistence: PostgreSQL when DATABASE_URL is set, otherwise a JSON file (dev only).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { FirestoreStore } from "./firestore-store";
 import type { Appearance } from "@urban/shared";
 
 export interface UserRow {
-  id: string; name: string; pass: string; role: "player" | "admin";
+  id: string; name: string; pass: string; firebaseUid?: string; role: "player" | "admin";
   x: number | null; y: number | null; hp: number; money: number; look: Appearance; created: number;
   inv?: Record<string, number>;
   kills?: number; deaths?: number; playSeconds?: number; weapons?: string[]; equipped?: string; status?: string; npcKills?: number;
@@ -271,5 +272,7 @@ export class PgStore implements Store {
 }
 
 export function makeStore(): Store {
+  if (process.env.STORE_BACKEND === "firestore") return new FirestoreStore();
+  if (process.env.STORE_BACKEND && process.env.STORE_BACKEND !== "legacy") throw new Error("Unknown STORE_BACKEND");
   return process.env.DATABASE_URL ? new PgStore(process.env.DATABASE_URL) : new FileStore(process.env.DATA_FILE ?? "server/data/dev.json");
 }

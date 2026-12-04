@@ -58,7 +58,7 @@ main() {
     if ! build_and_swap; then fail "no compila el cliente"; return 0; fi
     # prueba de humo: la versión nueva debe arrancar, responder y servir la web en un puerto aparte, sin tocar la base de datos real
     mkdir -p "$STATE_DIR/smoke"
-    ( PORT="$SMOKE_PORT" DATABASE_URL= DATA_FILE="$STATE_DIR/smoke/users.json" MAP_FILE="$STATE_DIR/smoke/map.json" \
+    ( PORT="$SMOKE_PORT" STORE_BACKEND=legacy DATABASE_URL= DATA_FILE="$STATE_DIR/smoke/users.json" MAP_FILE="$STATE_DIR/smoke/map.json" \
       exec node --import tsx server/src/index.ts >/dev/null 2>&1 9>&- ) & local SP=$!
     local ok=0
     if wait_healthy "http://127.0.0.1:$SMOKE_PORT/api/health" 15 \
