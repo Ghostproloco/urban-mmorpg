@@ -14,6 +14,12 @@ const TEMPEST_FX: Record<string, [number, number, number, number, boolean]> = {
   shock: [256, 256, 7, 16, false], scorch: [64, 64, 4, 3, false], skin: [96, 144, 8, 1, false],
 };
 
+/** Eclipse effect strips (tools/import_eclipse.py): name -> [frame width, frame height, frames, fps, loops] */
+const ECLIPSE_FX: Record<string, [number, number, number, number, boolean]> = {
+  slash: [176, 160, 4, 18, false], wave: [160, 112, 4, 14, true], impact: [112, 112, 5, 22, false], cut: [128, 128, 3, 24, false], puff: [96, 96, 3, 14, false],
+  dash: [256, 64, 4, 22, false], ring: [192, 192, 8, 12, false], aura: [128, 112, 6, 14, true], rune: [192, 192, 6, 12, false], skin: [96, 120, 8, 1, false],
+};
+
 export class BootScene extends Phaser.Scene {
   constructor() { super("boot"); }
 
@@ -57,6 +63,7 @@ export class BootScene extends Phaser.Scene {
       for (const effect of ["shot", "trail", "impact", "ammo"]) this.load.image(`fx_${w.id}_${effect}`, `assets/weapons/${w.id}_${effect}.png`);
     }
     this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });
+    for (const [name, [fw, fh]] of Object.entries(ECLIPSE_FX)) this.load.spritesheet(`ex_${name}`, `assets/weapons/eclipse_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     for (const [name, [fw, fh]] of Object.entries(TEMPEST_FX)) this.load.spritesheet(`tx_${name}`, `assets/weapons/tempest_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
@@ -66,6 +73,10 @@ export class BootScene extends Phaser.Scene {
       grenade.generateTexture("grenade",16,16);grenade.destroy();
       this.makeGlowTexture();
       for (const [name, [, , n, fps, loop]] of Object.entries(TEMPEST_FX)) if (name !== "skin") this.anims.create({ key: `tx_${name}`, frames: this.anims.generateFrameNumbers(`tx_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
+      for (const [name, [, , n, fps, loop]] of Object.entries(ECLIPSE_FX)) if (name !== "skin") this.anims.create({ key: `ex_${name}`, frames: this.anims.generateFrameNumbers(`ex_${name}`, { start: 0, end: n - 1 }), frameRate: fps, repeat: loop ? -1 : 0 });
+      this.anims.create({ key: "ex_ring_in", frames: this.anims.generateFrameNumbers("ex_ring", { start: 0, end: 3 }), frameRate: 12 });
+      this.anims.create({ key: "ex_ring_loop", frames: this.anims.generateFrameNumbers("ex_ring", { start: 3, end: 6 }), frameRate: 10, repeat: -1 });
+      this.anims.create({ key: "ex_ring_out", frames: this.anims.generateFrameNumbers("ex_ring", { start: 6, end: 7 }), frameRate: 8 });
       this.anims.create({ key: "tx_ring_in", frames: this.anims.generateFrameNumbers("tx_ring", { start: 0, end: 3 }), frameRate: 14 });
       this.anims.create({ key: "tx_ring_loop", frames: this.anims.generateFrameNumbers("tx_ring", { start: 3, end: 6 }), frameRate: 12, repeat: -1 });
       this.anims.create({ key: "tx_ring_out", frames: this.anims.generateFrameNumbers("tx_ring", { start: 6, end: 7 }), frameRate: 10 });

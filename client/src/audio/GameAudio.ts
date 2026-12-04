@@ -9,7 +9,7 @@ const SAMPLES = ["shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "s
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
   "voice_wanted_1", "voice_wanted_2", "voice_wanted_3", "voice_wanted_4", "voice_wanted_5", "voice_wanted_clear", "voice_cop_1", "voice_cop_2", "voice_cop_3", "voice_cop_4",
-  "voice_race_open", "voice_race_win", "voice_raid", "shot_tempest", "tempest_overcharge", "tempest_thunder", "tempest_arc", "tempest_shock", "tempest_ready"];
+  "voice_race_open", "voice_race_win", "voice_raid", "shot_tempest", "tempest_overcharge", "tempest_thunder", "tempest_arc", "tempest_shock", "tempest_ready", "tempest_beam", "eclipse_slash", "eclipse_dash", "eclipse_wave", "eclipse_show", "eclipse_burst"];
 interface SampleEngine { a: AudioBufferSourceNode; b: AudioBufferSourceNode; ga: GainNode; gb: GainNode; key: string }
 
 /** Game SFX: recorded samples when they are loaded, otherwise synthesised locally with Web Audio. */
@@ -200,12 +200,21 @@ export class GameAudio {
     this.tone(700, .04, .09, "square", end); this.burst(.03, .16, 3000);
   }
   /** Tempestad ability sounds (recorded; the synthesised fallbacks keep it audible without the files) */
-  tempest(kind: "overcharge" | "thunder" | "arc" | "shock" | "ready", distance = 0) {
+  tempest(kind: "overcharge" | "thunder" | "arc" | "shock" | "ready" | "beam", distance = 0) {
     const v = Math.max(0, 1 - distance / (kind === "overcharge" || kind === "shock" ? 900 : 700)); if (!v) return;
-    const vol = { overcharge: .95, thunder: .8, arc: .5, shock: .95, ready: .6 }[kind];
+    const vol = { overcharge: .95, thunder: .8, arc: .5, shock: .95, ready: .6, beam: .9 }[kind];
     if (this.play(`tempest_${kind}`, v * vol, kind === "arc" ? .94 + Math.random() * .12 : 1)) return;
     if (kind === "ready") { this.tone(880, .08, .1, "sine"); this.tone(1320, .12, .1, "sine", .09); return; }
     this.burst(kind === "shock" ? .4 : .15, .3 * v, 3000); this.tone(kind === "overcharge" ? 220 : 120, .3, .2 * v, "sawtooth");
+  }
+  /** Eclipse sounds (recorded; synthesised fallbacks keep it audible without the files) */
+  eclipse(kind: "slash" | "dash" | "wave" | "show" | "burst", distance = 0) {
+    const v = Math.max(0, 1 - distance / (kind === "burst" || kind === "show" ? 900 : 650)); if (!v) return;
+    const vol = { slash: .85, dash: .9, wave: .85, show: .9, burst: 1 }[kind];
+    if (this.play(`eclipse_${kind}`, v * vol, kind === "slash" ? .95 + Math.random() * .1 : 1)) return;
+    if (kind === "burst") { this.burst(.4, .3 * v, 2500); this.tone(70, .4, .22 * v, "sawtooth"); }
+    else if (kind === "show") { this.tone(220, .6, .12 * v, "sine"); this.tone(330, .6, .1 * v, "sine", .2); }
+    else { this.burst(.12, .16 * v, 5200); this.tone(kind === "dash" ? 600 : 400, .15, .08 * v, "triangle"); }
   }
   explosion(distance = 0) {
     const v = Math.max(0, 1 - distance / 900);

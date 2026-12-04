@@ -458,3 +458,17 @@
 **Cómo se probó**: `npm test` (146 OK; 4 pruebas nuevas: precio/serie/agotada, perforar+cadena, cooldown, espalda), typecheck y Playwright con 2 jugadores: comprar $1.500.000 en la Armería, equipar, Q (anillo, rayos, aura, onda de choque, cuenta atrás 20 s), el otro jugador recibe daño y ve los efectos, arma a la espalda en 4 direcciones, iPhone horizontal emulado (botón bien colocado).
 **NO probado**: iPhone real (táctil y rendimiento de los efectos), sonido con altavoz (solo comprobé que los mp3 se generan y cargan), compra con PostgreSQL, dos compradores a la vez de la última copia.
 **Pendiente**: el arma en mano no cambia de dibujo con la habilidad (solo aura y piel); la marca de quemadura solo usa su primer fotograma; las pestañas de otras tiendas siguen con filas; añadir pedestales de verdad en la Armería si se quiere.
+
+## ECLIPSE, botones de habilidad nuevos, Riel y vida 50 (5 dic 2026)
+**Qué**
+- **ECLIPSE**: katana limitada (100 copias numeradas, $1.000.000, Armería). Importada de las 5 hojas `raw/eclipse_*.jpg` con `python3 tools/import_eclipse.py` (espada en mano, strips de efectos en `assets/weapons/eclipse_fx/`, iconos de botón `ab_*.png`, tarjeta `eclipse_card_0.png` compuesta con el sable y el anillo; la insignia es la misma "001" de la Tempestad). La hoja `button` (discos de metal) NO se usa: el usuario pidió botones normales.
+- **Habilidades múltiples**: `WeaponDef.abilities[]` (`id, name, desc, cooldown, duration, key`); mensaje `{t:"ability", n}`; cooldown por habilidad (`Player.abReady["arma:id"]`); `cooldown`/`ability` llevan `id`. Cliente: `ui/AbilityBar.ts` (botones redondos de cristal con el efecto dentro, barrido de recarga, teclas Q/R/F; en móvil se apilan encima del pad de ataque).
+- ECLIPSE: **Corte Lunar** (Q: dash servidor de hasta 260 px, para en paredes/agua/zona segura, corta a todos en 34 px de la línea, 12 de daño), **Media Luna** (R: proyectil perforante 420 px, 14), **Eclipse** (F: giro de "show off" 0,85 s con aura/runas y luego explosión de 150 px, hasta 22). Ataque normal: sablazo con media luna gigante alternada + sonido propio.
+- TEMPESTAD ahora tiene 2 botones: Sobrecarga (Q) y **Riel** (R: rayo de 560 px que atraviesa, 22).
+- Sonidos ElevenLabs nuevos (`tools/make_sfx.py`): tempest_beam, eclipse_slash/dash/wave/show/burst.
+- **Vida máxima 100 → 50** (`MAX_HP`). Daño de armas ×0,5 (mín. 1), mobs: vida y daño ×0,5, curas ×0,5 (botiquín = toda la vida), coche (golpe) ×0,5, habilidades ×0,5. Así el tiempo para matar se mantiene. Si se quiere otro equilibrio es solo editar `shared/src/weapons.ts` / `mobs.ts` / `items.ts`.
+**Cómo se probó**
+- `npm test` 148 OK (tests nuevos: Riel, ECLIPSE compra/serie/3 botones/cooldowns; los viejos ajustados a 50 HP); `npm run typecheck` OK.
+- Playwright (escritorio y móvil apaisado, servidor con mapa nuevo): comprar ECLIPSE con $1M, tarjeta con 3 habilidades, equipar, 3 botones, sablazo, dash (+268 px y daño al otro jugador), media luna, show-off y explosión, recarga en los botones, Riel con la Tempestad, el otro jugador ve los efectos.
+**NO probado**: iPhone real, sonido por altavoces, PostgreSQL, compra simultánea de la última copia, rebote de dash contra otros muros/puertas, equilibrio real de combate con 50 HP (solo cálculo ×0,5).
+**Limitaciones / pendiente**: sin lunge del cuerpo al atacar (solo sablazo + animación de espada); el show-off gira con las 4 direcciones del sprite; hoja de iconos (cards) de Eclipse no enviada, la tarjeta de tienda está compuesta; el aura/skin usa solo el frame 0 de la hoja `skin`.

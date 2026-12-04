@@ -10,7 +10,7 @@ import { CityMotion } from "../world/CityMotion";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
 import { WeaponDock } from "../ui/WeaponDock";
-import { AbilityButton } from "../ui/AbilityButton";
+import { AbilityBar } from "../ui/AbilityBar";
 import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { GameAudio } from "../audio/GameAudio";
@@ -42,7 +42,8 @@ export class WorldScene extends Phaser.Scene {
   private controls!: Controls;
   private hud!: Hud;
   private weaponDock!: WeaponDock;
-  private abilityBtn!: AbilityButton;
+  private abilityBar!: AbilityBar;
+  private slashFlip = false;
   private chargedUntil = 0;
   /** players whose Sobrecarga is on: ground ring + electric skin follow them */
   private charge = new Map<string, { ring: Phaser.GameObjects.Sprite; ch: Character; until: number }>();
@@ -145,9 +146,9 @@ export class WorldScene extends Phaser.Scene {
     this.weaponDock.onEquip = id => this.net.send({ t: "weapon", op: "equip", id });
     this.weaponDock.onReload = () => this.net.send({ t: "weapon", op: "reload" });
     this.weaponDock.onBack = id => { this.player.setBack(id); this.net.send({ t: "weapon", op: "back", id: id || undefined }); };
-    this.abilityBtn = new AbilityButton();
-    this.abilityBtn.onPress = () => this.pressAbility();
-    this.abilityBtn.onReady = () => this.audio.tempest("ready");
+    this.abilityBar = new AbilityBar();
+    this.abilityBar.onPress = n => this.pressAbility(n);
+    this.abilityBar.onReady = () => this.audio.tempest("ready");
     this.weaponDock.onOpenChange = open => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101);
     this.hud.onFocusChange = (typing) => { this.controls.enabled = !typing && !this.menu?.isOpen() && !this.panel?.isOpen() && !this.shopWin?.isOpen() && !this.weaponDock.isOpen(); };
@@ -393,7 +394,7 @@ export class WorldScene extends Phaser.Scene {
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
-        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil); this.abilityBtn.setWeapon(m.equipped);
+        this.weaponDock.setArsenal(m.owned, m.equipped, m.ammo, m.reloadUntil); this.abilityBar.setWeapon(m.equipped);
         break;
       }
       case "swing": {
@@ -402,7 +403,8 @@ export class WorldScene extends Phaser.Scene {
         if (!m.pellet && !(m.from === this.myId && this.predicted)) ch?.playAttack(w.style);      // our own swing already started locally
         if (m.from === this.myId) this.predicted = false;
         const distance=Math.hypot(m.x-this.player.x,m.y-this.player.y);
-        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else this.audio.melee(distance,m.weapon);}
+        if(!m.pellet){if(w.kind==="gun")this.audio.shot(m.weapon,distance);else if(w.id==="eclipse")this.audio.eclipse("slash",distance);else this.audio.melee(distance,m.weapon);}
+        if (w.id === "eclipse" && !m.pellet) this.eclipseSlash(m.x, m.y, m.dir, m.from);
         if (w.kind === "gun") {                                                       // originate at the actual held barrel
           ch?.refresh(0);
           const [sx, sy] = ch?.muzzleWorld() ?? [m.x, m.y - 22];
@@ -410,7 +412,7 @@ export class WorldScene extends Phaser.Scene {
           const texture = w.element ? `fx_${w.id}_shot` : w.blastRadius ? "grenade" : "bullet";
           const bullet = this.add.image(sx, sy, texture).setDepth(1_000_025)
             .setRotation(Math.atan2(ey - sy, ex - sx));
-          const hot = this.charge.has(m.from) && w.ability;                              // Sobrecarga: bigger, brighter bolts
+          const hot = this.charge.has(m.from) && !!w.abilities?.some(a => a.id === "overcharge");                              // Sobrecarga: bigger, brighter bolts
           const size = (w.element ? 28 : w.blastRadius ? 14 : 16) * (hot ? 1.6 : 1);
           if (w.id === "tempest") {
             const flash = this.add.sprite(sx, sy, "tx_muzzle").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(hot ? .9 : .6).setRotation(Math.atan2(ey - sy, ex - sx));
@@ -433,15 +435,25 @@ export class WorldScene extends Phaser.Scene {
       }
       case "ability": {
         const ch = m.from === this.myId ? this.player : this.remotes.get(m.from)?.ch;
-        if (ch) this.chargeFx(m.from, ch, m.ms);
-        this.audio.tempest("overcharge", Math.hypot(m.x - this.player.x, m.y - this.player.y));
-        if (m.from === this.myId) this.cameras.main.shake(260, 0.006);
+        const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+        if (m.id === "overcharge") {
+          if (ch) this.chargeFx(m.from, ch, m.ms);
+          this.audio.tempest("overcharge", dist);
+          if (m.from === this.myId) this.cameras.main.shake(260, 0.006);
+        } else if (m.id === "eclipse") this.eclipseShow(ch, m.x, m.y, m.ms, dist);
+        else if (m.id === "beam") this.audio.tempest("beam", dist);
+        else if (m.id === "dash") { ch?.playAttack("swing"); this.audio.eclipse("dash", dist); }
+        else if (m.id === "wave") { ch?.playAttack("swing"); this.audio.eclipse("wave", dist); }
         break;
       }
-      case "cooldown": this.abilityBtn.start(m.weapon, m.ready, m.active); this.chargedUntil = Date.now() + m.active; break;
+      case "cooldown": this.abilityBar.start(m.weapon, m.id, m.ready, m.active); if (m.id === "overcharge") this.chargedUntil = Date.now() + m.active; break;
+      case "beam": this.beamFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22, m.from === this.myId); break;
+      case "dash": this.dashFx(m.from, m.x1, m.y1, m.x2, m.y2); break;
+      case "wave": this.waveFx(m.id, m.x, m.y - 26, m.dir, m.range, m.speed); break;
+      case "cut": this.cutFx(m.x, m.y - 26); break;
       case "arc": this.arcFx(m.x1, m.y1 - 22, m.x2, m.y2 - 22); break;
       case "strike": this.strikeFx(m.x, m.y); break;
-      case "shock": this.shockFx(m.x, m.y, m.radius); break;
+      case "shock": if (m.weapon === "eclipse") this.eclipseBurst(m.x, m.y, m.radius); else this.shockFx(m.x, m.y, m.radius); break;
       case "blast": {
         const grenade=this.projectiles.get(m.id);grenade?.destroy();this.projectiles.delete(m.id);
         this.audio.explosion(Math.hypot(m.x-this.player.x,m.y-this.player.y));
@@ -662,7 +674,7 @@ export class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loop
   update(_t: number, dtMs: number) {
     const dt = Math.min(dtMs, 50) / 1000;
-    this.abilityBtn.tick(); this.updateCharge();
+    this.abilityBar.tick(); this.updateCharge();
     this.updateLocal(dt, dtMs);
     for (const r of this.remotes.values()) {
       const k = Math.min(1, dt * 12);
@@ -728,7 +740,7 @@ export class WorldScene extends Phaser.Scene {
       const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
       if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
-        const hot = !!w.ability && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
+        const hot = !!w.abilities?.some(a => a.id === "overcharge") && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
         const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= (hot ? w.cooldown * 0.56 : w.cooldown) && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0 || hot)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
@@ -755,7 +767,7 @@ export class WorldScene extends Phaser.Scene {
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
     const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
-    if (this.controls.consume("ability")) this.pressAbility();
+    for (const [i, a] of (["ability", "ability2", "ability3"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
@@ -836,11 +848,82 @@ export class WorldScene extends Phaser.Scene {
     if (left <= 0) { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
   }
 
+  // ---------------------------------------------------------------- Eclipse / Riel effects
+  /** the big crescent of every Eclipse swing (mirrored each time) */
+  private eclipseSlash(x: number, y: number, dir: Dir, from: string) {
+    const f = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] }[dir]; this.slashFlip = !this.slashFlip;
+    const s = this.add.sprite(x + f[0] * 36, y - 26 + f[1] * 30, "ex_slash").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(.95)
+      .setRotation(dir === "east" ? 0 : dir === "west" ? Math.PI : dir === "north" ? -Math.PI / 2 : Math.PI / 2).setFlipY(this.slashFlip !== (dir === "west"));
+    s.play("ex_slash"); s.once("animationcomplete", () => s.destroy());
+    if (from === this.myId) this.cameras.main.shake(70, 0.002);
+  }
+  /** Corte Lunar: a streak along the dash, dust at the start, a flash at the end */
+  private dashFx(from: string, x1: number, y1: number, x2: number, y2: number) {
+    const len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - 24;
+    const streak = this.add.sprite(cx, cy, "ex_dash").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setRotation(ang).setDisplaySize(len + 90, 54);
+    streak.play("ex_dash"); streak.once("animationcomplete", () => streak.destroy());
+    const dust = this.add.sprite(x1, y1 - 12, "ex_puff").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(1.2);
+    dust.play("ex_puff"); dust.once("animationcomplete", () => dust.destroy());
+    const flash = this.add.sprite(x2, y2 - 24, "ex_impact").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(1.1);
+    flash.play("ex_impact"); flash.once("animationcomplete", () => flash.destroy());
+    const ch = from === this.myId ? this.player : this.remotes.get(from)?.ch;
+    if (from === this.myId) { this.player.setPosition(x2, y2); this.cameras.main.shake(140, 0.005); }
+    if (ch) { ch.setAlpha(.3); this.tweens.add({ targets: ch, alpha: 1, duration: 260 }); }
+  }
+  /** Media Luna: a travelling crescent (the server does the hitting; this only draws it) */
+  private waveFx(id: number, x: number, y: number, dir: Dir, range: number, speed: number) {
+    const v = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] }[dir];
+    const s = this.add.sprite(x, y, "ex_wave").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(1.15)
+      .setRotation(dir === "east" ? 0 : dir === "west" ? Math.PI : dir === "north" ? -Math.PI / 2 : Math.PI / 2);
+    s.play("ex_wave"); this.projectiles.set(id, s);
+    this.tweens.add({ targets: s, x: x + v[0] * range, y: y + v[1] * range, duration: range / speed * 1000, onComplete: () => { if (s.active) { this.projectiles.delete(id); this.tweens.add({ targets: s, alpha: 0, duration: 120, onComplete: () => s.destroy() }); } } });
+  }
+  /** a slash mark on a victim */
+  private cutFx(x: number, y: number) {
+    const s = this.add.sprite(x, y, "ex_cut").setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(.8).setRotation((Math.random() - .5) * .8);
+    s.play("ex_cut"); s.once("animationcomplete", () => s.destroy());
+    this.audio.melee(Math.hypot(x - this.player.x, y - this.player.y), "sword");
+  }
+  /** Eclipse, part 1 — the show-off: spin with the sword, flames and a rune circle at the feet */
+  private eclipseShow(ch: Character | undefined, x: number, y: number, ms: number, dist: number) {
+    this.audio.eclipse("show", dist);
+    if (!ch) return;
+    ch.spin(ms); ch.setCharged(true, "ex");
+    const rune = this.add.sprite(x, y - 2, "ex_rune").setDepth(ch.depth - 1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.15, .72);
+    rune.play("ex_rune"); this.tweens.add({ targets: rune, alpha: 0, delay: ms - 100, duration: 400, onComplete: () => rune.destroy() });
+    this.time.delayedCall(ms + 1300, () => { if (ch.active) ch.setCharged(false, "ex"); });
+  }
+  /** Eclipse, part 2 — the burst: a dark eclipse ring, sparks and a big shake */
+  private eclipseBurst(x: number, y: number, radius: number) {
+    const k = radius * 1.9 / 192;
+    const ring = this.add.sprite(x, y - 8, "ex_ring").setDepth(1_000_024).setBlendMode(Phaser.BlendModes.ADD).setScale(k, k * .75);
+    ring.play("ex_ring"); ring.once("animationcomplete", () => ring.destroy());
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * radius * .8;
+      const sc = .8 + Math.random() * .8, sx = x + Math.cos(a) * r, sy = y - 18 + Math.sin(a) * r * .6;
+      this.time.delayedCall(i * 55, () => { const s = this.add.sprite(sx, sy, "ex_impact").setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setScale(sc); s.play("ex_impact"); s.once("animationcomplete", () => s.destroy()); });
+    }
+    const near = Math.hypot(x - this.player.x, y - this.player.y);
+    this.audio.eclipse("burst", near);
+    if (near < 320) this.cameras.main.shake(380, 0.011);
+  }
+  /** Riel: a long beam with a muzzle flash and a spark where it ends */
+  private beamFx(x1: number, y1: number, x2: number, y2: number, mine: boolean) {
+    const len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1);
+    const b = this.add.sprite(x1, y1, "tx_beam").setOrigin(0, .5).setDepth(1_000_027).setBlendMode(Phaser.BlendModes.ADD).setRotation(ang).setDisplaySize(len, 46);
+    b.play("tx_beam"); b.once("animationcomplete", () => this.tweens.add({ targets: b, alpha: 0, duration: 150, onComplete: () => b.destroy() }));
+    const m = this.add.sprite(x1, y1, "tx_muzzle").setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(1.2).setRotation(ang);
+    m.play("tx_muzzle"); m.once("animationcomplete", () => m.destroy());
+    const e = this.add.sprite(x2, y2, "tx_spark").setDepth(1_000_028).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3);
+    e.play("tx_spark"); e.once("animationcomplete", () => e.destroy());
+    if (mine) this.cameras.main.shake(180, 0.006);
+  }
+
   // ---------------------------------------------------------------- Tempestad: Sobrecarga effects
-  private pressAbility() {
-    if (!this.net.online || this.dead || this.sitting || this.carRole || !WEAPONS[this.player.weapon]?.ability) return;
+  private pressAbility(n = 0) {
+    if (!this.net.online || this.dead || this.sitting || this.carRole || !WEAPONS[this.player.weapon]?.abilities?.[n]) return;
     if (this.menu.isOpen() || this.shopWin.isOpen()) return;
-    this.net.send({ t: "ability" });
+    this.net.send({ t: "ability", n });
   }
   /** ground ring (grows, spins, fades) + electric skin and aura on the character for `ms` */
   private chargeFx(id: string, ch: Character, ms: number) {
@@ -895,7 +978,10 @@ export class WorldScene extends Phaser.Scene {
 
   private weaponImpact(weapon: string, x: number, y: number, large = false) {
     const def = WEAPONS[weapon];
-    if (def?.element) {
+    if (weapon === "eclipse") {
+      const s = this.add.sprite(x, y, "ex_impact").setDepth(1_000_026).setBlendMode(Phaser.BlendModes.ADD).setScale(.9);
+      s.play("ex_impact"); s.once("animationcomplete", () => s.destroy());
+    } else if (def?.element) {
       const fx = this.add.image(x, y, `fx_${weapon}_impact`).setDepth(1_000_026);
       const size = large ? 110 : def.element === "fire" ? 38 : 28;
       fx.setDisplaySize(size, size * fx.height / fx.width);

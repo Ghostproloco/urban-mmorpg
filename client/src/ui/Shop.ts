@@ -209,7 +209,7 @@ export class ShopWindow {
         <h3>${w.name}</h3>
         ${w.limited ? `<p class="wc-ltd">EDICIÓN LIMITADA · ${soldOut ? "agotada" : `quedan <b>${left ?? w.limited}</b> de ${w.limited}`}${serial ? ` · la tuya es la <b>#${serial}</b>` : ""}</p>` : ""}
         <p class="muted wc-stats">${weaponLine(w)}</p>
-        ${w.ability ? `<div class="wc-ability"><img src="assets/weapons/${w.id}_btn_ready.png" alt="" /><span><b>${w.ability.name}</b> · botón de habilidad (Q)<br>${w.ability.desc}<br><i>Recarga ${Math.round(w.ability.cooldown / 1000)} s · dura ${Math.round(w.ability.duration / 1000)} s</i></span></div>` : ""}
+        ${(w.abilities ?? []).map((a) => `<div class="wc-ability"><span class="wc-abtn"><img src="assets/weapons/ab_${w.id}_${a.id}.png" alt="" /></span><span><b>${a.name}</b> · botón (${a.key})<br>${a.desc}<br><i>Recarga ${Math.round(a.cooldown / 1000)} s${a.duration ? ` · dura ${Math.round(a.duration / 1000)} s` : ""}</i></span></div>`).join("")}
         ${eq ? `<button class="ui-btn yellow" disabled>En la mano</button>`
           : owned ? `<button class="ui-btn yellow" data-equip="${w.id}">Equipar</button>`
           : soldOut ? `<button class="ui-btn" disabled>Agotada</button>`

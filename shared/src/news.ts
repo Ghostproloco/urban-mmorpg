@@ -3,6 +3,13 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-05-eclipse", date: "5 Dec 2026", title: "ECLIPSE, botones nuevos y vida 50", items: [
+    "Nueva espada limitada en la Armería: ECLIPSE. Solo 100 copias numeradas, por $1.000.000. Su ataque normal lanza una media luna gigante y suena brutal.",
+    "ECLIPSE tiene 3 botones: CORTE LUNAR (Q, te lanzas cortando a todos), MEDIA LUNA (R, onda que atraviesa) y ECLIPSE (F, giras con la espada y estalla un eclipse a tu alrededor).",
+    "La TEMPESTAD ahora tiene 2 botones: SOBRECARGA (Q) y RIEL (R), un rayo larguísimo que atraviesa a todos.",
+    "Botones de habilidad nuevos: redondos y con el efecto de cada poder dentro.",
+    "La vida máxima baja de 100 a 50 y el daño de armas, bichos y coches se ha ajustado a la mitad: los combates duran lo mismo.",
+  ] },
   { id: "2026-12-04-tempest", date: "4 Dec 2026", title: "TEMPESTAD: arma limitada con habilidad", items: [
     "Nueva arma de edición limitada en la Armería: la TEMPESTAD, carabina de riel eléctrica. Solo 250 copias numeradas, por $1.500.000.",
     "Botón de habilidad SOBRECARGA (tecla Q): 3 s de ráfagas rápidas que perforan y saltan en cadena, munición gratis, tormenta de rayos y onda de choque final. Recarga 20 s.",

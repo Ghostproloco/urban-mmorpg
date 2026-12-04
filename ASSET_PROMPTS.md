@@ -301,7 +301,7 @@ Pixel-art overlay sheet, transparent background, 64x64 px frames matching a 3/4 
 
 Sonidos (disparo, sobrecarga, trueno, "listo") los puedo generar yo con ElevenLabs. Cuando subas las hojas a `raw/`, las integro: arma limitada con stock en el servidor, botón de habilidad con cooldown validado en el servidor, cadena de rayos y efectos.
 
-## 25. Espada limitada "Eclipse" (katana curva) + habilidad "Corte Lunar"
+## 25. Espada limitada "Eclipse" (katana curva) + habilidad "Corte Lunar" (HECHO: importada con tools/import_eclipse.py)
 Diseño original: hoja curva negro obsidiana con filo violeta-carmesí brillante, empuñadura dorada, funda a la espalda. Edición limitada numerada (propongo 100 copias, $1.000.000). Golpe normal = tajo rápido con estela. **Botón de habilidad "Corte Lunar"** (cooldown ~15 s): embestida hacia delante que atraviesa y corta todo en la línea y lanza una onda de media luna; al terminar, un eclipse (anillo oscuro con corona violeta) golpea alrededor.
 
 **A) Iconos y variantes → `raw/eclipse_icons.png`**

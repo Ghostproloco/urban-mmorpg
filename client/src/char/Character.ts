@@ -46,6 +46,7 @@ export class Character extends Phaser.GameObjects.Container {
   private backId = "";
   private backNorth = false;
   private skinFx?: Phaser.GameObjects.Sprite;
+  private chargeKind: "tx" | "ex" = "tx";
   private auraFx?: Phaser.GameObjects.Sprite;
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
@@ -138,13 +139,15 @@ export class Character extends Phaser.GameObjects.Container {
     this.backImg.setVisible(!!want);
   }
   /** Sobrecarga: electric hair, eyes and sparks over the character, plus a flame of lightning at the feet */
-  setCharged(on: boolean) {
-    if (on === !!this.skinFx) return;
-    if (!on) { this.skinFx?.destroy(); this.auraFx?.destroy(); this.skinFx = this.auraFx = undefined; return; }
-    if (!this.scene.textures.exists("tx_skin")) return;
-    this.auraFx = this.scene.add.sprite(0, 4, "tx_aura").setOrigin(.5, .92).setScale(1.25).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.9);
-    this.auraFx.play("tx_aura");
-    this.skinFx = this.scene.add.sprite(0, 3, "tx_skin", 0).setOrigin(.5, 1).setScale(.62).setBlendMode(Phaser.BlendModes.ADD);
+  setCharged(on: boolean, kind: "tx" | "ex" = "tx") {
+    if (on === !!this.skinFx && (!on || this.chargeKind === kind)) return;
+    this.skinFx?.destroy(); this.auraFx?.destroy(); this.skinFx = this.auraFx = undefined;
+    if (!on) return;
+    if (!this.scene.textures.exists(`${kind}_skin`)) return;
+    this.chargeKind = kind;
+    this.auraFx = this.scene.add.sprite(0, 4, `${kind}_aura`).setOrigin(.5, .92).setScale(kind === "ex" ? 1.1 : 1.25).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.9);
+    this.auraFx.play(`${kind}_aura`);
+    this.skinFx = this.scene.add.sprite(0, 3, `${kind}_skin`, 0).setOrigin(.5, 1).setScale(kind === "ex" ? .7 : .62).setBlendMode(Phaser.BlendModes.ADD);
     this.add([this.auraFx, this.skinFx]);
   }
   muzzleWorld(): [number, number] | null {
@@ -182,7 +185,18 @@ export class Character extends Phaser.GameObjects.Container {
   }
 
   /** Per-frame update: choose body and head frames, attach the head, y-sort. */
+  /** show-off: spin on the spot (all four facings, swinging) for `ms` */
+  spin(ms: number) { this.spinStart = this.scene.time.now; this.spinUntil = this.spinStart + ms; }
+  private spinStart = 0; private spinUntil = 0;
   refresh(dtMs: number) {
+    const now = this.scene.time.now;
+    if (now >= this.spinUntil) return this.refreshBody(dtMs);
+    const real = this.dir;                                   // the real facing (sent to the server) is restored afterwards
+    this.dir = (["south", "west", "north", "east"] as Dir[])[Math.floor((now - this.spinStart) / 85) % 4];
+    if (now >= this.actionUntil) this.playAttack("swing");
+    this.refreshBody(dtMs); this.dir = real;
+  }
+  private refreshBody(dtMs: number) {
     if (this.swimming) this.drawWater();
     const now = this.scene.time.now;
     this.animTime += dtMs;
