@@ -69,6 +69,7 @@ try {
   assert.equal(u.money,4321); assert.equal(u.role,"player"); assert.equal(u.firebaseUid,"firebase-citizen"); assert.equal(u.pass,""); assert.equal(u.kills,18);
   const one = await welcome(linked.data.token); assert.equal((one.message.you as { money: number }).money,4321);
   const two = await welcome(linked.data.token);
+  two.ws.send("null"); two.ws.send("42"); two.ws.send("[]");
   // Closing the replaced connection must not remove the new player with the same stable player id.
   await new Promise(r => setTimeout(r,150));
   assert.equal((await fetch(base+"/api/health").then(r=>r.json())).players,1);

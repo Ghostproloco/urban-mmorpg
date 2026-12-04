@@ -183,6 +183,7 @@ wss.on("connection", (ws: WebSocket, req) => {
     if (size > 8192 && !player?.admin) { ws.close(1009, "message too big"); return; }
     let m: ClientMsg;
     try { m = JSON.parse(raw.toString()); } catch { return; }
+    if (!m || typeof m !== "object" || typeof m.t !== "string") return;
     if (!player) {
       if (m.t !== "hello" || admitting) return;
       admitting = true;
