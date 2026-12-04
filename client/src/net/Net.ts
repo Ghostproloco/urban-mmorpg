@@ -19,6 +19,7 @@ export class Net {
     try { ws = new WebSocket(this.url); } catch { this.schedule(); return; }
     this.ws = ws;
     ws.onopen = () => {
+      if (this.retry > 0) void reloadIfOutdated();      // the server restarted (a new version was published): fetch it
       this.retry = 0;
       this.online = true;
       this.onStatus(true);
@@ -59,3 +60,15 @@ export function serverBase(): { http: string; ws: string } {
   const ws = base.replace(/^http/, "ws") + "/ws";
   return { http: base, ws };
 }
+
+/** a long-open tab keeps running the old game: when a newer build is published, reload to get it (also when the tab comes back to the front) */
+export async function reloadIfOutdated() {
+  try {
+    const mine = Array.from(document.scripts).map((s) => s.src.match(/assets\/index-[\w-]+\.js/)?.[0]).find(Boolean);
+    if (!mine) return;                                   // dev server: nothing to compare
+    const html = await (await fetch("./", { cache: "no-store" })).text();
+    const live = html.match(/assets\/index-[\w-]+\.js/)?.[0];
+    if (live && live !== mine) location.reload();
+  } catch { /* offline: try again later */ }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void reloadIfOutdated(); });

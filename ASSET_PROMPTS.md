@@ -231,3 +231,37 @@ Pixel-art game asset, transparent background, original design (NO real brands, l
 ```
 Interior (una hoja): `Pixel-art top-down room tileset 48x48 tiles, transparent background: dark steel floor, brick wall top/bottom, corner pieces, a large wall-mounted gang banner (no text), a heavy bank safe (2x2 tiles, 4 damage states: intact, cracked, smoking, open and empty), sandbag barricades, weapon racks, a map table. Original design, no brands.`
 Cuando las tengas, súbelas a `raw/` y las integro con `tools/build_world_assets.py` (cada edificio sustituye al genérico `BASE` de su distrito).
+
+## 22b. Bases de las bandas: TILESET exterior e interior (prompts completos)
+Mismo estilo que el resto de la ciudad (pixel art, tiles de 48x48, fondo transparente, contorno oscuro de 1 px, sombreado plano, sin marcas ni logos reales). Pide cada hoja por separado y súbela a `raw/` con el nombre indicado.
+
+**A) Exterior de las 5 naves/edificios → `raw/bases_exterior.png`** (una fila por base, 5 filas)
+```
+Pixel-art tileset sheet, transparent background, 48x48 px tiles, original design (no real brands/logos), 1px dark outline, flat cartoon shading. Five gang hideout building facades, one per row, each built from the same kit of pieces so they can be assembled at any width: (1) left wall edge, (2) middle wall piece x2 variants, (3) right wall edge, (4) double steel door 2 tiles wide, (5) window x2 variants, (6) roof/parapet left, middle, right, (7) gang crest panel (abstract symbol, NO letters), (8) lamp or neon piece, (9) ground strip in front (4 tiles), (10) 3 props: crates, barrels, sandbags. Row 1 INDUSTRIAL BASE: corrugated metal warehouse, roll-up garage door, pipes, yellow-black hazard stripes. Row 2 EASTSIDE HQ: red brick club house, barred windows, rooftop antenna, graffiti crest. Row 3 SKATEPARK BASE: grey concrete bunker, half-pipe painted on the wall, colourful tags. Row 4 NIGHTLIFE BASE: black walls, purple and pink neon strips (no readable text), velvet-rope posts at the door. Row 5 HARBOR BASE: stacked blue and rust shipping containers, crane arm, chains. Keep the same pixel density as a top-down 3/4 city game.
+```
+
+**B) Interior común de las bases (suelo, paredes y muebles) → `raw/bases_interior.png`**
+```
+Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, original design, 1px dark outline, flat cartoon shading. Part A, floors (8 tiles): dark steel plate, worn concrete, cracked concrete, wooden planks, black checker, red carpet, grey rubber, hazard-stripe edge. Part B, walls (top face and bottom face pairs, corners and straight pieces): dark brick, concrete, steel panel, container metal, neon-lit black wall. Part C, objects: heavy bank safe 2x2 tiles in four states (intact, dented, smoking, open and empty), sandbag barricade (straight and corner), weapon racks (rifles, pistols), steel lockers, map table with pins, ammo crates, stacked crates, barrels, wall banner with an abstract crest and NO letters, floodlight on a tripod, sofa, vending machine, door mat, exit sign without text. Objects must not touch each other.
+```
+
+**C) Un banner/escudo por banda (opcional) → `raw/bases_crests.png`**: `Pixel-art sheet, transparent background, 5 abstract gang crest emblems 64x64 px (skull-less, no letters, no real logos): bolt, crown, wheel, flame, anchor. Flat colours with a dark outline.`
+
+## 23. Casa de Eventos (y Casa de Admins): por fuera y por dentro
+Hoy usan ladrillo rojo/azul genérico y muebles sueltos. Con estas hojas tendrían aspecto propio.
+
+**A) Exterior de la Casa de Eventos → `raw/events_exterior.png`**
+```
+Pixel-art building kit, transparent background, 48x48 px tiles, original design, no real brands/logos, 1px dark outline, flat cartoon shading, same style as a top-down 3/4 city game. A festive community events hall, 6 tiles wide and 3 tiles tall facade, built from separate pieces: left and right wall edges, middle wall pieces, a big double glass door with golden handles (2 tiles wide), a striped awning in red and gold, string lights, round windows x2, a flat roof with a small stage-light rig and a banner pole (flag with an abstract star, NO letters), a blank hanging sign board (no text, I will add text in code), two potted topiary trees, a red carpet strip in front of the door (4 tiles), velvet-rope posts, two floodlights. Also a smaller set for the ADMIN HOUSE: dark navy stone facade 4x2 tiles, black double door with a silver star emblem, two wall lamps, security camera, hedge pieces.
+```
+
+**B) Interior de la Casa de Eventos → `raw/events_interior.png`**
+```
+Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, original design, 1px dark outline, flat cartoon shading. Part A floors: polished wood dance floor (2 variants), checker dance floor with coloured squares, red carpet (straight and corner), stage wood planks, grey tile. Part B walls (top and bottom faces, corners): warm brick, dark wood panelling, curtain wall in deep red. Part C stage and furniture: a stage 6x2 tiles with a front edge and steps, curtains left and right, spotlight rigs, a DJ booth with turntables, big speakers x2, a podium with microphone, a prize table with golden trophies and gift boxes, a scoreboard board 3x1 tiles (blank, no text), round tables with chairs (2 sizes), long buffet table, balloon clusters (4 colours), confetti piles, party lights on stands, a ticket desk, bench seating, potted palms, a photo wall, a roped VIP area, an arcade machine, wall posters (abstract art, no text).
+```
+
+**C) Interior de la Casa de Admins → `raw/admin_interior.png`**
+```
+Pixel-art top-down interior tileset, transparent background, 48x48 px tiles, original design, flat cartoon shading. Floors: black marble, dark carpet with a thin gold border, grey tile. Walls: slate grey and black marble (top and bottom faces, corners). Objects: long control desk with 3 monitors, big wall screen showing an abstract city map, server rack with blinking lights, round meeting table with 6 chairs, leather sofas, filing cabinets, coffee machine, water cooler, trophy shelf, potted monstera, floor lamps, a locked steel door piece.
+```
+Cuando las tengas, súbelas a `raw/` y las integro (`tools/build_world_assets.py`): cada base usa su fachada y la sala común con la caja fuerte de 4 estados; la Casa de Eventos gana escenario, pista de baile y marcador.
