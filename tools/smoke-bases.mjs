@@ -39,7 +39,8 @@ try{
      for(let hit=0;hit<6;hit++){await send(page,{t:'attack',dir:'north'});await wait(900);}
      await page.waitForFunction(id=>window.__events.filter(m=>m.t==='gates').at(-1)?.list.find(g=>g.id===id)?.open,d.id);
      assert(!(await page.evaluate(r=>window.__game.scene.world.playerBlocked(r.x+r.w/2,r.y+r.h/2),r)),'Breach opens prediction');
-     await page.keyboard.down('w');await wait(1200);await page.keyboard.up('w');
+     await page.keyboard.down('w');
+     try{await page.waitForFunction(y=>window.__game.player().y<y,r.y,{timeout:5000});}finally{await page.keyboard.up('w');}
      assert((await page.evaluate(()=>window.__game.player().y))<r.y,'Walked through the real breach');
      await page.screenshot({path:`out/bases/iphone-${d.id}-broken.png`});
     }
