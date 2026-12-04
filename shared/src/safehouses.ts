@@ -3,7 +3,8 @@ import { CollisionWorld } from './collision';
 import { growMap } from './housing';
 
 export const SAFE_HP = 50;
-export const BASE_DISTRICTS = ['Industrial Zone', 'Eastside', 'Skatepark', 'Nightlife', 'Harbor Front'] as const;
+/** one gang base for now (the Industrial Base); more districts can be added here later */
+export const BASE_DISTRICTS = ['Industrial Zone'] as const;
 export interface Safehouse { zone: string; name: string; entrance: {x:number;y:number}; safe: {x:number;y:number}; room: Rect }
 /** Add small district bunkers and independent battle rooms without replacing existing shops or homes. */
 export function ensureSafehouses(map: MapData, meta: WorldMeta): boolean {
@@ -28,7 +29,7 @@ export function ensureSafehouses(map: MapData, meta: WorldMeta): boolean {
       if(ok)choices.push({x,y,score:Math.hypot((x+2)*T-z.x-z.w/2,(y+2)*T-z.y-z.h/2)});
     }
     choices.sort((a,b)=>a.score-b.score);
-    const hq=zone==='Eastside'?map.buildings.find(b=>b.sign==='HQ'):undefined;
+    const hq=(zone as string)==='Eastside'?map.buildings.find(b=>b.sign==='HQ'):undefined;
     const oldDoor=hq?map.doors.find(d=>d.id===`door_${hq.id}`):undefined;
     const loc=hq?{x:hq.x,y:hq.y}:choices[0]; if(!loc) throw new Error(`No clear bunker plot in ${zone}`);
     // Clear only loose props in the chosen plot; existing buildings and all shop entrances remain intact.

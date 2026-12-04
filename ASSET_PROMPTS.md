@@ -335,3 +335,9 @@ Pixel-art overlay sheet on a pure black background (it will be added over the ch
 ```
 
 Cuando las tengas, súbelas a `raw/` y las integro igual que la Tempestad: arma melee limitada con stock en el servidor, botón de habilidad con embestida y cooldown validados en el servidor, onda de media luna, efectos y sonidos (los genero yo con ElevenLabs).
+
+## 26 · Vitrinas de la Armería (arte definitivo) — HECHO PROVISIONAL
+Ahora mismo la vitrina (`client/public/assets/world/objects/arm_showcase.png`) la dibuja `tools/make_showcase.py` píxel a píxel (provisional). Para sustituirla por arte vuestro, pasadle esto a ChatGPT y subid el PNG a `raw/armory_showcase.png`; yo lo recorto y lo pongo en su sitio (el juego dibuja el arma dentro, así que el cristal debe quedar vacío y oscuro).
+```
+Pixel-art game prop, transparent background, original design, no real brands or logos, 1px dark outline, flat cartoon shading, 3/4 top-down city game style (same as the armory furniture: dark steel, brick-red wood floors, warm lights). A floor-standing weapon display case seen from the front-top: steel base cabinet with a small empty gold-edged price plate, a tall glass front with a dark navy empty interior lit by a warm spotlight from the lid, light-blue glass reflections, a thin lit lid strip. Size about 68x66 px, 4 variants: (1) normal steel, (2) gold-trimmed premium for limited editions, (3) same with a red "SOLD OUT" ribbon on the glass, (4) open door ajar. Weapon NOT included.
+```

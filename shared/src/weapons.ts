@@ -114,3 +114,8 @@ export function weaponLine(w: WeaponDef): string {
   if(w.blastRadius)parts.push("Parábola sobre cobertura baja");
   return parts.join(" · ");
 }
+
+/** the armory's display cases, in the order they are placed in the room (cheapest first); the client draws one weapon over each `arm_showcase` object in this order */
+export function armoryShowcaseOrder(): string[] {
+  return Object.values(WEAPONS).filter((w) => w.shop === "armory").sort((a, b) => a.price - b.price || a.id.localeCompare(b.id)).map((w) => w.id);
+}

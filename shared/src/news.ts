@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-city2", date: "6 Dec 2026", title: "Ciudad nueva y vitrinas de la Armería", items: [
+    "Mapa rediseñado: manzanas más llenas (comercios, fábrica, parque con lago, plaza de mercado, puerto con pescadería) y calles con árboles.",
+    "La Armería tiene vitrinas con todas las armas a la venta: toca una (o ponte al lado y pulsa USAR) y se abre su ficha para comprarla.",
+    "Por ahora hay una sola base de banda: la Base Industrial.",
+    "Aviso: el mapa anterior se guardó como copia de seguridad y se reinician los puntos de la ciudad.",
+  ] },
   { id: "2026-12-06-rc", date: "6 Dec 2026", title: "REMOTE CONTROL para admins", items: [
     "Nueva ventana de control para el personal: ADMIN > Remote Control.",
     "Lista de jugadores en vivo con su ficha (nivel, vida, dinero, zona, arma, partidas), avisos privados, teletransportar, silenciar, congelar, expulsar y banear.",

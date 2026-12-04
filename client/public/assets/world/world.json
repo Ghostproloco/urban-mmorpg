@@ -3536,6 +3536,16 @@
     43,
     10
    ]
+  },
+  "arm_showcase": {
+   "file": "objects/arm_showcase.png",
+   "w": 68,
+   "h": 66,
+   "kind": "prop",
+   "body": [
+    58,
+    22
+   ]
   }
  },
  "building": {

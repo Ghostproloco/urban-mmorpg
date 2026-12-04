@@ -93,3 +93,6 @@ export interface PlayerState {
   money: number;
   admin?: boolean;
 }
+
+/** marker stored in map.art: maps saved without it still have the first (sparse) city layout and are replaced when the server loads them */
+export const LAYOUT_ART = "layout2";

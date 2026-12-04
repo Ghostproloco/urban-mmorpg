@@ -1,8 +1,9 @@
 // Deterministic generator for the starting city. Produces plain MapData JSON that
 // the map editor can later load, edit and save. Buildings are assembled from
 // modular pieces (wall patch, roof patch, windows, door, cornice, roof props).
-import type { Building, Dir, MapData, Placed, WorldMeta, Zone } from "./types";
+import { LAYOUT_ART, type Building, type Dir, type MapData, type Placed, type WorldMeta, type Zone } from "./types";
 import { ensureHousing } from "./housing";
+import { armoryShowcaseOrder } from "./weapons";
 import { ensureBaseSiege } from "./siege";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
@@ -121,6 +122,24 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       if ((x - M) % (C + B) < C + 1) continue;
       obj("lamp_double", x, y, 0, 4);
       if (R() < 0.35) obj(pick(["trash", "parking_meter", "bench_metal"]), x + 2, y);
+    }
+  }
+
+  // tree-lined avenues: a street tree on the sidewalk between lamp posts, benches and planters here and there
+  for (let k = 0; k <= NX; k++) {
+    const x = vx(k);
+    for (let y = roadTop + 6; y < roadBottom - 3; y += 6) {
+      if ((y - M) % (C + B) < C + 1 || (y + 1 - M) % (C + B) < C + 1) continue;        // not inside a crossing
+      obj(pick(["tree_city", "tree_city2", "tree_maple", "tree_green"]), (k + y) % 2 ? x + 1 : x + 5, y);
+      if (R() < 0.35) obj(pick(["bench_metal", "planter_long", "bus_sign"]), (k + y) % 2 ? x + 5 : x + 1, y + 2);
+    }
+  }
+  for (let k = 0; k <= NY; k++) {
+    const y = hy(k);
+    for (let x = roadLeft + 10; x < roadRight - 4; x += 8) {
+      const off = (x - M) % (C + B);
+      if (off < C + 1 || off > C + B - 2) continue;
+      if (R() < 0.8) obj(pick(["tree_city", "tree_maple", "tree_green", "planter_long"]), x, (k + x) % 2 ? y + 1 : y + 5);
     }
   }
 
@@ -251,10 +270,14 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       },
       armory: () => {
         wl("arm_rack_rifles", 1.5); wl("arm_rack_pistols", 3.5); wl("arm_poster1", 8); wl("arm_poster3", 9.5); wl("arm_open_sign", 11, 24); wl("arm_lamp", 6, 52);
-        f("arm_counter", 6, 5, 0); f("arm_register", 6, 4, 14); f("arm_cabinet", 1, 4, 10);
-        f("arm_stand_shotguns", 10, 4); f("arm_shelf_ammo", 11, 3, 6); f("arm_locker", 11, 5, 0);
-        f("arm_workbench", 2, 7, 0); f("arm_target_human", 10, 8); f("arm_mannequin_vest", 8, 8); f("arm_crates_wood", 11, 8, 4);
-        f("arm_sandbags", 4, 8, 0); f("arm_barrel", 1, 8); f("arm_plant", 1, 3, -6);
+        f("arm_counter", 6, 5, 0); f("arm_register", 6, 4, 14);
+        // display cases: one per weapon on sale, in price order (the client puts the weapon inside, tapping it opens its buy card)
+        const slots: [number, number][] = [];
+        for (const fy of [3.5, 4.8, 6.1, 7.4, 8.7]) slots.push([1.7, fy]);
+        for (const fy of [3.5, 4.8, 6.1, 7.4, 8.7]) slots.push([11.3, fy]);
+        for (const fy of [3.5, 7.4, 8.7]) slots.push([3.7, fy]);
+        for (const fy of [3.5, 8.7]) slots.push([9.3, fy]);
+        armoryShowcaseOrder().forEach((_, i) => { const [cx, fy] = slots[i] ?? [-1, -1]; if (cx > 0) objects.push({ type: "arm_showcase", x: Math.round((rx + cx) * T), y: Math.round((ry + fy) * T) }); });
       },
     };
     furn[kind]();
@@ -347,48 +370,56 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     zones.push({ name, x: x * T, y: y * T, w: B * T, h: B * T });
   };
 
+  // scenery buildings: facade only (no door, no interior), used to fill the blocks so they feel like a city
+  const scenery = (o: { x: number; y: number; w: number; h: number; facade: 2 | 4; wall: string; roof: string; flat?: boolean; windows?: string[]; upper?: string[]; garage?: string; sign?: string }) => building(o);
+
   // Row 0
   residential(0, 0, "Maple Residences");
-  { // Park with basketball court
+  { // Park with basketball court and a pond
     const { x, y } = block(1, 0);
     fill(x, y + 7, B, 1, "dirt"); fill(x + 7, y, 1, B, "dirt");
+    fill(x + 2, y + 9, 7, 5, "sand_damp"); fill(x + 3, y + 10, 5, 3, () => (R() < 0.2 ? "water2" : "water1"));
     const cm = meta.objects.court;
     decal("court", (x + 3.6) * T, (y + 0.6) * T + cm.h);
-    for (const [tx, ty] of [[10, 1], [13, 2], [11, 4], [9, 10], [13, 11], [1, 10], [3, 13], [12, 13]]) obj(pick(["tree_round", "tree_autumn", "tree_sakura", "tree_lilac", "tree_city"]), x + tx, y + ty);
-    for (const [tx, ty] of [[9, 7], [12, 9], [2, 11], [5, 13]]) obj(pick(["flowers_white", "flowers_red", "flowers_mix"]), x + tx, y + ty);
+    for (const [tx, ty] of [[10, 1], [13, 2], [11, 4], [10, 10], [13, 11], [1, 10], [1, 4], [12, 13], [14, 6]]) obj(pick(["tree_round", "tree_autumn", "tree_sakura", "tree_lilac", "tree_city"]), x + tx, y + ty);
+    obj("willow", x + 2, y + 9); obj("willow", x + 8, y + 13);
+    for (const [tx, ty] of [[9, 7], [12, 9], [4, 14], [5, 8]]) obj(pick(["flowers_white", "flowers_red", "flowers_mix"]), x + tx, y + ty);
     obj("statue", x + 11, y + 7, 0, 4);
-    obj("bench_wood", x + 2, y + 8); obj("bench_wood", x + 5, y + 8); obj("lamp_globe", x + 6, y + 6); obj("lamp_globe", x + 8, y + 8);
-    obj("bush_white", x + 10, y + 8); obj("rocks", x + 4, y + 11); obj("stump", x + 12, y + 7); obj("log", x + 1, y + 13);
+    obj("bench_park", x + 2, y + 8); obj("bench_park", x + 5, y + 8); obj("lamp_globe", x + 6, y + 6); obj("lamp_globe", x + 8, y + 8); obj("lamp_globe", x + 11, y + 12);
+    obj("bush_white", x + 10, y + 8); obj("rocks", x + 8, y + 11); obj("stump", x + 12, y + 7); obj("log", x + 1, y + 13);
+    obj("bench_park", x + 11, y + 14); obj("flowers_mix", x + 13, y + 8);
     zones.push({ name: "Sunset Park", x: x * T, y: y * T, w: B * T, h: B * T });
     labels.push({ x: (x + 7.5) * T, y: (y + 7.5) * T, text: "SUNSET PARK" });
   }
-  { // Commercial district
+  { // Commercial district: apartments over a paved promenade over the shops
     const { x, y } = block(2, 0);
-    fill(x, y, B, B, "sidewalk_dark");
+    fill(x, y, B, B, "sidewalk_dark"); fill(x, y + 6, B, 3, "brick_paving");
     building({ x, y, w: 7, h: 6, facade: 4, wall: "wall_brick_light", roof: "roof_flat", flat: true, door: "door_intercom", windows: ["window_blinds"], upper: ["window_frame"], kind: "house", title: "Apartments" });
     building({ x: x + 8, y, w: 7, h: 6, facade: 4, wall: "wall_cream", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_frame"], upper: ["window_plants"], kind: "house", title: "Apartments" });
-    obj("market_stall", x + 1, y + 7); obj("market_stall", x + 13, y + 7); obj("planter_flowers", x + 7, y + 7);
-    obj("tree_city", x + 7, y + 6, 0, -30);
+    obj("market_stall", x + 2, y + 8); obj("market_tent", x + 12, y + 8); obj("fountain", x + 7, y + 8, 0, 2);
+    obj("planter_flowers", x + 5, y + 7); obj("planter_flowers", x + 9, y + 7); obj("bench_stone", x + 4, y + 8); obj("bench_stone", x + 10, y + 8);
+    obj("lamp_globe", x + 7, y + 6); obj("lamp_globe", x + 1, y + 6); obj("lamp_globe", x + 14, y + 6);
     building({ x, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_neon", windows: ["window_shop"], upper: ["window_small"], sign: "STREETWEAR", kind: "shop", title: "Clothing Store" });
     building({ x: x + 5, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_wood", roof: "roof_flat", flat: true, door: "door_glass_warm", windows: ["window_warm"], upper: ["window_plants"], sign: "CAFE", kind: "cafe", title: "Cafe" });
     building({ x: x + 10, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_flat", flat: true, door: "door_wood_lamp", windows: ["window_warm"], upper: ["window_wide_flowers"], sign: "RESTAURANT", kind: "restaurant", title: "Restaurant" });
+    obj("cafe_table", x + 3, y + 15); obj("cafe_table", x + 7, y + 15, 14); obj("cafe_table", x + 12, y + 15);
     zones.push({ name: "Commercial District", x: x * T, y: y * T, w: B * T, h: B * T });
   }
   residential(3, 0, "Oak Hill Residences");
 
   // Row 1
-  { // Industrial
+  { // Industrial: hat + gun shops, a factory with loading yard, and a clear plot (SE corner) kept for the gang base
     const { x, y } = block(0, 1);
     fill(x, y, B, B, "sidewalk_dark");
     building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_glass_warm", windows: ["window_shop"], sign: "HATS", kind: "shop", title: "Hat Shop" });
     building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "shop", title: "Gun Shop" });
-    fill(x, y + 8, B, 7, "asphalt");
-    for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 9, "parking");
-    obj("barrier_yellow", x + 2, y + 6, 0, 10); obj("cone", x + 6, y + 7); obj("cone", x + 7, y + 7); obj("electric_box", x + 14, y + 7);
-    obj("barrier", x + 12, y + 12); obj("bollard_light", x + 1, y + 13); obj("bollard_light", x + 13, y + 13);
-    obj("water_tower", x + 13, y + 11); obj("dumpster_green", x + 10, y + 7, 0, 2); obj("trash_bags", x + 11, y + 7, 14, 2);
-    obj("barrel_red", x, y + 7); obj("barrel_blue", x + 1, y + 7, -14); obj("crate_stack", x + 4, y + 14); obj("crate", x + 5, y + 14, 8);
-    obj("fence_chain", x + 1, y + 14, 24); obj("fence_chain", x + 9, y + 14, 24);
+    fill(x, y + 7, B, 8, "asphalt"); fill(x + 3, y + 8, 6, 5, "pavers");
+    scenery({ x: x + 10, y: y + 8, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], upper: ["window_small"] });
+    for (let k = 0; k < 3; k++) set(x + k * 2, y + 7, "parking");
+    obj("barrier_yellow", x + 2, y + 6, 0, 10); obj("electric_box", x + 1, y + 9); obj("cone", x + 3, y + 8);
+    obj("water_tower", x + 8, y + 12); obj("dumpster_green", x + 8, y + 8, 0, 2);
+    obj("barrel_red", x, y + 14); obj("barrel_blue", x + 1, y + 14, -14); obj("crate_stack", x, y + 12); obj("crate", x + 1, y + 12, 8);
+    obj("bollard_light", x + 3, y + 8); obj("bollard_light", x + 8, y + 14);
     zones.push({ name: "Industrial Zone", x: x * T, y: y * T, w: B * T, h: B * T });
   }
   { // Central plaza (safe zone, spawn)
@@ -417,29 +448,35 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     obj("pot_palm", x + 1, y + 8); obj("pot_palm", x + 13, y + 8); obj("bench_metal", x + 7, y + 8);
     obj("pot_plant", x + 2, y + 13); obj("pot_plant", x + 12, y + 13);
     obj("planter_vines", x + 4, y + 8); obj("planter_vines", x + 10, y + 8); obj("flowers_white", x, y + 14); obj("flowers_white", x + 14, y + 14);
+    obj("tree_city", x + 1, y + 11); obj("tree_city", x + 14, y + 11); obj("bus_stop", x + 1, y + 7, 0, 6);
     zones.push({ name: "Civic Center", x: x * T, y: y * T, w: 9 * T, h: 8 * T, safe: true });
   }
-  { // Gym + nightclub
+  { // Gym + nightclub + diner, neon strip
     const { x, y } = block(3, 1);
-    fill(x, y, B, B, "sidewalk_dark");
+    fill(x, y, B, B, "sidewalk_dark"); fill(x, y + 8, B, 2, "brick_paving");
     building({ x, y, w: 7, h: 7, facade: 4, wall: "wall_brick_dark", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_shop_shutter"], upper: ["window_small"], sign: "GYM", kind: "gym", title: "Iron Gym" });
     building({ x: x + 8, y, w: 7, h: 7, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_neon", windows: ["window_small"], upper: ["window_small"], sign: "NEON CLUB", kind: "club", title: "Neon Club" });
     for (let k = 0; k < 5; k++) obj("bollard_light", x + 8 + k * 1.5, y + 8);
-    obj("bench_metal", x + 3, y + 9); obj("dumpster_blue", x, y + 9); obj("trash_bags", x + 14, y + 9);
+    obj("bench_metal", x + 3, y + 9); obj("dumpster_blue", x, y + 9); obj("trash_bags", x + 14, y + 9); obj("planter_purple", x + 6, y + 9); obj("planter_pink", x + 8, y + 9);
     building({ x: x + 2, y: y + 10, w: 11, h: 5, facade: 2, wall: "wall_wood", roof: "roof_green", door: "door_wood", windows: ["window_warm"], sign: "DINER", kind: "restaurant", title: "Night Diner" });
+    obj("lamp_double", x + 1, y + 11, 0, 4); obj("lamp_double", x + 14, y + 11, 0, 4); obj("pot_topiary", x + 1, y + 14); obj("pot_topiary", x + 14, y + 14);
     zones.push({ name: "Nightlife", x: x * T, y: y * T, w: B * T, h: B * T });
   }
 
   // Row 2
-  { // Skatepark + parking
+  { // Skatepark ringed by shops and a snack bar
     const { x, y } = block(0, 2);
-    fill(x, y, B, B, "sidewalk_dark");
+    fill(x, y, B, B, "sidewalk_dark"); fill(x, y + 7, B, 1, "arm_stone");
     const sm = meta.objects.skatepark;
     decal("skatepark", (x + 7.5) * T, (y + 1) * T + sm.h);
-    obj("bench_metal", x + 1, y + 9); obj("bench_metal", x + 13, y + 9);
-    obj("lamp_double", x + 7, y + 10); obj("cone", x + 3, y + 11); obj("cone", x + 11, y + 11);
-    obj("fence_chain", x + 1, y + 14, 24); obj("fence_chain", x + 11, y + 14, 24); obj("vending_drinks", x + 14, y + 11); obj("bin_office", x + 13, y + 11, 6);
-    decal("graffiti_tag", (x + 3) * T, (y + 13) * T); decal("graffiti_crown", (x + 11) * T, (y + 13) * T);
+    scenery({ x, y, w: 3, h: 4, facade: 2, wall: "wall_navy", roof: "roof_slate", windows: ["window_small"] });
+    scenery({ x: x + 12, y, w: 3, h: 4, facade: 2, wall: "wall_brick_red", roof: "roof_red", windows: ["window_small"] });
+    scenery({ x: x + 1, y: y + 9, w: 5, h: 5, facade: 2, wall: "wall_wood", roof: "roof_green", windows: ["window_warm"], sign: "SKATE SHOP" });
+    scenery({ x: x + 9, y: y + 9, w: 5, h: 5, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_shop"], upper: ["window_small"], sign: "SNACKS" });
+    obj("bench_metal", x + 7, y + 8); obj("lamp_double", x + 7, y + 10); obj("cone", x + 7, y + 12); obj("cone", x + 8, y + 12);
+    obj("vending_drinks", x + 6, y + 14); obj("snack_vending", x + 8, y + 14); obj("bin_office", x + 3, y + 8); obj("trash", x + 12, y + 8);
+    obj("fence_chain", x + 3, y + 6, 24); obj("fence_chain", x + 11, y + 6, 24);
+    decal("graffiti_tag", (x + 3) * T, (y + 7.5) * T); decal("graffiti_crown", (x + 12) * T, (y + 7.5) * T);
     zones.push({ name: "Skatepark", x: x * T, y: y * T, w: B * T, h: B * T });
     labels.push({ x: (x + 7.5) * T, y: (y + 12) * T, text: "SKATEPARK" });
   }
@@ -449,20 +486,23 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     fill(x, y, B, B, "sidewalk_dark");
     building({ x: x + 1, y, w: 8, h: 7, facade: 4, wall: "wall_brick_dark", roof: "roof_flat", flat: true, door: "door_dark_lamp", windows: ["window_small"], upper: ["window_small"], sign: "HQ", kind: "hq", title: "Gang HQ" });
     building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_neon", windows: ["window_small"], sign: "PK REWARDS", kind: "shop", title: "PK Rewards" });
-    decal("graffiti_skull", (x + 2) * T, (y + 9) * T); decal("graffiti_tag", (x + 9) * T, (y + 10) * T);
+    scenery({ x, y: y + 8, w: 2, h: 3, facade: 2, wall: "wall_dark", roof: "roof_slate", windows: ["window_small"] });
+    decal("graffiti_skull", (x + 3) * T, (y + 8.4) * T); decal("graffiti_tag", (x + 9) * T, (y + 9) * T);
     building({ x: x + 2, y: y + 10, w: 11, h: 5, facade: 2, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Depot" });
-    obj("barrier_red", x + 6, y + 8); obj("electric_box", x, y + 8);
-    obj("dumpster_green", x + 12, y + 8, 10); obj("trash_bags", x + 14, y + 8, 8); obj("barrel_red", x + 1, y + 9); obj("barrel_red", x + 2, y + 9, -10);
-    obj("crate_stack", x + 9, y + 8); obj("crate", x + 8, y + 8, 14);
+    obj("barrier_red", x + 6, y + 8); obj("electric_box", x + 14, y + 8); obj("arm_tyres", x + 4, y + 9); obj("arm_tyres", x + 5, y + 9, 8);
+    obj("dumpster_green", x + 12, y + 8, 10); obj("trash_bags", x + 14, y + 9, 8); obj("barrel_red", x + 1, y + 9); obj("barrel_red", x + 2, y + 9, -10);
+    obj("crate_stack", x + 9, y + 8); obj("crate", x + 8, y + 8, 14); obj("fence_chain", x, y + 14, 24); obj("fence_chain", x + 14, y + 14, 24);
     zones.push({ name: "Eastside", x: x * T, y: y * T, w: B * T, h: B * T });
   }
-  { // Harbour front
+  { // Harbour front: dealership, fish market and a promenade
     const { x, y } = block(3, 2);
-    fill(x, y, B, B, "cobble1");
+    fill(x, y, B, B, "cobble1"); fill(x, y + 7, B, 2, "brick_paving");
     building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_wood", roof: "roof_red", door: "door_wood_lamp", windows: ["window_warm"], sign: "CAR DEALER", kind: "shop", title: "Car Dealership" });
-    obj("pergola", x + 12, y + 3); obj("palm_big", x + 2, y + 8); obj("palm_big", x + 12, y + 8);
-    obj("market_stall", x + 4, y + 11); obj("market_tent", x + 10, y + 11); obj("lamp_classic", x + 7, y + 8);
-    obj("barrel_wood", x + 1, y + 13); obj("crate_stack", x + 13, y + 13); obj("cafe_table", x + 7, y + 13);
+    scenery({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_navy", roof: "roof_blue", windows: ["window_shop"], sign: "FISH MARKET" });
+    obj("palm_big", x + 2, y + 8); obj("palm_big", x + 12, y + 8); obj("lamp_classic", x + 7, y + 8); obj("lamp_classic", x + 9, y + 7);
+    obj("market_stall", x + 4, y + 11); obj("market_tent", x + 10, y + 11); obj("pergola", x + 14, y + 7);
+    obj("barrel_wood", x + 1, y + 13); obj("crate_stack", x + 13, y + 14); obj("cafe_table", x + 7, y + 13); obj("cafe_table", x + 7, y + 11);
+    obj("bench_park", x + 3, y + 14); obj("bollard_light", x, y + 7); obj("bollard_light", x + 14, y + 9);
     zones.push({ name: "Harbor Front", x: x * T, y: y * T, w: B * T, h: B * T });
   }
 
@@ -509,18 +549,22 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       const { x, y } = sblock(0);
       fill(x, y, B, B, "dirt");
       building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
-      obj("dumpster_green", x + 11, y + 2); obj("trash_bags", x + 13, y + 3, 6); obj("barrel_red", x + 1, y + 8); obj("barrel_blue", x + 2, y + 8, -10);
-      obj("crate_stack", x + 5, y + 9); obj("crate", x + 7, y + 9, 12); obj("crate_stack", x + 10, y + 11); obj("water_tower", x + 13, y + 10);
+      building({ x: x + 10, y, w: 5, h: 5, facade: 2, wall: "wall_dark", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
+      obj("dumpster_green", x + 9, y + 7); obj("trash_bags", x + 13, y + 7, 6); obj("barrel_red", x + 1, y + 8); obj("barrel_blue", x + 2, y + 8, -10);
+      obj("crate_stack", x + 5, y + 9); obj("crate", x + 7, y + 9, 12); obj("crate_stack", x + 10, y + 11); obj("water_tower", x + 13, y + 11);
+      obj("arm_tyres", x + 3, y + 11); obj("arm_tyres", x + 4, y + 11, 6); obj("arm_tyres", x + 3, y + 12); obj("arm_pallet", x + 7, y + 12); obj("arm_jerrycan", x + 8, y + 13);
       obj("fence_chain", x + 1, y + 14, 24); obj("fence_chain", x + 5, y + 14, 24); obj("fence_chain", x + 9, y + 14, 24); obj("fence_chain", x + 13, y + 14, 24);
       obj("barrier_red", x + 4, y + 7); obj("cone", x + 8, y + 8); obj("electric_box", x + 14, y + 7);
       zones.push({ name: "Scrapyard", x: x * T, y: y * T, w: B * T, h: B * T });
     }
     { // Southside Market
       const { x, y } = sblock(1);
-      fill(x, y, B, B, "cobble1");
-      obj("pergola", x + 7, y + 3); obj("market_stall", x + 2, y + 6); obj("market_tent", x + 11, y + 6); obj("market_stall", x + 5, y + 10); obj("market_tent", x + 10, y + 11);
-      obj("palm_big", x + 1, y + 2); obj("palm_big", x + 13, y + 2); obj("cafe_table", x + 7, y + 8); obj("cafe_table", x + 3, y + 13); obj("cafe_table", x + 12, y + 14);
-      obj("lamp_classic", x + 7, y + 6); obj("bench_wood", x + 1, y + 13); obj("bench_wood", x + 14, y + 8);
+      fill(x, y, B, B, "cobble1"); fill(x + 6, y, 3, B, "brick_paving");
+      scenery({ x: x + 1, y, w: 5, h: 5, facade: 2, wall: "wall_brick_red", roof: "roof_red", windows: ["window_warm"], sign: "GROCERY" });
+      scenery({ x: x + 9, y, w: 5, h: 5, facade: 2, wall: "wall_cream", roof: "roof_blue", windows: ["window_shop"], sign: "BAKERY" });
+      obj("pergola", x + 7, y + 6); obj("market_stall", x + 2, y + 8); obj("market_tent", x + 12, y + 8); obj("market_stall", x + 3, y + 12); obj("market_tent", x + 11, y + 12);
+      obj("palm_big", x + 5, y + 6); obj("palm_big", x + 9, y + 6); obj("cafe_table", x + 7, y + 9); obj("cafe_table", x + 7, y + 12); obj("cafe_table", x + 7, y + 14);
+      obj("lamp_classic", x + 6, y + 10); obj("lamp_classic", x + 8, y + 10); obj("bench_wood", x + 1, y + 14); obj("bench_wood", x + 14, y + 14);
       zones.push({ name: "Southside Market", x: x * T, y: y * T, w: B * T, h: B * T });
       labels.push({ x: (x + 7.5) * T, y: (y + 5.5) * T, text: "SOUTHSIDE MARKET" });
     }
@@ -530,9 +574,11 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 8, "parking");
       building({ x, y, w: 7, h: 6, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_blinds"], upper: ["window_frame"] });
       building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
-      obj("crate_stack", x + 2, y + 10); obj("crate", x + 4, y + 10, 10); obj("barrel_red", x + 7, y + 11); obj("barrel_red", x + 8, y + 11, -12);
-      obj("dumpster_green", x + 12, y + 10); obj("trash_bags", x + 13, y + 11, 6); obj("barrier_yellow", x + 5, y + 7, 0, 10); obj("cone", x + 9, y + 7);
-      obj("bollard_light", x + 1, y + 13); obj("bollard_light", x + 13, y + 13);
+      building({ x: x + 9, y: y + 10, w: 6, h: 5, facade: 2, wall: "wall_navy", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
+      obj("crate_stack", x + 2, y + 10); obj("crate", x + 4, y + 10, 10); obj("barrel_red", x + 6, y + 11); obj("barrel_red", x + 7, y + 11, -12);
+      obj("crate_stack", x + 1, y + 12); obj("arm_pallet", x + 4, y + 13); obj("arm_camo_crates", x + 6, y + 14);
+      obj("dumpster_green", x + 12, y + 8); obj("trash_bags", x + 13, y + 9, 6); obj("barrier_yellow", x + 5, y + 7, 0, 10); obj("cone", x + 9, y + 7);
+      obj("bollard_light", x + 1, y + 14); obj("bollard_light", x + 8, y + 14);
       zones.push({ name: "Docklands", x: x * T, y: y * T, w: B * T, h: B * T });
     }
     { // Armory Row: right next to the bridge, a safe zone so shopping is calm
@@ -564,7 +610,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   objects.length = 0; objects.push(...clear);
 
   const map: MapData = {
-    name: "city", version: 1, width: MAP_W, height: MAP_H, tile: T,
+    name: "city", version: 1, art: [LAYOUT_ART], width: MAP_W, height: MAP_H, tile: T,
     palette, ground, rot: rot.some((r) => r) ? rot : undefined,
     decals, objects, buildings, doors, spawns, zones, labels, rooms, shops,
   };

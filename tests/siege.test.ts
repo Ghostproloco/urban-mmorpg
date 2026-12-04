@@ -15,14 +15,14 @@ function canReachVault(w:CollisionWorld,b:NonNullable<MapData['safehouses']>[num
 }
 describe('base breach layout',()=>{
  it('blocks entry with intact gates and offers a connected flanking route after a breach in every base',()=>{
-  const w=new CollisionWorld(map,meta);expect(map.baseGates).toHaveLength(15);
+  const w=new CollisionWorld(map,meta);expect(map.baseGates).toHaveLength(3);
   for(const b of map.safehouses!){expect(canReachVault(w,b),b.name).toBe(false);for(const d of map.baseGates!.filter(d=>d.zone===b.zone))w.barriers.delete(d.id);expect(canReachVault(w,b),b.name).toBe(true);}
   expect(ensureBaseSiege(structuredClone(map),meta)).toBe(false);
  });
  it('upgrades a saved pre-siege map without changing entrances, other halls or spawn points',()=>{
   const old=structuredClone(map);old.art=old.art!.filter(a=>a!=='base-siege-v1');delete old.baseGates;delete old.lowWalls;
   const entrances=structuredClone(old.doors),spawns=structuredClone(old.spawns),halls=old.objects.filter(o=>/^ad_|^ev_/.test(o.type));
-  expect(ensureBaseSiege(old,meta)).toBe(true);expect(old.baseGates).toHaveLength(15);expect(old.doors).toEqual(entrances);expect(old.spawns).toEqual(spawns);expect(old.objects.filter(o=>/^ad_|^ev_/.test(o.type))).toEqual(halls);
+  expect(ensureBaseSiege(old,meta)).toBe(true);expect(old.baseGates).toHaveLength(3);expect(old.doors).toEqual(entrances);expect(old.spawns).toEqual(spawns);expect(old.objects.filter(o=>/^ad_|^ev_/.test(o.type))).toEqual(halls);
  });
  it('swords damage the nearest gate, respect cooldown and open the collision only at zero',()=>{
   const {g,p,d}=setup();attack(g,p,'sword');const hp=g.siege.list().find(s=>s.id===d.id)!.hp;expect(hp).toBe(49);

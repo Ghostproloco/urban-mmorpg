@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { CAR_MODELS, HAT_FRAME, HATS, WEAPONS, tidyStreetTrees } from "@urban/shared";
+import { CAR_MODELS, HAT_FRAME, HATS, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -62,6 +62,7 @@ export class BootScene extends Phaser.Scene {
       for (const dir of ["north", "south", "west", "east"]) this.load.image(`wp_${w.id}_${dir}`, `assets/weapons/${w.id}_${dir}.png`);
       for (const effect of ["shot", "trail", "impact", "ammo"]) this.load.image(`fx_${w.id}_${effect}`, `assets/weapons/${w.id}_${effect}.png`);
     }
+    for (const id of armoryShowcaseOrder()) this.load.image(`wic_${id}`, `assets/weapons/${id}_icon.png`);     // armory display cases
     this.load.spritesheet("hands", "assets/weapons/hands.png", { frameWidth: 16, frameHeight: 16 });
     for (const [name, [fw, fh]] of Object.entries(ECLIPSE_FX)) this.load.spritesheet(`ex_${name}`, `assets/weapons/eclipse_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     for (const [name, [fw, fh]] of Object.entries(TEMPEST_FX)) this.load.spritesheet(`tx_${name}`, `assets/weapons/tempest_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });

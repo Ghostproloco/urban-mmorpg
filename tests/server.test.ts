@@ -943,7 +943,7 @@ describe("gang turf and base hours", () => {
   it("50 safe hits claim the district, then collect tax and hold time", async () => {
     const { user, gang, game } = await mk(), c = fakeConn();
     const t = game.turf; t.list();
-    const flag = t.points.get("Eastside")!; expect(flag).toBeTruthy();
+    const flag = { x: map.spawns[0].x, y: map.spawns[0].y }; t.points.set("Eastside", flag);   // only one real base now: a synthetic district flag keeps the district rules covered
     const p = new Player("boss", user.name, user.look, c, flag.x, flag.y, user.id); game.join(p);
     p.gangId = gang.id; p.tag = "TURF"; p.money = 0;
     for (let i = 0; i < 19; i++) t.tick();
@@ -959,7 +959,7 @@ describe("gang turf and base hours", () => {
   });
   it("a contested flag does not move, and the base counts hours for its owner", async () => {
     const { user, gang, game } = await mk(), a = fakeConn(), b = fakeConn();
-    const t = game.turf, flag = (t.list(), t.points.get("Skatepark")!);
+    const t = game.turf, flag = { x: map.spawns[1].x, y: map.spawns[1].y }; t.list(); t.points.set("Skatepark", flag);
     const p = new Player("p1", user.name, user.look, a, flag.x, flag.y, user.id), q = new Player("p2", "Rival", { head: "default", body: "default" }, b, flag.x, flag.y, null);
     game.join(p); game.join(q); p.gangId = gang.id; p.tag = "TURF"; q.gangId = "other"; q.tag = "OTH";
     for (let i = 0; i < 30; i++) t.tick();
@@ -1108,9 +1108,9 @@ describe("admin tools, staff titles, halls and planting", () => {
     run(g, A.p, "/unmute Vic"); expect(B.p.mutedUntil).toBe(0);
     run(g, A.p, "/freeze Vic 10"); expect(B.p.rootUntil).toBeGreaterThan(Date.now() + 5000);
     run(g, A.p, "/unfreeze Vic"); expect(B.p.rootUntil).toBe(0);
-    run(g, A.p, "/turf hp 10 Skatepark"); expect(g.turf.health("Skatepark")).toBe(10);
-    run(g, A.p, "/turf reset"); expect(g.turf.health("Skatepark")).toBe(50);
-    run(g, A.p, "/turf list"); expect(A.c.got.some((m) => m.t === "notice" && /Skatepark: free/.test(m.text))).toBe(true);
+    run(g, A.p, "/turf hp 10 Industrial Zone"); expect(g.turf.health("Industrial Zone")).toBe(10);
+    run(g, A.p, "/turf reset"); expect(g.turf.health("Industrial Zone")).toBe(50);
+    run(g, A.p, "/turf list"); expect(A.c.got.some((m) => m.t === "notice" && /Industrial Zone: free/.test(m.text))).toBe(true);
     run(g, A.p, "/ban Vic 30"); expect(g.isBanned("Vic")).toBe(true); expect(g.isBanned("Boss")).toBe(false);
     g.leave(A.p.id);
   });

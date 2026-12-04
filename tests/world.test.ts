@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, CAR_MODELS, CARS_FOR_SALE, WEAPONS, weaponLine, rpm, type MapData, type WorldMeta } from "../shared/src";
+import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, CAR_MODELS, CARS_FOR_SALE, WEAPONS, weaponLine, rpm, armoryShowcaseOrder, LAYOUT_ART, type MapData, type WorldMeta } from "../shared/src";
 import { generateCity, SOUTH_Y, CITY_W } from "../shared/src/city";
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
@@ -120,5 +120,35 @@ describe("Southside (bigger map)", () => {
     expect(rpm(WEAPONS.smg)).toBe(Math.round(60000 / WEAPONS.smg.cooldown));
     expect(weaponLine(WEAPONS.smg)).toContain("rpm");
     expect(weaponLine(WEAPONS.smg)).toContain("AUTO");
+  });
+});
+
+describe("armory display cases and the single gang base", () => {
+  it("the armory has one solid display case per weapon on sale, all reachable from the door", () => {
+    const room = map.rooms!.find((r) => r.title === "Armory")!;
+    const cases = map.objects.filter((o) => o.type === "arm_showcase" && o.x > room.x && o.x < room.x + room.w && o.y > room.y && o.y < room.y + room.h);
+    expect(cases).toHaveLength(armoryShowcaseOrder().length);
+    for (const c of cases) expect(world.playerBlocked(c.x, c.y - 4), "case is solid").toBe(true);
+    const door = map.doors.find((d) => d.to.x > room.x && d.to.x < room.x + room.w && d.to.y > room.y && d.to.y < room.y + room.h && d.id.startsWith("door_"))!;
+    expect(door).toBeTruthy();
+    // walk a 12 px grid from the door: every case must have a reachable spot in front of / beside it, and so must the counter
+    const S = 12, key = (x: number, y: number) => `${x},${y}`;
+    const sx = Math.round(door.to.x / S) * S, sy = Math.round(door.to.y / S) * S, seen = new Set([key(sx, sy)]), q: [number, number][] = [[sx, sy]];
+    while (q.length) {
+      const [x, y] = q.pop()!;
+      for (const [dx, dy] of [[S, 0], [-S, 0], [0, S], [0, -S]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < room.x || nx > room.x + room.w || ny < room.y || ny > room.y + room.h || seen.has(key(nx, ny)) || world.playerBlocked(nx, ny)) continue;
+        seen.add(key(nx, ny)); q.push([nx, ny]);
+      }
+    }
+    const near = (px: number, py: number, r: number) => [...seen].some((k) => { const [x, y] = k.split(",").map(Number); return Math.hypot(x - px, y - py) <= r; });
+    const shop = map.shops!.find((s) => s.kind === "armory")!;
+    expect(near(shop.x, shop.y, 30), "the counter is reachable").toBe(true);
+    for (const c of cases) expect(near(c.x, c.y + 8, 52), `case at ${c.x},${c.y} can be reached`).toBe(true);
+  });
+  it("only one gang base for now, and the map carries the layout marker", () => {
+    expect(map.safehouses).toHaveLength(1); expect(map.safehouses![0].zone).toBe("Industrial Zone");
+    expect(map.art).toContain(LAYOUT_ART);
   });
 });

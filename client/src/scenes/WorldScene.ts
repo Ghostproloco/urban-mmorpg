@@ -20,6 +20,7 @@ import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
 import { RemotePanel } from "../ui/RemotePanel";
+import { Showcases } from "../world/Showcases";
 import { MobLayer } from "../char/MobLayer";
 import { CarLayer } from "../char/CarLayer";
 import { DecorPanel } from "../ui/DecorPanel";
@@ -65,6 +66,7 @@ export class WorldScene extends Phaser.Scene {
   private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
   private predicted = false;
   private shopWin!: ShopWindow;
+  private showcases: Showcases | null = null;
   private audio!: GameAudio;
   private recycler!: Recycler;
   private bagStatus=document.createElement("button");
@@ -219,6 +221,12 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onUse = (item) => this.net.send({ t: "use", item });
     this.menu.leaderboardUrl = `${session.httpUrl}/api/leaderboard`;
     this.shopWin = new ShopWindow();
+    this.showcases = new Showcases(this, this.map);
+    this.showcases.onPick = (id) => {
+      const shop = this.map.shops?.find((s) => s.kind === "armory");
+      if (!shop || this.shopWin.isOpen()) return;
+      if (this.net.online) this.shopWin.open(shop, session.look, id); else this.hud.addChat("", "Shops need a connection to the server.", true);
+    };
     this.shopWin.money = () => this.money;
     this.shopWin.inv = () => this.inv;
     this.shopWin.hasJob = () => !!this.job;
@@ -404,7 +412,7 @@ export class WorldScene extends Phaser.Scene {
       case "rclog": this.remote?.setLog(m.entries, m.add); break;
       case "adminplayers": this.adminPanel?.setPlayers(m.list); break;
       case "arsenal": {
-        this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; if (this.menu.isOpen()) this.menu.refresh();
+        this.shopWin.setArsenal(m); this.myArsenal = { owned: m.owned, equipped: m.equipped }; this.showcases?.refresh(m.owned, m.equipped, m.left); if (this.menu.isOpen()) this.menu.refresh();
         this.player.setWeapon(m.equipped); this.player.reloading = m.reloadUntil > Date.now();
         if (m.reloadUntil > Date.now() && m.reloadUntil !== this.reloadUntil) this.audio.reload(m.equipped, m.reloadUntil - Date.now());
         this.ammo = m.ammo; this.reloadUntil = m.reloadUntil;
@@ -814,7 +822,8 @@ export class WorldScene extends Phaser.Scene {
     const depot=recyclingPoint(this.map);
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
-    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const nearCase = this.showcases?.nearest(p.x, p.y) ?? null;
+    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
@@ -826,7 +835,10 @@ export class WorldScene extends Phaser.Scene {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
         else { p.setPosition(door.to.x, door.to.y); p.setState_(door.to.dir, "idle"); this.cameras.main.flash(180, 0, 0, 0); }
       } else if (pick) this.net.send({ t: "collect", id: pick.data.id });
-      else if (shop) {
+      else if (nearCase) {
+        const armory = this.map.shops?.find((s) => s.kind === "armory");
+        if (armory && this.net.online) this.shopWin.open(armory, session.look, nearCase.id); else this.hud.addChat("", "Shops need a connection to the server.", true);
+      } else if (shop) {
         npc?.ch.say(npc.line);
         if (this.net.online) this.shopWin.open(shop, session.look);
         else this.hud.addChat("", "Shops need a connection to the server.", true);

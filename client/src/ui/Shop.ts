@@ -46,8 +46,8 @@ export class ShopWindow {
   isOpen() { return this.root.classList.contains("open"); }
   close() { this.root.classList.remove("open"); this.stopPreview(); this.pick = ""; this.root.querySelector(".wpop")?.remove(); this.onOpenChange(false); }
 
-  open(shop: ShopDef, currentLook: Appearance) {
-    this.shop = shop;
+  open(shop: ShopDef, currentLook: Appearance, pick = "") {
+    this.shop = shop; this.pick = pick;
     this.look = { ...currentLook };
     this.root.classList.add("open");
     const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", armory: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];

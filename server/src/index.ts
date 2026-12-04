@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { ensureBaseSiege, ensureSafehouses, ensureHalls, refreshHallArt, refreshBaseFronts, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { LAYOUT_ART, ensureBaseSiege, ensureSafehouses, ensureHalls, refreshHallArt, refreshBaseFronts, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { Game, Player } from "./game";
@@ -15,6 +15,11 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "").split(",").filter(Bo
 
 // an edited map saved by admins (server/data) takes precedence over the generated one in the repo
 const MAP_FILE = process.env.MAP_FILE ?? join(ROOT, "server/data/maps/city.json");
+// the city was redesigned (map.art "layout2"): an older saved map is put aside as a backup and the new city is used
+if (existsSync(MAP_FILE) && !(JSON.parse(readFileSync(MAP_FILE, "utf8")) as MapData).art?.includes(LAYOUT_ART)) {
+  const backup = MAP_FILE.replace(/\.json$/, `.old-${Date.now()}.json`);
+  renameSync(MAP_FILE, backup); console.log("map replaced by the new city layout; the previous saved map is kept at", backup);
+}
 const map = JSON.parse(readFileSync(existsSync(MAP_FILE) ? MAP_FILE : join(ROOT, "shared/maps/city.json"), "utf8")) as MapData;
 ensureHousing(map);          // maps saved before player homes existed get the housing region
 if (ensureCombatZone(map)) console.log("map grew: Combat Zone added");
