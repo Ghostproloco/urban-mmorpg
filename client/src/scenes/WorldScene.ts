@@ -4,7 +4,7 @@ import {
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, plantFactor, runSpeed, aimRoot, levelOfInv,
+  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, plantFactor, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -471,6 +471,16 @@ export class WorldScene extends Phaser.Scene {
               .setScale(m.silent ? .6 : w.id === "nocturna" ? .5 : .28).setRotation(Math.atan2(ey - sy, ex - sx));
             f.play(key); f.once("animationcomplete", () => f.destroy());
             if (m.silent) bullet.setAlpha(.55);
+            if (w.id === "nocturna" && this.textures.exists("glow")) {                       // blood sparks left along the bullet's path, bats from the rifle
+              const n = Math.min(10, Math.floor(Math.hypot(ex - sx, ey - sy) / 60));
+              for (let i = 1; i <= n; i++) {
+                const u = i / (n + 1), sp = this.add.image(sx + (ex - sx) * u + (Math.random() - .5) * 8, sy + (ey - sy) * u + (Math.random() - .5) * 8, "glow").setTint(i % 2 ? 0xff2a4a : 0xc23cff)
+                  .setBlendMode(Phaser.BlendModes.ADD).setDepth(1_000_022).setScale(.08 + Math.random() * .06).setAlpha(.8);
+                this.tweens.add({ targets: sp, alpha: 0, scale: .02, y: sp.y - 8, duration: 360 + i * 40, delay: i * 18, onComplete: () => sp.destroy() });
+              }
+              if (!m.silent) ch?.batFly(m.bite ? 4 : 1);
+              if (m.bite && m.from === this.myId) this.cameras.main.flash(220, 255, 20, 60, true);
+            }
             if (m.from === this.myId) { if (this.myNoc.prone) this.scopeFlash = Date.now() + 140; if (w.id === "nocturna") this.cameras.main.shake(80, .0025); }
           }
           bullet.setDisplaySize(size, w.element ? size * bullet.height / bullet.width : w.blastRadius ? 14 : 6).setData("weapon", w.id);
@@ -840,14 +850,14 @@ export class WorldScene extends Phaser.Scene {
       } else if (this.sitting) anim = "sit";
       dir = this.controls.attackFacing() ?? dir;
       const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
-      const burst = !!wNow.auto && this.controls.holding("attack");                  // automatic weapons keep firing while held
+      const burst = (!!wNow.auto || (wNow.id === "nocturna" && this.myNoc.prone)) && this.controls.holding("attack");                  // automatic weapons keep firing while held
       if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole && wNow.id === "eclipse" && this.dashLeft > 0 && Date.now() < this.dashUntil) {
         const now = Date.now();                                                       // Corte Lunar armed: attacking = dashing that way
         if (now - this.lastDashSend >= 330 && this.net.online) { this.lastDashSend = now; this.net.send({ t: "attack", dir }); this.tutorial.done("attack"); }
       } else if ((tapped || burst) && !this.sitting && !p.carry && !this.carRole) {
         const w = wNow, now = Date.now();
         const hot = !!w.abilities?.some(a => a.id === "overcharge") && now < this.chargedUntil;                                // Sobrecarga: faster, free ammo
-        const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= (hot ? w.cooldown * 0.56 : w.cooldown) && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0 || hot)
+        const ready = !this.world.isWater(p.x, p.y) && now - this.lastAttack >= (hot ? w.cooldown * 0.56 : w.id === "nocturna" && this.myNoc.prone ? NOC_PRONE_CD : w.cooldown) && now >= this.reloadUntil && (w.kind !== "gun" || this.ammo > 0 || hot)
           && !this.map.zones.some((z) => z.safe && pointInRect(p.x, p.y, z)) && !this.insideAnyHome();
         if (!tapped && !ready) { /* holding an automatic weapon between shots */ } else {
         if (ready || !this.net.online) { this.lastAttack = now; this.rootUntil = now + rootMs(w.id) * aimRoot(this.inv); this.plantF = plantFactor(w.id); this.predicted = this.net.online; p.playAttack(w.style); }   // start at once, the server confirms

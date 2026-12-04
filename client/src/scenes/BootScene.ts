@@ -73,6 +73,8 @@ export class BootScene extends Phaser.Scene {
     for (const [name, [fw, fh]] of Object.entries(ECLIPSE_FX)) this.load.spritesheet(`ex_${name}`, `assets/weapons/eclipse_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     for (const [name, [fw, fh]] of Object.entries(TEMPEST_FX)) this.load.spritesheet(`tx_${name}`, `assets/weapons/tempest_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
     for (const [name, [fw, fh]] of Object.entries(NOCTURNA_FX)) this.load.spritesheet(`nx_${name}`, `assets/weapons/nocturna_fx/${name}.png`, { frameWidth: fw, frameHeight: fh });
+    this.load.spritesheet("wpa_nocturna", "assets/weapons/nocturna_alive_hold.png", { frameWidth: 112, frameHeight: 47 });       // the rifle breathing in the hand
+    this.load.image("nocturna_can", "assets/weapons/nocturna_can.png"); this.load.image("nocturna_bat", "assets/weapons/nocturna_badge.png");
     this.load.image("fx_nocturna_bite_shot", "assets/weapons/nocturna_bite_shot.png");
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);

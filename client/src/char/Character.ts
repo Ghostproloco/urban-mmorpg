@@ -50,7 +50,7 @@ export class Character extends Phaser.GameObjects.Container {
   private auraFx?: Phaser.GameObjects.Sprite;
   /** NOCTURNA: silencer, lying down and the armed blood bite (the weapon itself comes through setWeapon) */
   private noc = { silent: false, prone: false, bite: false };
-  private nocGlow?: Phaser.GameObjects.Image; private proneGun?: Phaser.GameObjects.Image; private nextMist = 0; private nextSpark = 0;
+  private nocGlow?: Phaser.GameObjects.Image; private proneGun?: Phaser.GameObjects.Image; private proneCan?: Phaser.GameObjects.Image; private nextMist = 0; private nextSpark = 0;
   private curseFx?: Phaser.GameObjects.Sprite; private curseTick?: Phaser.Time.TimerEvent;
   carry: "pizza" | "trashpick" | undefined;
   private work: WorkProps;
@@ -148,7 +148,75 @@ export class Character extends Phaser.GameObjects.Container {
     if (want) this.backImg.setTexture(`wp_${want}`);
     this.backImg.setVisible(!!want);
   }
-  setNoc(n: { silent: boolean; prone: boolean; bite: boolean }) { this.noc = { ...n }; if (!n.prone) this.proneGun?.setVisible(false); }
+  private canAt = -1e9; private nextBat = 0;
+  setNoc(n: { silent: boolean; prone: boolean; bite: boolean }) {
+    const was = this.noc, sc = this.scene, now = sc.time.now; this.noc = { ...n };
+    if (!n.prone) { this.proneGun?.setVisible(false); this.proneCan?.setVisible(false); }
+    if (this.weapon !== "nocturna") return;
+    if (n.silent && !was.silent) {                         // the silencer is screwed on: slides in, a flash and a puff of blood smoke at the end
+      this.canAt = now;
+      sc.time.delayedCall(560, () => { const [x, y] = this.gunWorld(); this.burst(x, y, 7, .5); this.batFly(2); });
+    } else if (!n.silent && was.silent) { const [x, y] = this.gunWorld(); this.burst(x, y, 5, .35); }
+    if (n.prone && !was.prone) { this.burst(this.x, this.y - 4, 10, .7); this.batFly(3); this.ring(); }
+    if (!n.prone && was.prone) this.burst(this.x, this.y - 4, 6, .45);
+    if (n.bite && !was.bite) { this.batFly(5); this.ring(0xff2a4a); }
+  }
+  /** lying down: the whole body (and head) is laid flat, head towards the aim; the rifle is drawn over them at head height */
+  private proneLayout(prone: boolean, now: number, nx: number, ny: number) {
+    const b = this.body_, h = this.head;
+    if (!prone) { b.setRotation(0).setPosition(0, 0).setScale(1); this.shadow.setScale(1).setPosition(0, -1); return; }
+    const dir = this.dir, th = dir === "east" ? 90 : dir === "west" ? -90 : dir === "south" ? 180 : 0, r = Phaser.Math.DegToRad(th);
+    const ox = dir === "east" ? -22 : dir === "west" ? 22 : 0, oy = dir === "east" || dir === "west" ? -9 : dir === "south" ? -26 : -3;
+    const sq = dir === "north" ? .62 : 1, rot = (x: number, y: number): [number, number] => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+    b.setRotation(r).setPosition(ox, oy).setScale(1, sq);
+    const [hx, hy] = rot(nx, (ny + NECK_OVERLAP) * (dir === "north" ? 1 : 1) - 2); h.setRotation(r).setPosition(ox + hx, oy + hy * sq);
+    this.shadow.setScale(dir === "east" || dir === "west" ? 2.3 : 1.3, dir === "east" || dir === "west" ? 1 : 2.4).setPosition(ox * .5, -1);
+    const sc = this.scene, art = (sc.cache.json.get("weapons") as { weapons: Record<string, { sc?: number; views: Record<string, { w: number; h: number; grip: [number, number] }>; alive?: { n: number } }> }).weapons.nocturna;
+    if (!this.proneGun) { this.proneGun = sc.add.image(0, 0, "wp_nocturna_east"); this.add(this.proneGun); this.proneCan = sc.add.image(0, 0, "nocturna_can"); this.add(this.proneCan); }
+    const v = art.views[dir], g = this.proneGun, fwd: Record<Dir, [number, number]> = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] };
+    const live = (dir === "east" || dir === "west") && sc.textures.exists("wpa_nocturna");
+    const k = (art.sc ?? 1) * 1.05;
+    if (live) g.setTexture("wpa_nocturna", Math.floor(now / 125) % (art.alive?.n ?? 12)).setOrigin(dir === "west" ? 1 - v.grip[0] / v.w : v.grip[0] / v.w, v.grip[1] / v.h).setFlipX(dir === "west");
+    else g.setTexture(`wp_nocturna_${dir}`).setOrigin(v.grip[0] / v.w, v.grip[1] / v.h).setFlipX(false);
+    const hd = [h.x, h.y], lift = dir === "east" || dir === "west" ? -1 : 0;
+    g.setVisible(true).setScale(k).setPosition(hd[0] + fwd[dir][0] * 1, hd[1] + lift + fwd[dir][1] * 3);
+    const can = this.proneCan!;
+    if (this.noc.silent) {
+      const tx = (art.views[dir] as { tip?: [number, number] }).tip ?? [v.w, v.h / 2], e = Math.min(1, (now - this.canAt) / 600), ee = 1 - Math.pow(1 - e, 3);
+      const rotc = dir === "north" ? -90 : dir === "south" ? 90 : 0;
+      can.setVisible(true).setScale(k).setFlipX(dir === "west").setRotation(Phaser.Math.DegToRad(rotc)).setOrigin(.72, .5).setAlpha(.35 + .65 * ee)
+        .setPosition(g.x + (tx[0] - v.grip[0]) * k * (dir === "west" ? 1 : 1) + fwd[dir][0] * (1 - ee) * 18, g.y + (tx[1] - v.grip[1]) * k + fwd[dir][1] * (1 - ee) * 18 - (1 - ee) * 10);
+    } else can.setVisible(false);
+  }
+  /** where the muzzle of the rifle is, in world pixels */
+  private gunWorld(): [number, number] {
+    const can = this.held.objects[5] as Phaser.GameObjects.Image, g = this.noc.prone && this.proneGun ? this.proneCan?.visible ? this.proneCan : this.proneGun : can.visible ? can : (this.held.objects[1] as Phaser.GameObjects.Image);
+    return [this.x + g.x * this.scaleX, this.y + g.y * this.scaleY];
+  }
+  /** red glowing smoke that rises and fades */
+  private burst(x: number, y: number, n: number, size: number) {
+    if (!this.scene.textures.exists("glow")) return;
+    for (let i = 0; i < n; i++) {
+      const p = this.scene.add.image(x + (Math.random() - .5) * 10, y + (Math.random() - .5) * 6, "glow").setTint(i % 3 ? 0xff2a4a : 0xb02cff).setBlendMode(Phaser.BlendModes.ADD).setDepth(1_000_024).setScale(size * .3).setAlpha(.7);
+      this.scene.tweens.add({ targets: p, x: p.x + (Math.random() - .5) * 34, y: p.y - 10 - Math.random() * 26, scale: size * (.6 + Math.random() * .5), alpha: 0, duration: 520 + Math.random() * 420, onComplete: () => p.destroy() });
+    }
+  }
+  /** an expanding blood-red ring on the ground */
+  private ring(col = 0xff2040) {
+    if (!this.scene.textures.exists("glow")) return;
+    const r = this.scene.add.image(this.x, this.y - 2, "glow").setTint(col).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.y - 1).setScale(.2, .08).setAlpha(.8);
+    this.scene.tweens.add({ targets: r, scaleX: 1.5, scaleY: .55, alpha: 0, duration: 620, ease: "Cubic.easeOut", onComplete: () => r.destroy() });
+  }
+  /** bats that flutter out of the rifle and vanish */
+  batFly(n: number) {
+    const sc = this.scene; if (!sc.textures.exists("nocturna_bat")) return;
+    const [gx, gy] = this.gunWorld();
+    for (let i = 0; i < n; i++) {
+      const b = sc.add.image(gx, gy - 4, "nocturna_bat").setDepth(1_000_027).setScale(.13 + Math.random() * .07).setAlpha(0).setTint(0xff5a78);
+      const ang = -Math.PI / 2 + (Math.random() - .5) * 2.2, d = 44 + Math.random() * 46, flap = sc.tweens.add({ targets: b, scaleY: b.scaleY * .35, duration: 70, yoyo: true, repeat: -1 });
+      sc.tweens.add({ targets: b, x: gx + Math.cos(ang) * d, y: gy + Math.sin(ang) * d - 12, alpha: { from: 1, to: 0 }, angle: (Math.random() - .5) * 50, duration: 900 + Math.random() * 500, delay: i * 80, ease: "Sine.easeOut", onStart: () => b.setAlpha(1), onComplete: () => { flap.stop(); b.destroy(); } });
+    }
+  }
   /** the vampire rifle is alive: a heartbeat glow on the weapon, rising sparks when still, blood mist behind the feet when walking */
   private vampFx(now: number, prone: boolean) {
     const sc = this.scene, wimg = this.held.objects[1] as Phaser.GameObjects.Image;
@@ -160,6 +228,7 @@ export class Character extends Phaser.GameObjects.Container {
       const p = sc.add.image(x, y, "glow").setTint(0xff2a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setScale(from).setAlpha(.55);
       sc.tweens.add({ targets: p, y: y - rise, scale: to, alpha: 0, duration: ms, onComplete: () => p.destroy() });
     };
+    if (now >= this.nextBat && (this.anim === "idle" || prone)) { this.nextBat = now + 3200 + Math.random() * 3500; this.batFly(1); }
     if ((this.anim === "walk" || this.anim === "run") && !prone && now >= this.nextMist) { this.nextMist = now + 110; puff(this.x + (Math.random() - .5) * 8, this.y - 3, 4, .14, .36, 560, this.y - 1); }
     else if ((this.anim === "idle" || prone) && now >= this.nextSpark) { this.nextSpark = now + (this.noc.bite ? 140 : 420); puff(this.x + (gx + (Math.random() - .5) * 14) * this.scaleX, this.y + (gy + (Math.random() - .5) * 6) * this.scaleY, 18, .05, .02, 760, 1_000_024); }
   }
@@ -234,7 +303,8 @@ export class Character extends Phaser.GameObjects.Container {
     if (this.swimming) this.drawWater();
     const now = this.scene.time.now;
     this.animTime += dtMs;
-    const d = DIRS.indexOf(this.dir);
+    const prone = this.noc.prone && this.anim !== "dead" && this.anim !== "sit" && !this.carry;
+    const d = DIRS.indexOf(prone && this.dir === "south" ? "north" : this.dir);       // lying towards the camera we see the back
     // ---- body row ----
     let row: string;
     const left = this.actionUntil - now;
@@ -249,8 +319,7 @@ export class Character extends Phaser.GameObjects.Container {
     else a = this.anim;
     if (this.anim === "idle" && WEAPONS[this.weapon]?.kind === "gun" && a === "idle") a = "aim";
     if(this.carry && this.anim==="idle") a="aim";
-    const prone = this.noc.prone && this.anim !== "dead" && this.anim !== "sit" && !this.carry;
-    if (prone) { a = "dead"; mode = "hold"; }
+    if (prone) { a = "idle"; mode = "hold"; }
     if(now<this.pickupUntil && this.carry==="trashpick") a="thrust";
     switch (a) {
       case "walk": row = `walk${1 + (Math.floor(this.animTime / (1000 / WALK_FPS)) % 4)}`; break;
@@ -290,12 +359,13 @@ export class Character extends Phaser.GameObjects.Container {
       this.head.setRotation(0);
       this.head.setPosition(nx, ny + NECK_OVERLAP);
     }
+    this.proneLayout(prone, now, nx, ny);
     if (this.hat.visible) this.hat.setFrame(d).setPosition(this.head.x, this.head.y).setRotation(this.head.rotation);
     // hands and weapon: drawn above the body, but behind the head when we only see the character's back
     const neckMap = this.meta.body.neck[this.look.body] ?? this.meta.body.neck.default;
     const idleNeck = neckMap[`idle_${this.dir}`] ?? [nx, ny, 0];
     const showHeld = this.anim !== "dead" && this.anim !== "sit" && a !== "hit" && !prone;
-    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry, move: this.anim, t: now });
+    this.muzzle = this.held.update({ weapon: this.weapon, dir: this.dir, mode, u, neckDelta: [nx - idleNeck[0], ny - idleNeck[1]], visible: showHeld && !this.carry, move: this.anim, t: now, silent: this.noc.silent, canK: (now - this.canAt) / 600 });
     this.work.update(this.carry,this.dir,ny-idleNeck[1],now<this.pickupUntil?Math.sin((1-(this.pickupUntil-now)/650)*Math.PI):0,showHeld);
     const north = this.dir === "north";
     if (north !== this.heldNorth) {
@@ -321,12 +391,6 @@ export class Character extends Phaser.GameObjects.Container {
       this.skinFx.setFrame(col + 4 * (Math.floor(now / 110) % 2));
       this.auraFx?.setDepth(0);
     }
-    // NOCTURNA: lying with the long rifle on the ground in front of us; the rifle is alive (glow, sparks, blood mist)
-    if (prone) {
-      if (!this.proneGun) { this.proneGun = this.scene.add.image(0, 0, "wp_nocturna_east"); this.add(this.proneGun); }
-      const v = ({ east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] } as Record<Dir, number[]>)[this.dir];
-      this.proneGun.setTexture(`wp_nocturna_${this.dir}`).setVisible(true).setPosition(v[0] * 40, -9 + v[1] * 20).setScale(1.2);
-    } else this.proneGun?.setVisible(false);
     if ((this.weapon === "nocturna" || this.weapon === "nocturna_fangs") && this.anim !== "dead" && this.anim !== "sit" && !this.carry && this.scene.textures.exists("glow")) this.vampFx(now, prone);
     else this.nocGlow?.setVisible(false);
     // body bob is already in the frames; keep shadow fixed

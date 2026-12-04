@@ -10,7 +10,7 @@ import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
-  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, TRADE_RANGE, TRADE_TTL_MS, TRADE_MAX_MONEY, NOC_BITE_MS, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
+  type Pickup, applyOps, isValidMap, protectedTiles, MAX_HP, RESPAWN_MS, WEAPONS, TRADE_RANGE, TRADE_TTL_MS, TRADE_MAX_MONEY, NOC_BITE_MS, NOC_PRONE_CD, NOC_PRONE_DMG, START_WEAPONS, DEFAULT_WEAPON, rootMs, plantFactor, SWIM_SPEED, SKILLS, SKILL_MAX, aimDamage, aimRoot, toughTaken, runSpeed, levelOfInv, skillLevel, skillPoints, xpOf, SNAP_RATE, VIEW_RADIUS,
   ensureHousing, plotAt, homeAreaAt, yardAt, yardEntry, buildHomeOps, plotCount, houseLayout, houseType, interiorStyle, furnitureSpot, furnitureIn, layerFor, HOME_CHANGE_PRICE, MAX_FURNITURE, FURNITURE_IDS,
   type EditOp, type HomeInfo, HATS, STATUS_MAX, furniturePrice, FURNITURE_REFUND,
   pointInRect, validateMove, advanceContract, claimContract, recyclingPoint, TRASH_CAPACITY,
@@ -53,7 +53,7 @@ export class Player {
   storm: { x: number; y: number; until: number; next: number } | null = null;  // Tormenta
   dashLeft = 0; dashUntil = 0; nextDash = 0;                                   // Corte Lunar: charges armed by the button, spent by attacking
   pending: { at: number; x: number; y: number; weapon: string } | null = null;  // Eclipse: the burst that is about to go off
-  noc = { pistols: false, silent: false, prone: false, biteUntil: 0 };         // NOCTURNA: twin-pistol mode, silencer, lying down, armed blood bite
+  noc = { pistols: false, silent: false, prone: false, biteUntil: 0, shots: 0 };         // NOCTURNA: twin-pistol mode, silencer, lying down, armed blood bite
   /** the weapon id everybody sees in the hand (NOCTURNA turns into its twin pistols) */
   shown() { return this.equipped === "nocturna" && this.noc.pistols ? "nocturna_fangs" : this.equipped; }
   back = "";              // weapon slung on the back (shown to everybody)
@@ -1036,14 +1036,15 @@ export class Game {
     if (p.delivery || p.cleanup) return;
     if (p.dashLeft > 0 && now < p.dashUntil && w.id === "eclipse" && !p.deadUntil && p.anim !== "sit" && !this.cars.role(p) && !this.world.isWater(p.x, p.y)) { this.doDash(p, dir ?? p.dir, now); return; }
     const charged = p.abilityActive && now < p.abilityUntil && this.hasOvercharge(w);          // Sobrecarga: faster, piercing, free ammo
-    if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < (charged ? w.cooldown * 0.55 : w.cooldown) || p.reloadUntil) return;
+    if (p.deadUntil || p.anim === "sit" || now - p.lastPunch < (charged ? w.cooldown * 0.55 : w.id === "nocturna" && p.noc.prone ? NOC_PRONE_CD : w.cooldown) || p.reloadUntil) return;
     if (this.world.isWater(p.x, p.y)) return;          // no fighting while swimming
     if (w.kind === "gun" && !charged && this.ammoOf(p, w.id) <= 0) { this.onWeapon(p, "reload", undefined); return; }
     if (dir) p.dir = dir;
     p.lastPunch = now;
     if (!this.cars.role(p)) { p.rootUntil = now + rootMs(w.id) * aimRoot(p.inv); p.plantFactor = plantFactor(w.id); }
     if (this.inSafeZone(p.x, p.y)) { p.conn.send({ t: "notice", text: "Combat is disabled in safe zones." }); return; }
-    if (w.kind === "gun" && !p.infAmmo && !charged) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
+    const freeShot = w.id === "nocturna" && p.noc.prone && (++p.noc.shots % 3 !== 0);   // lying down: only every third shot spends a bullet
+    if (w.kind === "gun" && !p.infAmmo && !charged && !freeShot) { p.ammo[w.id] = this.ammoOf(p, w.id) - 1; this.arsenal(p); }
     const fx = p.dir === "west" ? -1 : p.dir === "east" ? 1 : 0;
     const fy = p.dir === "north" ? -1 : p.dir === "south" ? 1 : 0;
     const safeHits = new Set<string>();
@@ -1053,7 +1054,7 @@ export class Game {
     const lying = rifle && p.noc.prone;
     const noc: { range?: number; dmg?: number; pierce?: boolean; bite?: boolean } = { bite };
     if (silent || lying || bite) {
-      noc.dmg = w.damage * (silent ? .9 : 1) * (lying ? 1.5 : 1) * (bite ? 1.4 : 1);
+      noc.dmg = w.damage * (silent ? .9 : 1) * (lying ? NOC_PRONE_DMG : 1) * (bite ? 1.4 : 1);
       noc.range = w.range * (silent ? .9 : 1) * (lying ? 1.25 : 1); noc.pierce = lying;
     }
     if (bite) this.nocSync(p);

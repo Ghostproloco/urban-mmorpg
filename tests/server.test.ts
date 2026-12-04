@@ -1379,13 +1379,17 @@ describe("NOCTURNA: vampire sniper with twin pistols and four buttons", () => {
     press(g, s, 1); expect(s.noc.silent).toBe(false);
     for (const p of [s, vs[0], far]) g.leave(p.id);
   });
-  it("Francotirador: lying down you cannot walk, shots pierce, do more damage and reach further", () => {
+  it("Francotirador: lying down you cannot walk, fire automatically (weaker shots, faster cadence), pierce and reach further", () => {
     const { g, s, vs, x, y } = setup(2);
     vs[0].hp = vs[1].hp = 200 as number;
     press(g, s, 2); expect(s.noc.prone).toBe(true);
     g.handle(s, { t: "move", seq: 1, x: x + 40, y, dir: "east", anim: "walk" }); expect(Math.round(s.x)).toBe(Math.round(x));   // planted
     s.lastPunch = 0; g.handle(s, { t: "attack", dir: "east" }); bullets(g);
-    expect(vs[0].hp).toBe(200 - Math.round(48 * 1.5)); expect(vs[1].hp).toBe(200 - Math.round(48 * 1.5));                           // pierced both
+    expect(vs[0].hp).toBe(200 - Math.round(48 * .42)); expect(vs[1].hp).toBe(200 - Math.round(48 * .42));                           // pierced both, weaker bullet
+    const ammo0 = s.ammo.nocturna, hp0 = vs[0].hp;
+    s.lastPunch = Date.now() - 200; g.handle(s, { t: "attack", dir: "east" }); bullets(g); expect(vs[0].hp).toBe(hp0);                  // too soon even for automatic fire
+    s.lastPunch = Date.now() - 400; g.handle(s, { t: "attack", dir: "east" }); bullets(g); expect(vs[0].hp).toBeLessThan(hp0);       // automatic cadence is faster than the standing 1050 ms
+    expect(s.ammo.nocturna).toBe(ammo0);                                                                                              // only every third shot costs a bullet
     press(g, s, 2); expect(s.noc.prone).toBe(false);
     s.rootUntil = 0; s.lastMoveAt = Date.now() - 500; g.handle(s, { t: "move", seq: 2, x: x + 6, y, dir: "east", anim: "walk" }); expect(s.x).toBeGreaterThan(x);   // standing again
     press(g, s, 0); press(g, s, 2); expect(s.noc.prone).toBe(false);                                                               // not in pistol mode

@@ -19,6 +19,19 @@ ROOT = T.ROOT; RAW = ROOT / 'raw'; OUT = ROOT / 'client/public/assets/weapons'; 
 load = lambda n: Image.open(RAW / f'nocturna_{n}.jpg').convert('RGB')
 
 
+def held_views(east, grip, tip, name, meta, sc=1.0, kind='gun'):
+    """east canvas already at game size; grip/tip in its pixels -> the four views"""
+    w, h = east.size; north = east.rotate(90, expand=True, resample=Image.Resampling.BICUBIC)
+    (gx, gy), (tx, ty) = grip, tip
+    v = {'east': (east, [gx, gy], [tx, ty]), 'west': (ImageOps.mirror(east), [w - 1 - gx, gy], [w - 1 - tx, ty]),
+         'north': (north, [gy, w - 1 - gx], [ty, w - 1 - tx]), 'south': (ImageOps.flip(north), [gy, gx], [ty, tx])}
+    rec = {}
+    for d, (im, g, t) in v.items():
+        im.save(OUT / f'{name}_{d}.png'); rec[d] = {'w': im.width, 'h': im.height, 'grip': g, 'tip': t}
+    east.save(OUT / f'{name}.png')
+    meta['weapons'][name] = {**rec['east'], 'kind': kind, 'sc': sc, 'flair': True, 'views': rec}
+
+
 def small(im, length):
     s = length / max(im.size); return im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.Resampling.LANCZOS)
 
@@ -49,7 +62,7 @@ def disc_icon(sheet, cx, cy, R, out_px=144):
     return Image.fromarray(np.dstack([a, (disc * 255).astype(np.uint8)]), 'RGBA').resize((out_px, out_px), Image.Resampling.LANCZOS)
 
 
-def cut_alive(img, box):
+def cut_alive(img, box, crop=True):
     """the alive sheet's baked checkerboard is two neutral greys (about 66 and 114): flood from the border over them"""
     a = np.array(img.crop(box).convert('RGBA')); rgb = a[:, :, :3].astype(int)
     neutral = (rgb.max(2) - rgb.min(2) < 14) & (rgb.mean(2) > 50) & (rgb.mean(2) < 128)
@@ -61,7 +74,7 @@ def cut_alive(img, box):
     for i in range(1, n + 1):
         if sizes[i] > 12 and np.any((lab == i) & near): keep |= lab == i
     a[:, :, 3] = np.where(keep, 255, 0); a[~keep] = 0
-    out = Image.fromarray(a); return out.crop(out.getbbox())
+    out = Image.fromarray(a); return out.crop(out.getbbox()) if crop else out
 
 
 def scope_frame(sheet, box, out):
@@ -80,10 +93,35 @@ def main():
     meta_path = OUT / 'weapons.json'; meta = json.loads(meta_path.read_text()); strips = {}
 
     # ---- the rifle in the hand (east view from the second hand sheet; north/south are that view turned) -----------------
-    h2 = load('hand2')
-    rifle = T.cut_solid(h2, (25, 684, 575, 822))
-    views_of(rifle, 92, .30, (.30, .62), 'nocturna', meta, sc=1.2)
-    small(rifle, 84).save(OUT / 'nocturna_icon.png')
+    al = load('alive')
+    cell = lambda c, r: (c * 600, round(r * 1792 / 6), (c + 1) * 600, round((r + 1) * 1792 / 6))
+    loop = [(r, c) for r in range(3) for c in range(4)]
+    full = []
+    for r, c in loop:
+        x0, y0, x1, y1 = cell(c, r); f = cut_alive(al, (x0 + 2, y0 + 2, x1 - 2, y1 - 2), crop=False); full.append(f)
+    base = np.array(full[0])[:, :, 3] > 0; ys, xs = np.nonzero(base)           # frame 0 = the plain rifle (no sparks)
+    union = None
+    for f in full:
+        bb = f.getbbox(); union = bb if union is None else (min(union[0], bb[0]), min(union[1], bb[1]), max(union[2], bb[2]), max(union[3], bb[3]))
+    bx0, by0, bx1, by1 = xs.min(), ys.min(), xs.max(), ys.max()
+    S = 100 / (bx1 - bx0 + 1)                                                    # rifle (wing to muzzle) about 100 px
+    PAD = 6
+    cw, ch = round((union[2] - union[0]) * S) + 2 * PAD, round((union[3] - union[1]) * S) + 2 * PAD
+    def canvas(f):
+        c = f.crop(union); c = c.resize((max(1, round(c.width * S)), max(1, round(c.height * S))), Image.Resampling.LANCZOS)
+        o = Image.new('RGBA', (cw, ch), (0, 0, 0, 0)); o.paste(c, (PAD, PAD), c); return o
+    cans = [canvas(f) for f in full]
+    ox, oy = lambda x: (x - union[0]) * S + PAD, lambda y: (y - union[1]) * S + PAD
+    tipx = ox(bx1); row = np.nonzero(base[:, bx1 - 2:bx1 + 1].any(1))[0]; tipy = oy(row.mean())       # barrel row at the muzzle
+    gripx = ox(bx0 + .36 * (bx1 - bx0)); gripy = oy(by0 + .55 * (by1 - by0))
+    held_views(cans[0], (round(gripx), round(gripy)), (round(tipx), round(tipy)), 'nocturna', meta, sc=1.15)
+    sheet = Image.new('RGBA', (cw * len(cans), ch), (0, 0, 0, 0))
+    for i, c in enumerate(cans): sheet.paste(c, (i * cw, 0), c)
+    sheet.save(OUT / 'nocturna_alive_hold.png'); meta['weapons']['nocturna']['alive'] = {'fw': cw, 'fh': ch, 'n': len(cans)}
+    cans[0].crop(cans[0].getbbox()) .save(OUT / 'nocturna_icon.png')
+    # the silencer can (from the silenced rifle of the first hand sheet), plus the sleeve-less bats of the alive sheet
+    h1 = load('hand'); can = T.cut_solid(h1, (452, 1288, 596, 1350))
+    can = can.crop(can.getbbox()); T.fit(can, 30, 12).save(OUT / 'nocturna_can.png')
 
     # ---- the twin fangs (hidden second mode) -------------------------------------------------------------------------
     pi = load('pistols')
@@ -94,8 +132,6 @@ def main():
     meta_path.write_text(json.dumps(meta, indent=1) + '\n')
 
     # ---- shop card + the limited badge + the living animation --------------------------------------------------------------
-    al = load('alive')
-    cell = lambda c, r: (c * 600, round(r * 1792 / 6), (c + 1) * 600, round((r + 1) * 1792 / 6))
     c0 = cell(0, 0); card = cut_alive(al, (c0[0] + 2, c0[1] + 2, c0[2] - 2, c0[3] - 2)); T.fit(card, 176, 176).save(OUT / 'nocturna_card_0.png')
     live = [(0, c) for c in range(4)] + [(1, c) for c in range(4)] + [(2, c) for c in range(4)]           # 12 loop frames
     wake = [(3, 0), (3, 1), (3, 2), (3, 3), (4, 0), (5, 0), (5, 1), (5, 3)]                                 # 8 awakening frames

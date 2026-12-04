@@ -5,7 +5,7 @@ import { WEAPONS, type Dir } from "@urban/shared";
 
 type P = [number, number];
 interface ArtView { w: number; h: number; grip: P; tip?: P }
-interface WeaponArt extends ArtView { flair?: boolean; twoHand?: boolean; holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
+interface WeaponArt extends ArtView { alive?: { fw: number; fh: number; n: number }; flair?: boolean; twoHand?: boolean; holdDelta?: number; sc?: number; views?: Record<Dir, ArtView> }
 const FEET: P = [40, 68];
 const WEAPON_SCALE = 1.9;
 
@@ -52,6 +52,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export interface HeldInput {
   weapon: string; dir: Dir; mode: HeldMode; u: number; neckDelta: P; visible: boolean; move?: string; t?: number;
+  silent?: boolean; canK?: number;      // silencer fitted / attach progress 0..1
 }
 
 export class Held {
@@ -59,6 +60,8 @@ export class Held {
   private handH: Phaser.GameObjects.Sprite;
   private handS: Phaser.GameObjects.Sprite;
   private fx: Phaser.GameObjects.Graphics;
+  private can: Phaser.GameObjects.Image;
+  private scene: Phaser.Scene;
   private arms: Phaser.GameObjects.Graphics;
   private current = "";
   private drawAt = -1e9;
@@ -66,13 +69,15 @@ export class Held {
   readonly objects: Phaser.GameObjects.GameObject[];
 
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.meta = (scene.cache.json.get("weapons") as { weapons: Held["meta"] }).weapons;
     this.weapon = scene.add.image(0, 0, "wp_bat").setVisible(false);
     this.handH = scene.add.sprite(0, 0, "hands", 0).setVisible(false);
     this.handS = scene.add.sprite(0, 0, "hands", 0).setVisible(false);
     this.arms = scene.add.graphics();
     this.fx = scene.add.graphics();
-    this.objects = [this.arms, this.weapon, this.handS, this.handH, this.fx];
+    this.can = scene.add.image(0, 0, "nocturna_can").setVisible(false);
+    this.objects = [this.arms, this.weapon, this.handS, this.handH, this.fx, this.can];
   }
 
   private setWeapon(id: string) {
@@ -94,7 +99,7 @@ export class Held {
     const def = WEAPONS[i.weapon];
     const armed = !!def && i.weapon !== "fists";
     if (!i.visible || !def || (!armed && i.mode !== "thrust")) {
-      this.weapon.setVisible(false); this.handH.setVisible(false); this.handS.setVisible(false);
+      this.weapon.setVisible(false); this.handH.setVisible(false); this.handS.setVisible(false); this.can.setVisible(false);
       return null;
     }
     if (this.current !== i.weapon && this.meta[i.weapon]?.flair) this.drawAt = i.t ?? 0;          // limited weapons are drawn with a flourish
@@ -162,7 +167,9 @@ export class Held {
           .setVisible(true).setScale((meta.sc ?? 1)*zoom).setFlipX(false).setRotation(0)
           .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
       } else {
-        this.weapon.setTexture(`wp_${i.weapon}`).setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
+        const al = meta.alive && i.mode === "hold" && i.t !== undefined && this.scene.textures.exists(`wpa_${i.weapon}`) ? meta.alive : null;
+        if (al) this.weapon.setTexture(`wpa_${i.weapon}`, Math.floor(i.t! / 125) % al.n); else this.weapon.setTexture(`wp_${i.weapon}`);
+        this.weapon.setOrigin(mirror ? 1 - meta.grip[0] / meta.w : meta.grip[0] / meta.w, meta.grip[1] / meta.h);
         this.weapon.setVisible(true).setScale((meta.sc ?? WEAPON_SCALE)*zoom).setFlipX(mirror).setRotation(Phaser.Math.DegToRad(mirror ? -angle : angle))
           .setPosition(hand[0] - FEET[0], hand[1] - FEET[1]);
       }
@@ -212,6 +219,20 @@ export class Held {
       this.fx.fillStyle(colour, 0.95).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 2.5 + 2 * k);
       this.fx.fillStyle(0xffffff, 0.9).fillCircle(tip[0] + Math.cos(rad) * 2, tip[1] + Math.sin(rad) * 2, 1.4 * k + 0.6);
     }
+    // silencer: slides onto the muzzle (canK 0 -> 1), then stays on the barrel
+    if (i.silent && armed && i.weapon === "nocturna" && this.scene.textures.exists("nocturna_can")) {
+      const k = Math.max(0, Math.min(1, i.canK ?? 1)), e = 1 - Math.pow(1 - k, 3);
+      const usedView = !(m.flair && gun && i.mode === "hold") && !!m.views?.[dir];
+      const rot = usedView ? Phaser.Math.DegToRad(dir === "north" ? -90 : dir === "south" ? 90 : 0) : Phaser.Math.DegToRad(mirror ? -angle : angle);
+      const sc = (m.sc ?? 1) * zoom, off = (1 - e) * 18, side = (1 - e) * -12;
+      let ct = tip;
+      if (!usedView && m.views?.east?.tip) {                    // hold pose: the east muzzle vector turned like the sprite
+        const ev = m.views.east, vx = (ev.tip![0] - m.grip[0]) * sc, vy = (ev.tip![1] - m.grip[1]) * sc, lx = mirror ? -vx : vx, r = Phaser.Math.DegToRad(mirror ? -angle : angle);
+        ct = [cx + lx * Math.cos(r) - vy * Math.sin(r), cy + lx * Math.sin(r) + vy * Math.cos(r)];
+      }
+      this.can.setVisible(true).setFlipX(mirror).setRotation(rot).setOrigin(.72, .5).setScale(sc).setAlpha(.35 + .65 * e)
+        .setPosition(ct[0] + Math.cos(rad) * off - Math.sin(rad) * side, ct[1] + Math.sin(rad) * off + Math.cos(rad) * side);
+    } else this.can.setVisible(false);
     return tip;
   }
 }

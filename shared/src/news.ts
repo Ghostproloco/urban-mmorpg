@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-06-nocturna2", date: "6 Dec 2026", title: "NOCTURNA: francotirador tumbado, silenciador visible y más efectos", items: [
+    "Tumbado (botón F) el cuerpo y la cabeza quedan detrás del rifle, que apunta a la altura de la cabeza. Ahora dispara en AUTOMÁTICO (mantén pulsado), con menos daño por bala, más alcance y balas que perforan.",
+    "El silenciador (botón R) se ve: se enrosca en la boca del cañón con animación, sonido y humo, y se queda puesto.",
+    "El rifle respira en tu mano con su animación viva (venas rojas, ojo, murciélagos) al estar quieto y al andar.",
+    "Más efectos: murciélagos que salen del rifle, anillos de sangre, humo carmesí, destello al disparar y vignette roja con Mordisco de sangre.",
+  ] },
   { id: "2026-12-06-nocturna", date: "6 Dec 2026", title: "NOCTURNA: el rifle vampiro (edición limitada)", items: [
     "Nuevo rifle francotirador limitado en la Armería: NOCTURNA, 75 copias numeradas, $2.000.000. Está vivo: el ojo late, hay chispas rojas y niebla de sangre al andar.",
     "4 botones: Q Colmillos (cambia a las 2 pistolas gemelas), R Silenciador, F Francotirador (te tiras al suelo, miras por la mira, más daño y las balas perforan) y G Mordisco de sangre (la bala te cura la mitad del daño).",

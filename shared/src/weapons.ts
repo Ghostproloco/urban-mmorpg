@@ -5,7 +5,9 @@ export type WeaponStyle = "punch" | "swing" | "thrust" | "shoot";
 export type WeaponElement = "fire" | "acid" | "electric" | "explosive" | "ice" | "blood";
 /** an active power on its own button (needs the weapon in hand): lasts `duration` ms, then recharges for `cooldown` ms from the press */
 /** one button of a weapon: `duration` > 0 for timed powers (Sobrecarga), 0 for instant ones; `key` is the keyboard key */
-export const NOC_BITE_MS = 10_000;           // how long an armed Mordisco de sangre waits for the shot
+export const NOC_BITE_MS = 10_000;
+export const NOC_PRONE_CD = 380;               // lying down the rifle fires automatically: faster, weaker shots (a third of them cost ammo)
+export const NOC_PRONE_DMG = .42;           // how long an armed Mordisco de sangre waits for the shot
 export interface AbilityDef { id: string; name: string; desc: string; cooldown: number; duration: number; key: string }
 export interface WeaponDef {
   /** internal second mode of another weapon (NOCTURNA's twin pistols): never sold, never owned, only equipped through its parent */

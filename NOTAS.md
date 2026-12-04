@@ -550,3 +550,11 @@
 - **Probado**: `npm test` (177 + 5 de Nocturna + 1 del injerto), typecheck, Playwright (2 invitados en la zona industrial): disparo normal 48, mordisco 67 y curación, silenciador, tumbado con mira, pistolas, tarjeta de la tienda, sin errores de consola.
 - **NO probado**: iPhone real; audio real en navegador (hay sonidos pero no los oí); remotos viendo a otro jugador tumbado/silenciado en directo (solo se envía el cambio, un jugador que llega después no ve el estado hasta que cambie); mapa de producción con PostgreSQL/guardado.
 - **Provisional / pendiente**: el tumbado usa la pose "caído" del cuerpo + el rifle en el suelo (no hay sprites de tumbado; prompt F2 en ASSET_PROMPTS.md §27); en modo Colmillos se dibuja una sola pistola en la mano; la animación de caminar/idle es la del arma (latido, chispas, niebla), no hay hoja nueva del personaje.
+
+## NOCTURNA v2 (arreglos tras ver producción en iPhone)
+- **Tumbado (F)**: ya no usa la pose "dead". El cuerpo y la cabeza se giran en el suelo (`Character.proneLayout`: este/oeste de lado, sur con la espalda, norte acortado) y el rifle se dibuja ENCIMA, a la altura de la cabeza, apuntando hacia delante. Sigue sin haber sprites de personaje tumbado reales (ASSET_PROMPTS §27, prompt F2).
+- **Automático tumbado**: `NOC_PRONE_CD` 380 ms (en pie 1050 ms), daño ×`NOC_PRONE_DMG` 0,42 (≈20), alcance ×1,25 y perfora; solo 1 de cada 3 disparos gasta bala. El cliente mantiene el disparo mientras se pulsa (`WorldScene`, `burst`).
+- **Silenciador visible**: `nocturna_can.png` (recortado de la hoja de mano) se desliza al cañón en 0,6 s con humo, murciélagos y sonido, y se queda puesto (en mano y tumbado).
+- **Rifle vivo en la mano**: `nocturna_alive_hold.png` (12 fotogramas alineados de la hoja alive) se anima en `Held` (modo hold). `tools/import_nocturna.py` ahora genera también el rifle estático desde ese mismo lienzo.
+- **Efectos nuevos**: murciélagos que salen del rifle (en reposo, al tumbarse, al disparar, Mordisco), anillos de sangre, humo carmesí/violeta, chispas a lo largo de la bala y destello rojo de pantalla con Mordisco.
+- Probado: `npm test` (177 ok), typecheck, build y Playwright en escritorio (silenciador, tumbado este/oeste/sur/norte, fuego automático: 5 s → gasta ~2 balas). NO probado: iPhone real, otro jugador viendo el tumbado/silenciador al unirse tarde, sonido.
