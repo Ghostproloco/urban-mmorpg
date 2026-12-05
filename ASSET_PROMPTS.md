@@ -407,3 +407,87 @@ Cuando tengas las hojas, súbelas a `raw/` y las integro como la Tempestad y la 
 ```
 Pixel-art sprite sheet on a solid flat green background (#00ff00), same 3/4 top-down city game character as the game (about 64x96 px, 1px dark outline). A character lying flat on the ground on their belly, holding a very long black sniper rifle with a bone bat-wing stock and a scope pointing forward, 4 directions in 4 columns (down, up, left, right). Row 1: aiming idle (2 breathing frames), row 2: firing recoil (2 frames), row 3: getting down to the floor (3 frames), row 4: getting up (3 frames). Each frame in its own clearly separated cell of 128x128 px, identical size. Original design, no real brands.
 ```
+
+---
+
+# 28 · RENOVACIÓN VISUAL DE LA CIUDAD: calles, casas, tiendas e interiores (pack de prompts)
+**Objetivo:** que la ciudad se vea densa, rica y cuidada, como los buenos MMO 2D clásicos de vista cenital 3/4 (muchos detalles, texturas con tramado, paredes con grosor, suelos variados, objetos por todas partes), pero **con diseño 100 % original**: no copies mapas, edificios, personajes, logos ni nombres de ningún juego existente.
+**Reglas para TODAS las hojas** (ya vienen dentro de cada prompt, no las quites):
+- Tiles de **48×48 px**, vista **cenital 3/4**, **fondo transparente** (salvo los suelos, que llenan el tile), **contorno oscuro de 1 px**, sombreado con 3 tonos + tramado ligero, paleta cálida y algo desaturada (ladrillo, hormigón, madera), **sin texto, sin letras, sin logos reales**.
+- Los objetos **no se tocan entre sí** (hueco de 8 px) para que el script los recorte solo.
+- Cada hoja **cuadrícula alineada a 48 px**, un objeto por casilla o por bloque de casillas (indicado como 2x2, 3x2…).
+- Pídelas **de una en una** (si pides varias a la vez ChatGPT las mezcla). Súbelas a `raw/` con el nombre indicado y dime «integra la hoja X».
+- Si el resultado sale pequeño o borroso, añade: `Output a 2048x2048 px image, perfectly crisp pixel art, no anti-aliasing, no blur, no upscaling artifacts.`
+
+Bloque de estilo (cópialo al principio de cada prompt):
+```
+STYLE: original 16-bit pixel art for a top-down 3/4 view 2D multiplayer city RPG. 48x48 px tiles, crisp 1px dark outline (not pure black, use a very dark brown/blue), 3-tone shading with light dithering, warm slightly desaturated palette, rich small details (cracks, stains, rust, moss, posters, wires), visible thickness on walls and roofs, soft contact shadow under every object. Light comes from the top-left. Transparent background, no text, no letters, no real brands or logos, nothing copied from existing games. Items never touch each other (8px gap). Aligned strictly to a 48px grid.
+```
+
+## 28.1 Suelos y calles → `raw/city_ground_v2.png`
+```
+[STYLE BLOCK] Sheet of seamless ground tiles, each tile fills its whole 48x48 cell (no transparency), 8 columns x 8 rows = 64 tiles. Row 1 asphalt: plain, light cracks, heavy cracks, patched, oil stains, manhole cover, puddle, tyre marks. Row 2 road markings on asphalt: dashed centre line horizontal, vertical, solid double yellow line horizontal, vertical, crosswalk horizontal, vertical, stop line, arrow. Row 3 road corners and edges: asphalt-to-curb pieces in all 4 straight directions and 4 corners (concrete curb with a visible side face). Row 4 sidewalks: clean slabs, cracked slabs, mossy slabs, dark wet slabs, brick herringbone, grey pavers, tactile yellow strip, drain grate. Row 5 plaza and cobblestone: round cobble light, cobble dark, mixed stone flagstones, big marble tiles, checker plaza, fountain edge, brick path, gravel. Row 6 grass and park: grass 3 variants, grass with flowers, clover, dry grass, dirt path, dirt-to-grass edge pieces x2. Row 7 snow and winter: snow plain, snow footprints, snow-on-sidewalk, ice, slush, snow-to-grass edge x2, frozen puddle. Row 8 beach and harbour: sand, wet sand, sand-to-water edge, shallow water, deep water, wooden pier planks horizontal, vertical, harbour concrete.
+```
+
+## 28.2 Fachadas de casas residenciales (kit modular) → `raw/houses_exterior_v2.png`
+```
+[STYLE BLOCK] Modular exterior kit for residential houses seen from above at 3/4 angle, 4 house styles, one per block of rows. Each style contains: roof pieces (left corner, middle x2 variants, right corner, chimney, dormer window, roof edge/gutter, skylight), wall pieces (left edge, middle, right edge, wall with window x2 variants, wall with shuttered window, wall with air-conditioner), front door 1 tile wide (with step) in 3 colours, double door 2 tiles wide, garage door 3 tiles wide, porch with railing (left, middle, right), porch roof, stairs x3, mailbox, house-number plate WITHOUT digits (blank plate), flower box, balcony. Styles: (1) red-brick two-storey townhouse, (2) wooden clapboard suburban house with pitched roof, (3) modern flat-roof concrete house with large windows, (4) old stone cottage with tiled roof. Snow variants of every roof piece in a separate last block (same pieces with a layer of snow).
+```
+
+## 28.3 Fachadas comerciales (tiendas) → `raw/shops_exterior_v2.png`
+```
+[STYLE BLOCK] Modular storefront kit for city shops, seen top-down 3/4. For each of 10 shop types build a 6-tile-wide by 4-tile-high storefront (a full facade, ready to place): clothes boutique, café, fast-food stand, hat shop, weapon/armory shop (steel shutters), pharmacy (green cross, no text), car dealership (huge glass front), bank (columns, marble), police station (blue lamp), hospital entrance. Every facade has: big display windows with items inside, an awning or sign board (blank board, NO letters, leave it empty so text can be added in-game), a door, wall lights, doorstep, plus 2 small props in front (bench, planter, bike rack, trash can, newspaper stand). Add a separate block of 12 extra wall pieces and 6 awnings in different colours so shops can be varied.
+```
+
+## 28.4 Edificios altos, rascacielos y ciudad → `raw/city_buildings_v2.png`
+```
+[STYLE BLOCK] Kit of tall city buildings seen top-down 3/4, modular so they can be built at any width: office tower (glass facade with reflections, left edge, middle x3, right edge, entrance, rooftop with AC units, antenna, helipad corner), apartment block (brick, fire escapes, balconies with laundry, AC units, satellite dishes, rooftop water tank), warehouse (corrugated metal, roll-up doors, loading dock, pipes), parking garage (open floors with cars silhouettes), church (stone, bell tower, stained-glass window), school (flat building, flag pole without flag design), hotel (marquee entrance, rooftop pool). Include roof pieces, corner pieces, and snow variants.
+```
+
+## 28.5 Mobiliario urbano y exterior → `raw/street_props_v2.png`
+```
+[STYLE BLOCK] Sheet of street furniture and outdoor props, each on its own cell group: street lamp (single, double, curved, with snow), bollard light, traffic light (2 directions), street signs WITHOUT text (blank blue/red/yellow plates), bus stop with shelter, bench (wood, metal), trash can, dumpster open and closed, recycling bins x3, mailbox, fire hydrant, parking meter, payphone, newspaper stand, vending machines x4 (drinks, snacks, ice, gum), food cart, market stall x3 (fruit, flowers, clothes), phone booth, bicycle rack with bikes, skate ramps, graffiti walls x6 (abstract, no letters), billboard blank, fences x8 (wood, chain-link, iron, picket, low wall, hedge, barrier tape, gate), trees x10 (oak, maple, pine, palm, dead, autumn, cherry, snow-covered pine, snow-covered round, bush), flowerbeds x6, rocks x4, logs, puddles, snowmen x2, Christmas lights, fountain, statue, well, playground (swing, slide, seesaw), basketball hoop, picnic table, BBQ, scooter.
+```
+
+## 28.6 Interiores: suelos y paredes → `raw/interior_floors_walls_v2.png`
+```
+[STYLE BLOCK] Interior tileset part 1. FLOORS (each tile fills 48x48, 8 columns): wooden planks x4 colours, parquet, grey carpet, red carpet, blue carpet, beige carpet, white ceramic tile, black-and-white checker, beige tile, dark slate, polished concrete, marble white, marble black, gold marble, hospital green linoleum, police grey linoleum, bank marble, kitchen checker, bathroom blue tile, steel grating, rubber gym mat, stage wood, tatami, brick floor, snow-dusted floor at an entrance. WALLS (3/4 view with visible wall face 2 tiles high plus a thin top edge): plaster white, plaster beige, plaster green, brick red, wood panel, wallpaper striped, wallpaper floral, tiled kitchen, bathroom tiles, concrete, steel panel, glass wall; each in straight, inner corner, outer corner, T-piece and end-cap pieces. Also doors 1 tile wide in 6 styles (wood, glass, steel, double, swing, sliding), door frames, window pieces x6 with curtains open and closed, stairs up and down, and baseboards.
+```
+
+## 28.7 Interiores: salón, cocina, baño, dormitorio → `raw/interior_home_v2.png`
+```
+[STYLE BLOCK] Home furniture and decoration, each object separate: living room (sofa 3 views x 3 colours, armchair, coffee table, TV stand with TV, bookshelf full, fireplace lit and unlit, rug x6 sizes, floor lamp, table lamp, curtains, plants x6, aquarium, piano, console game and controller on floor, wall pictures x12, mirror, clock), kitchen (counter L-shaped pieces, sink with dishes, stove with pots, fridge open and closed, microwave, dining table with 4 chairs, 6 chairs, cupboards, island with stools, coffee machine, fruit bowl, kitchen knife block), bathroom (bathtub with foam, shower, toilet, sink with mirror, washing machine, towel rack, laundry basket), bedroom (double bed x4 colours, single bed, bunk bed, wardrobe open and closed, dresser, nightstand with lamp, desk with PC, gaming chair, posters x8, guitar, skateboard on wall), plus clutter (pizza box, soda cans, clothes on floor, books piles, trash bags, shoes, backpack, boxes).
+```
+
+## 28.8 Interiores: tiendas y comercios → `raw/interior_shops_v2.png`
+```
+[STYLE BLOCK] Shop interiors objects, each separate: shop counters in 5 materials (wood, glass, steel, marble, neon) with straight, corner and end pieces, cash registers x3, display shelves full of goods x10 (clothes folded, shoes, hats, bottles, canned food, medicine boxes, phones, tools, toys, books), clothing racks x4 with hangers, mannequins x6 in outfits, shoe wall, hat wall, mirror stand, fitting room with curtain, café tables x4 with chairs and sugar, espresso machine, pastry display, soda fountain, burger grill, deep fryer, menu board blank, pharmacy shelves, refrigerated cabinet, car showcase platform with turntable, tire rack, tool wall, bank vault door, teller window with glass, ATM x2 (no logos), waiting chairs, ticket machine, security camera, rope barriers, "open" sign WITHOUT letters (blank neon shape), shopping baskets and carts, stock boxes stacked.
+```
+
+## 28.9 Interiores: servicios (hospital, policía, ayuntamiento, colegio) → `raw/interior_services_v2.png`
+```
+[STYLE BLOCK] Service building interiors objects: hospital (beds with monitors x3, IV stand, wheelchair, gurney, medical cabinet, reception desk, waiting chairs row, X-ray screen, operating light, defibrillator, vending machine), police station (reception desk, jail cell bars and bunk x2, evidence shelves, interrogation table with lamp, desk with computer x3, wanted board blank, gun locker, radio, coffee machine, flag pole), city hall (long desk, council chairs in arc, big table, bookshelves, national-flag-free banner blank, statue, plants), school (desks and chairs x6, blackboard blank, globe, lockers x3 colours, books, trophy case), gym (treadmill, weight bench, dumbbell rack, punching bag, boxing ring corner, mats, mirrors, water cooler), library (shelves tall x4, reading tables, ladder, card catalog), event hall (stage, speakers, DJ booth, spotlights, bar counter with stools, dance floor tiles that glow, VIP sofa, balloons).
+```
+
+## 28.10 Interiores especiales: casas de bandas, bar nocturno, mansión → `raw/interior_special_v2.png`
+```
+[STYLE BLOCK] Special interior objects, dark and moody variant of the same style: night club (bar with bottle shelves lit, neon stools, round tables, dance floor tiles in 4 colours, speakers, disco ball, VIP booth), gang hideout (workbench, weapon racks, map table with pins, safe 2x2 in 4 states, sandbags, mattresses, graffiti wall, crates, barrels, lockers, TV with static), mansion (grand staircase 4x3, chandelier, long dining table, fireplace big, marble columns, red carpets runner, portraits blank frames, suit of armor, piano, library), penthouse (glass table, white leather sofa, bar, hot tub), warehouse (shelf racks tall, pallets, forklift, crates, hazard stripes), casino (slot machines x4 with blank screens, card table, roulette table, chips).
+```
+
+## 28.11 Vehículos y puerto → `raw/vehicles_harbor_v2.png`
+```
+[STYLE BLOCK] Top-down 3/4 vehicles, 4 directions each (south, north, west, east): small hatchback, sedan, SUV, pickup, sports car, taxi (blank roof sign), police car (blank), ambulance, delivery van, bus, motorbike, bicycle, scooter, food truck, tow truck, forklift. Harbour: fishing boat, speedboat, sailboat, small yacht, cargo crate stacks x6, shipping containers in 6 colours (horizontal and vertical), crane, bollards, ropes, nets, barrels, lighthouse, wooden dock pieces (straight, corner, end), life rings, fishing rods rack.
+```
+
+## 28.12 Nieve y temporada (decoración de invierno) → `raw/winter_v2.png`
+```
+[STYLE BLOCK] Winter variants: snow-covered versions of benches, bins, cars, lamps, bus stop, fences, roofs, awnings, plus Christmas decorations (trees decorated with lights x3 sizes, wreath on doors, string lights along wall, gift boxes x8, snowman x3, sleigh, candy canes, giant stockings, nativity-free neutral winter market stalls x4), ice rink tiles, frozen fountain, snowdrifts x8, footprints, icicles on roof edges, breath-steam particles frames x4, falling snow flakes 3 sizes.
+```
+
+## 28.13 Fondos de ventana y cartelería vacía (para añadir texto en el juego) → `raw/signs_blank_v2.png`
+```
+[STYLE BLOCK] Blank sign boards ready for in-game text: wooden hanging sign x4, neon sign frames x6 (blank, glowing outline shapes only), shop awning sign x6, hospital blank cross sign, police blank shield, bank plaque, door plaques x6, street name plates x4, traffic signs x12 (blank coloured shapes), billboard frames x3, menu boards x3 (chalk and LED), wall posters x12 (abstract art, NO text), flags poles x2 (blank).
+```
+
+**Orden recomendado de pedirlas** (de más a menos impacto visual): 28.1 suelos y calles → 28.2 casas → 28.3 tiendas → 28.6 suelos y paredes de interior → 28.7/28.8 muebles → 28.5 mobiliario urbano → 28.4 edificios altos → 28.9, 28.10, 28.11, 28.12, 28.13.
+**Cuando tengas una hoja:** súbela a `raw/` y dime «integra la hoja 28.x». Yo escribo el importador en `tools/`, la recorto a 48×48, la meto en `client/public/assets/world/` y actualizo el mapa para usarla.
