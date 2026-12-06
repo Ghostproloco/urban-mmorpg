@@ -576,3 +576,4 @@
 - Los vendedores usan `SHOP_LOOKS` (WorldScene) para tener cara y uniforme propios. Los jugadores los compran en la tienda de ropa (cabeza $250, traje de pago).
 - Probado: tests (184), typecheck, build, Playwright (vendedor Rex en la armería, sin errores de consola). NO probado: iPhone, todas las combinaciones, animación de caído de cada traje.
 - Pendiente: integrar las hojas de ciudad v2 (`raw/*_v2.png`) — suelos, casas, tiendas, interiores — NO integradas todavía.
+- Suelos v2: `tools/import_ground_v2.py` reemplaza los píxeles de 24 suelos existentes (mismos ids) con `raw/city_ground_v2.png` (recorte interior + mezcla sin costuras). Hierba 3 y agua 2 son la 1 desplazada para evitar el efecto parches. Copia de los antiguos: git history. NO integrado aún: bordes/transiciones (`ground_edges_v2`), casas, tiendas, edificios, interiores, props, nieve, luces: requieren cambiar el mapa/catálogo `world.json`.

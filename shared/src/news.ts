@@ -6,6 +6,7 @@ export const NEWS: NewsEntry[] = [
   { id: "2026-12-06-looks", date: "6 Dec 2026", title: "30 cabezas y 9 trajes nuevos", items: [
     "30 cabezas nuevas (peinados, barbas, trenzas, crestas...) y 9 trajes nuevos (oficinista, guardia, cocinero, obrero, skater, enfermera, bombero, médico, vendedor) en la tienda de ropa.",
     "Los vendedores de las tiendas ya tienen su propia cara y uniforme.",
+    "Suelos renovados: hierba, tierra, agua, aceras, adoquines, plazas y asfalto con más detalle.",
   ] },
   { id: "2026-12-06-nocturna2", date: "6 Dec 2026", title: "NOCTURNA: francotirador tumbado, silenciador visible y más efectos", items: [
     "Tumbado (botón F) el cuerpo y la cabeza quedan detrás del rifle, que apunta a la altura de la cabeza. Ahora dispara en AUTOMÁTICO (mantén pulsado), con menos daño por bala, más alcance y balas que perforan.",
