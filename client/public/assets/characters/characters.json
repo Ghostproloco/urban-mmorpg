@@ -40,12 +40,15 @@
    "courier",
    "doctor",
    "firefighter",
+   "grandma",
    "guard",
    "nurse",
    "office",
    "police",
    "skater",
+   "student",
    "teal_bomber",
+   "tourist",
    "vendor"
   ],
   "neck": {
@@ -5175,6 +5178,1032 @@
     ],
     "reload_east": [
      3,
+     -49,
+     0
+    ]
+   },
+   "grandma": {
+    "idle_south": [
+     0,
+     -50,
+     0
+    ],
+    "idle_north": [
+     0,
+     -50,
+     0
+    ],
+    "idle_west": [
+     -5,
+     -49,
+     0
+    ],
+    "idle_east": [
+     4,
+     -49,
+     0
+    ],
+    "walk1_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk1_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk1_west": [
+     -5,
+     -49,
+     0
+    ],
+    "walk1_east": [
+     4,
+     -49,
+     0
+    ],
+    "walk2_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk2_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk2_west": [
+     -6,
+     -49,
+     0
+    ],
+    "walk2_east": [
+     5,
+     -49,
+     0
+    ],
+    "walk3_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk3_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk3_west": [
+     -4,
+     -49,
+     0
+    ],
+    "walk3_east": [
+     5,
+     -49,
+     0
+    ],
+    "walk4_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk4_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk4_west": [
+     -4,
+     -48,
+     0
+    ],
+    "walk4_east": [
+     3,
+     -49,
+     0
+    ],
+    "run1_south": [
+     0,
+     -50,
+     0
+    ],
+    "run1_north": [
+     0,
+     -50,
+     0
+    ],
+    "run1_west": [
+     -6,
+     -49,
+     0
+    ],
+    "run1_east": [
+     5,
+     -49,
+     0
+    ],
+    "run2_south": [
+     0,
+     -50,
+     0
+    ],
+    "run2_north": [
+     0,
+     -50,
+     0
+    ],
+    "run2_west": [
+     -4,
+     -49,
+     0
+    ],
+    "run2_east": [
+     5,
+     -49,
+     0
+    ],
+    "run3_south": [
+     0,
+     -50,
+     0
+    ],
+    "run3_north": [
+     0,
+     -50,
+     0
+    ],
+    "run3_west": [
+     -4,
+     -48,
+     0
+    ],
+    "run3_east": [
+     3,
+     -49,
+     0
+    ],
+    "attack_south": [
+     0,
+     -50,
+     0
+    ],
+    "attack_north": [
+     0,
+     -50,
+     0
+    ],
+    "attack_west": [
+     -5,
+     -49,
+     0
+    ],
+    "attack_east": [
+     4,
+     -49,
+     0
+    ],
+    "hold_south": [
+     0,
+     -50,
+     0
+    ],
+    "hold_north": [
+     0,
+     -50,
+     0
+    ],
+    "hold_west": [
+     -5,
+     -49,
+     0
+    ],
+    "hold_east": [
+     4,
+     -49,
+     0
+    ],
+    "sit_south": [
+     0,
+     -50,
+     0
+    ],
+    "sit_north": [
+     0,
+     -50,
+     0
+    ],
+    "sit_west": [
+     -5,
+     -49,
+     0
+    ],
+    "sit_east": [
+     4,
+     -49,
+     0
+    ],
+    "dead_south": [
+     0,
+     -33,
+     0
+    ],
+    "dead_north": [
+     0,
+     -33,
+     0
+    ],
+    "dead_west": [
+     -24,
+     -17,
+     90
+    ],
+    "dead_east": [
+     24,
+     -17,
+     -90
+    ],
+    "hit_south": [
+     0,
+     -50,
+     0
+    ],
+    "hit_north": [
+     0,
+     -50,
+     0
+    ],
+    "hit_west": [
+     -5,
+     -49,
+     0
+    ],
+    "hit_east": [
+     4,
+     -49,
+     0
+    ],
+    "windup_south": [
+     0,
+     -50,
+     0
+    ],
+    "windup_north": [
+     0,
+     -50,
+     0
+    ],
+    "windup_west": [
+     -5,
+     -49,
+     0
+    ],
+    "windup_east": [
+     4,
+     -49,
+     0
+    ],
+    "thrust_south": [
+     0,
+     -50,
+     0
+    ],
+    "thrust_north": [
+     0,
+     -50,
+     0
+    ],
+    "thrust_west": [
+     -5,
+     -49,
+     0
+    ],
+    "thrust_east": [
+     4,
+     -49,
+     0
+    ],
+    "aim_south": [
+     0,
+     -50,
+     0
+    ],
+    "aim_north": [
+     0,
+     -50,
+     0
+    ],
+    "aim_west": [
+     -5,
+     -49,
+     0
+    ],
+    "aim_east": [
+     4,
+     -49,
+     0
+    ],
+    "reload_south": [
+     0,
+     -50,
+     0
+    ],
+    "reload_north": [
+     0,
+     -50,
+     0
+    ],
+    "reload_west": [
+     -5,
+     -49,
+     0
+    ],
+    "reload_east": [
+     4,
+     -49,
+     0
+    ]
+   },
+   "student": {
+    "idle_south": [
+     -1,
+     -50,
+     0
+    ],
+    "idle_north": [
+     -1,
+     -50,
+     0
+    ],
+    "idle_west": [
+     -6,
+     -49,
+     0
+    ],
+    "idle_east": [
+     5,
+     -50,
+     0
+    ],
+    "walk1_south": [
+     -1,
+     -50,
+     0
+    ],
+    "walk1_north": [
+     -1,
+     -50,
+     0
+    ],
+    "walk1_west": [
+     -6,
+     -49,
+     0
+    ],
+    "walk1_east": [
+     5,
+     -50,
+     0
+    ],
+    "walk2_south": [
+     -1,
+     -50,
+     0
+    ],
+    "walk2_north": [
+     -1,
+     -50,
+     0
+    ],
+    "walk2_west": [
+     -7,
+     -49,
+     0
+    ],
+    "walk2_east": [
+     5,
+     -50,
+     0
+    ],
+    "walk3_south": [
+     -1,
+     -49,
+     0
+    ],
+    "walk3_north": [
+     -1,
+     -49,
+     0
+    ],
+    "walk3_west": [
+     -6,
+     -49,
+     0
+    ],
+    "walk3_east": [
+     4,
+     -49,
+     0
+    ],
+    "walk4_south": [
+     -1,
+     -50,
+     0
+    ],
+    "walk4_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk4_west": [
+     -6,
+     -48,
+     0
+    ],
+    "walk4_east": [
+     4,
+     -50,
+     0
+    ],
+    "run1_south": [
+     -1,
+     -50,
+     0
+    ],
+    "run1_north": [
+     -1,
+     -50,
+     0
+    ],
+    "run1_west": [
+     -7,
+     -49,
+     0
+    ],
+    "run1_east": [
+     5,
+     -50,
+     0
+    ],
+    "run2_south": [
+     -1,
+     -49,
+     0
+    ],
+    "run2_north": [
+     -1,
+     -49,
+     0
+    ],
+    "run2_west": [
+     -6,
+     -49,
+     0
+    ],
+    "run2_east": [
+     4,
+     -49,
+     0
+    ],
+    "run3_south": [
+     -1,
+     -50,
+     0
+    ],
+    "run3_north": [
+     0,
+     -50,
+     0
+    ],
+    "run3_west": [
+     -6,
+     -48,
+     0
+    ],
+    "run3_east": [
+     4,
+     -50,
+     0
+    ],
+    "attack_south": [
+     -1,
+     -50,
+     0
+    ],
+    "attack_north": [
+     -1,
+     -50,
+     0
+    ],
+    "attack_west": [
+     -6,
+     -49,
+     0
+    ],
+    "attack_east": [
+     5,
+     -50,
+     0
+    ],
+    "hold_south": [
+     -1,
+     -50,
+     0
+    ],
+    "hold_north": [
+     -1,
+     -50,
+     0
+    ],
+    "hold_west": [
+     -6,
+     -49,
+     0
+    ],
+    "hold_east": [
+     5,
+     -50,
+     0
+    ],
+    "sit_south": [
+     -1,
+     -50,
+     0
+    ],
+    "sit_north": [
+     -1,
+     -50,
+     0
+    ],
+    "sit_west": [
+     -6,
+     -49,
+     0
+    ],
+    "sit_east": [
+     5,
+     -50,
+     0
+    ],
+    "dead_south": [
+     -1,
+     -33,
+     0
+    ],
+    "dead_north": [
+     -1,
+     -33,
+     0
+    ],
+    "dead_west": [
+     -24,
+     -18,
+     90
+    ],
+    "dead_east": [
+     24,
+     -17,
+     -90
+    ],
+    "hit_south": [
+     -1,
+     -50,
+     0
+    ],
+    "hit_north": [
+     -1,
+     -50,
+     0
+    ],
+    "hit_west": [
+     -6,
+     -49,
+     0
+    ],
+    "hit_east": [
+     5,
+     -50,
+     0
+    ],
+    "windup_south": [
+     -1,
+     -50,
+     0
+    ],
+    "windup_north": [
+     -1,
+     -50,
+     0
+    ],
+    "windup_west": [
+     -6,
+     -49,
+     0
+    ],
+    "windup_east": [
+     5,
+     -50,
+     0
+    ],
+    "thrust_south": [
+     -1,
+     -50,
+     0
+    ],
+    "thrust_north": [
+     -1,
+     -50,
+     0
+    ],
+    "thrust_west": [
+     -6,
+     -49,
+     0
+    ],
+    "thrust_east": [
+     5,
+     -50,
+     0
+    ],
+    "aim_south": [
+     -1,
+     -50,
+     0
+    ],
+    "aim_north": [
+     -1,
+     -50,
+     0
+    ],
+    "aim_west": [
+     -6,
+     -49,
+     0
+    ],
+    "aim_east": [
+     5,
+     -50,
+     0
+    ],
+    "reload_south": [
+     -1,
+     -50,
+     0
+    ],
+    "reload_north": [
+     -1,
+     -50,
+     0
+    ],
+    "reload_west": [
+     -6,
+     -49,
+     0
+    ],
+    "reload_east": [
+     5,
+     -50,
+     0
+    ]
+   },
+   "tourist": {
+    "idle_south": [
+     0,
+     -50,
+     0
+    ],
+    "idle_north": [
+     0,
+     -50,
+     0
+    ],
+    "idle_west": [
+     -5,
+     -49,
+     0
+    ],
+    "idle_east": [
+     4,
+     -49,
+     0
+    ],
+    "walk1_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk1_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk1_west": [
+     -5,
+     -49,
+     0
+    ],
+    "walk1_east": [
+     4,
+     -49,
+     0
+    ],
+    "walk2_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk2_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk2_west": [
+     -5,
+     -48,
+     0
+    ],
+    "walk2_east": [
+     5,
+     -48,
+     0
+    ],
+    "walk3_south": [
+     -1,
+     -50,
+     0
+    ],
+    "walk3_north": [
+     0,
+     -49,
+     0
+    ],
+    "walk3_west": [
+     -4,
+     -47,
+     0
+    ],
+    "walk3_east": [
+     3,
+     -48,
+     0
+    ],
+    "walk4_south": [
+     0,
+     -50,
+     0
+    ],
+    "walk4_north": [
+     0,
+     -50,
+     0
+    ],
+    "walk4_west": [
+     -5,
+     -47,
+     0
+    ],
+    "walk4_east": [
+     4,
+     -49,
+     0
+    ],
+    "run1_south": [
+     0,
+     -50,
+     0
+    ],
+    "run1_north": [
+     0,
+     -50,
+     0
+    ],
+    "run1_west": [
+     -5,
+     -48,
+     0
+    ],
+    "run1_east": [
+     5,
+     -48,
+     0
+    ],
+    "run2_south": [
+     -1,
+     -50,
+     0
+    ],
+    "run2_north": [
+     0,
+     -49,
+     0
+    ],
+    "run2_west": [
+     -4,
+     -47,
+     0
+    ],
+    "run2_east": [
+     3,
+     -48,
+     0
+    ],
+    "run3_south": [
+     0,
+     -50,
+     0
+    ],
+    "run3_north": [
+     0,
+     -50,
+     0
+    ],
+    "run3_west": [
+     -5,
+     -47,
+     0
+    ],
+    "run3_east": [
+     4,
+     -49,
+     0
+    ],
+    "attack_south": [
+     0,
+     -50,
+     0
+    ],
+    "attack_north": [
+     0,
+     -50,
+     0
+    ],
+    "attack_west": [
+     -5,
+     -49,
+     0
+    ],
+    "attack_east": [
+     4,
+     -49,
+     0
+    ],
+    "hold_south": [
+     0,
+     -50,
+     0
+    ],
+    "hold_north": [
+     0,
+     -50,
+     0
+    ],
+    "hold_west": [
+     -5,
+     -49,
+     0
+    ],
+    "hold_east": [
+     4,
+     -49,
+     0
+    ],
+    "sit_south": [
+     0,
+     -50,
+     0
+    ],
+    "sit_north": [
+     0,
+     -50,
+     0
+    ],
+    "sit_west": [
+     -5,
+     -49,
+     0
+    ],
+    "sit_east": [
+     4,
+     -49,
+     0
+    ],
+    "dead_south": [
+     0,
+     -33,
+     0
+    ],
+    "dead_north": [
+     0,
+     -33,
+     0
+    ],
+    "dead_west": [
+     -24,
+     -16,
+     90
+    ],
+    "dead_east": [
+     24,
+     -17,
+     -90
+    ],
+    "hit_south": [
+     0,
+     -50,
+     0
+    ],
+    "hit_north": [
+     0,
+     -50,
+     0
+    ],
+    "hit_west": [
+     -5,
+     -49,
+     0
+    ],
+    "hit_east": [
+     4,
+     -49,
+     0
+    ],
+    "windup_south": [
+     0,
+     -50,
+     0
+    ],
+    "windup_north": [
+     0,
+     -50,
+     0
+    ],
+    "windup_west": [
+     -5,
+     -49,
+     0
+    ],
+    "windup_east": [
+     4,
+     -49,
+     0
+    ],
+    "thrust_south": [
+     0,
+     -50,
+     0
+    ],
+    "thrust_north": [
+     0,
+     -50,
+     0
+    ],
+    "thrust_west": [
+     -5,
+     -49,
+     0
+    ],
+    "thrust_east": [
+     4,
+     -49,
+     0
+    ],
+    "aim_south": [
+     0,
+     -50,
+     0
+    ],
+    "aim_north": [
+     0,
+     -50,
+     0
+    ],
+    "aim_west": [
+     -5,
+     -49,
+     0
+    ],
+    "aim_east": [
+     4,
+     -49,
+     0
+    ],
+    "reload_south": [
+     0,
+     -50,
+     0
+    ],
+    "reload_north": [
+     0,
+     -50,
+     0
+    ],
+    "reload_west": [
+     -5,
+     -49,
+     0
+    ],
+    "reload_east": [
+     4,
      -49,
      0
     ]
