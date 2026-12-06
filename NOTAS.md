@@ -570,3 +570,9 @@
 
 - Dependencias de ejecución revisadas: Firebase web 13.4.0, Admin 14.5.1, ws 8.23.1 y override gRPC 1.14.7. `npm audit --omit=dev` devuelve 0 avisos (4 dic 2026); esto no incluye herramientas de desarrollo ni garantiza ausencia de fallos. Admin requiere Node 22 o superior.
 - La prueba de arranque del auto-despliegue fuerza `STORE_BACKEND=legacy`: cuando se active Firestore, esa prueba no podrá tomar el lease de la ciudad ni tocar su base real. Verificado con `bash -n server/deploy/autoupdate.sh`.
+
+## Cabezas y trajes nuevos (6 dic)
+- `tools/import_npc_bodies.py` añade a `characters.json` sin tocar lo existente: 30 cabezas (`raw/heads_*.png`) y 9 trajes de `raw/bodies_*.png` (hojas 4x4 solo de andar). Idle/ataque/apuntar reutilizan el fotograma de andar 1; correr reutiliza andar 2–4; "caído" es el muñeco tumbado (girado en este/oeste, aplastado en sur/norte, provisional).
+- Los vendedores usan `SHOP_LOOKS` (WorldScene) para tener cara y uniforme propios. Los jugadores los compran en la tienda de ropa (cabeza $250, traje de pago).
+- Probado: tests (184), typecheck, build, Playwright (vendedor Rex en la armería, sin errores de consola). NO probado: iPhone, todas las combinaciones, animación de caído de cada traje.
+- Pendiente: integrar las hojas de ciudad v2 (`raw/*_v2.png`) — suelos, casas, tiendas, interiores — NO integradas todavía.

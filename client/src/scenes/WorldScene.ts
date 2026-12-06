@@ -37,6 +37,12 @@ interface Remote { ch: Character; tx: number; ty: number; }
 
 const DAY_LENGTH_MS = 24 * 60 * 1000;     // one in-game day = 24 real minutes
 
+/** who stands behind each counter: [head, body] */
+const SHOP_LOOKS: Record<string, [string, string]> = {
+  clothes: ["bob_pink", "skater"], cafe: ["glam_blonde", "chef"], food: ["big_beard", "vendor"], hats: ["blue_hair", "skater"], weapons: ["scarred_veteran", "guard"],
+  pharmacy: ["office_woman", "doctor"], pk: ["punk", "firefighter"], cars: ["latino_slick", "office"], armory: ["grey_beard", "guard"], bait: ["old_man", "builder"],
+};
+
 export class WorldScene extends Phaser.Scene {
   private map!: MapData;
   private meta!: WorldMeta;
@@ -396,8 +402,9 @@ export class WorldScene extends Phaser.Scene {
     };
     for (const [i, shop] of (this.map.shops ?? []).entries()) {
       const [name, line] = names[shop.kind] ?? ["Clerk", "Welcome!"];
-      const head = this.chars.head.list[(i + 1) % this.chars.head.list.length];
-      const body = this.chars.body.list[i % this.chars.body.list.length];
+      const look = SHOP_LOOKS[shop.kind], has = (k: "head" | "body", v?: string) => !!v && this.chars[k].list.includes(v);
+      const head = has("head", look?.[0]) ? look![0] : this.chars.head.list[(i + 1) % this.chars.head.list.length];
+      const body = has("body", look?.[1]) ? look![1] : this.chars.body.list[i % this.chars.body.list.length];
       const ch = new Character(this, shop.npc?.x ?? shop.x + 25, shop.npc?.y ?? shop.y - 27, name, { head, body }, this.chars);
       ch.setState_(shop.npc ? "south" : i % 2 ? "west" : "south", "idle");        // behind the counter, looking at the customer
       ch.refresh(0);
