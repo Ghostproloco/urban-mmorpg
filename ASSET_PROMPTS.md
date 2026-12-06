@@ -491,3 +491,50 @@ STYLE: original 16-bit pixel art for a top-down 3/4 view 2D multiplayer city RPG
 
 **Orden recomendado de pedirlas** (de más a menos impacto visual): 28.1 suelos y calles → 28.2 casas → 28.3 tiendas → 28.6 suelos y paredes de interior → 28.7/28.8 muebles → 28.5 mobiliario urbano → 28.4 edificios altos → 28.9, 28.10, 28.11, 28.12, 28.13.
 **Cuando tengas una hoja:** súbela a `raw/` y dime «integra la hoja 28.x». Yo escribo el importador en `tools/`, la recorto a 48×48, la meto en `client/public/assets/world/` y actualizo el mapa para usarla.
+
+---
+
+# 29 · Cuerpos y cabezas para NPCs (variedad)
+**Cuerpos (ya hechos y en `raw/bodies_*.png`):** office, guard, chef, builder, skater, nurse, firefighter, doctor, vendor. Pendientes: ver la lista de la sección anterior del chat (courier, police, bartender, barista, mailman, mechanic, fisherman, gardener, tourist, student, grandma, jogger, artist, homeless, businesswoman, rich, dj, boxer, musician, bandas, thug, hitman, smuggler, paramedic, pilot, sailor, judge, teacher, scientist, athlete, monk).
+Formato de cuerpo: hoja 4 columnas (sur, norte, oeste, este) × 4 filas (ciclo de andar), cuerpo SIN cabeza con muñón de cuello. Adjunta siempre `raw/bodies_...` de ejemplo.
+
+## 29.1 CABEZAS: formato (adjunta `raw/heads_default.png` como referencia)
+Formato fijo de las cabezas del juego: hoja 887×1774, **4 columnas** (sur, norte = nuca, oeste, este) × **8 filas de expresiones** (neutral, ojos cerrados, hablando, enfadado con marca roja, sorprendido con marca amarilla, herido con corte, inconsciente con sangre, KO con ojos en X y lengua).
+```
+FORMATO CABEZA: Use the attached image as the exact format reference: a sprite sheet of ONE chibi character head for a top-down 3/4 2D city RPG, exactly 4 columns (south/front, north/back of the head, west, east) and 8 rows of expressions in the same order as the reference: neutral, eyes closed (blink), talking, angry (small red anger mark above), surprised (small yellow mark), injured (small cut and blood), unconscious (eyes closed, small blood), knocked out (X eyes, tongue out). Keep exactly the same head size, same position in every cell, same neck-cut at the bottom, same thick dark outline, same 3-tone shading and same pixel density as the reference. Transparent background, perfect equal grid, nothing touching the cell borders, no text, no real brands, no hats (hats are separate). Only the HAIR, SKIN and FACE DETAILS change.
+```
+
+## 29.2 Lista de cabezas (pega cada línea tras el FORMATO CABEZA, en `LOOK:`)
+Súbelas como `raw/heads_<nombre>.png`.
+1. `heads_office_man`: short neat side-parted black hair, light skin, clean-shaven, thin eyebrows.
+2. `heads_office_woman`: shoulder-length straight chestnut hair with a side fringe, light-medium skin.
+3. `heads_old_man`: bald on top with white hair at the sides, white moustache, wrinkles, light skin.
+4. `heads_grandma`: short curly silver hair, rosy cheeks, soft wrinkles, small round glasses, medium skin.
+5. `heads_jogger`: high ponytail of blonde hair with a sweatband, tanned skin.
+6. `heads_punk`: green mohawk, ear piercings, small scar on the eyebrow, light skin.
+7. `heads_afro_woman`: big round natural afro, dark brown skin, gold earrings.
+8. `heads_dreads`: long black dreadlocks with a few gold beads, medium-dark skin.
+9. `heads_asian_short`: short straight black hair with a fringe, light-olive skin.
+10. `heads_asian_long`: long black straight hair, half up in a bun, light skin.
+11. `heads_latino_slick`: slicked-back black hair, thin goatee, medium skin, gold stud.
+12. `heads_red_freckles`: messy orange-red hair, many freckles, light skin.
+13. `heads_blonde_surfer`: wavy shoulder-length sun-bleached blonde hair, tanned skin, light stubble.
+14. `heads_big_beard`: bald head, big full black beard, thick eyebrows, medium skin.
+15. `heads_grey_beard`: grey short hair, grey short beard, tired eyes, light skin.
+16. `heads_bob_pink`: pink bob haircut with a straight fringe, light skin, small stud earrings.
+17. `heads_blue_hair`: short spiky electric-blue hair, light-medium skin.
+18. `heads_cornrows`: tight cornrows, dark skin, small scar on the cheek.
+19. `heads_twin_buns`: black hair in two high buns, medium skin, round cheeks.
+20. `heads_nerd`: messy brown hair, big round glasses, light skin, slight smile.
+21. `heads_tattooed`: shaved sides with short black hair on top, face tattoo lines (abstract, no letters), medium skin.
+22. `heads_long_white`: very long straight white-silver hair, pale skin, calm eyes.
+23. `heads_turban_free_arabic`: short black wavy hair, trimmed beard, olive skin, thick eyebrows.
+24. `heads_braids_blonde`: two long blonde braids over the shoulders, tanned skin, freckles.
+25. `heads_bald_woman`: smooth bald head, long earrings, dark skin, bold eyebrows.
+26. `heads_mullet`: retro mullet in dark brown, thin moustache, light skin.
+27. `heads_scarred_veteran`: buzz cut grey hair, big scar across one eye, stubble, medium skin.
+28. `heads_kid`: short messy brown hair, big eyes, round face, missing front tooth, light skin.
+29. `heads_pigtails`: short ponytails with ribbons (abstract, no text), light-medium skin.
+30. `heads_gold_hair_glam`: voluminous styled blonde wavy hair, glam makeup, light skin.
+
+**Consejos:** pídelas de una en una; si cambia el tamaño o la cuadrícula añade `Do not resize the head, keep the exact same grid and cell size as the reference.`; si dibuja sombrero, añade `NO hat, NO cap.`
