@@ -577,3 +577,10 @@
 - Probado: tests (184), typecheck, build, Playwright (vendedor Rex en la armería, sin errores de consola). NO probado: iPhone, todas las combinaciones, animación de caído de cada traje.
 - Pendiente: integrar las hojas de ciudad v2 (`raw/*_v2.png`) — suelos, casas, tiendas, interiores — NO integradas todavía.
 - Suelos v2: `tools/import_ground_v2.py` reemplaza los píxeles de 24 suelos existentes (mismos ids) con `raw/city_ground_v2.png` (recorte interior + mezcla sin costuras). Hierba 3 y agua 2 son la 1 desplazada para evitar el efecto parches. Copia de los antiguos: git history. NO integrado aún: bordes/transiciones (`ground_edges_v2`), casas, tiendas, edificios, interiores, props, nieve, luces: requieren cambiar el mapa/catálogo `world.json`.
+
+## Cuerpos NPC nuevos (rama local `claude/npc-body-police`, sin publicar)
+- Integrados con `tools/import_npc_bodies.py` (38 cuerpos en total): police, courier, bartender, tourist, student, grandma, jogger, rich, gang_red, gang_blue, barista, mailman, mechanic, fisherman, businesswoman, gang_green, gang_purple, gang_yellow, thug, dj, boxer, musician, athlete, gardener, paramedic, pilot.
+- Probados en navegador de escritorio (andar en 4 direcciones, cabeza separada): pies en la fila 67, cabeza se mueve <= 3,6 px, 0 errores de consola.
+- **Pendiente (móvil real):** salto del cuello del músico (`musician`) hacia el oeste, hasta 3,6 px entre fotogramas en escritorio (pilot también llega a 3,6 px en oeste). No se ve desplazado en capturas; no se ha cambiado su sprite. Reproducir en iPhone antes de tocar nada.
+- Sin probar: correr, atacar, cuerpo caído, iPhone, vista dentro de la ciudad.
+- Faltan: scientist, teacher, sailor, artist, homeless, hitman, judge, monk, smuggler.
