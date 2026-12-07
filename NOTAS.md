@@ -651,3 +651,10 @@
 - Los 2 edificios `garage_industrial` de escenario (zonas de industria/muelles) usan ahora `front: "garage"` (arte ya cortado por `tools/import_bigfronts.py`). `LAYOUT_ART` pasa a `layout4` (el servidor aparta el mapa guardado, con las ediciones del editor, a `city.old-<fecha>.json`).
 - Siguen sin usar: `church`, `school` y `hotel` (no hay edificios así en el mapa), y los 12 toldos/paredes de la hoja de tiendas.
 - Probado: `npm run map`, tests (195), build, y el PNG a ojo. NO se pudo ver en el juego: el teletransporte de prueba no llegó a esa zona. NO probado en iPhone.
+
+### Playa, calles y parque (9 dic 2026)
+- Queja del usuario: playa, calles «repetitivas y feas». `tools/import_beach_props.py` añade 42 objetos NUEVOS `bch_*` (de `raw/beach_park_v2.png`, fondo negro quitado por color) y `tools/import_street_extras.py` 14 `st_*` (hidrante, cabina, kiosco, columpios, parque infantil, balancín, pícnic, barbacoa, canasta, pozo, patinete, puestos) a `world.json`.
+- `shared/src/city.ts`: la playa se decora con generador aleatorio PROPIO (semilla fija, no mueve el resto del mapa): sombrillas+tumbonas+toallas, palmeras, tablas, mantas, castillos, conchas, caseta, socorrista, bar tiki, puestos, vóley y barcos/boyas en el mar. Bloque «street life»: 11 % de las baldosas de acera cambian a oscura/musgo/adoquín, alcantarillas y desagües en el asfalto, y mobiliario aleatorio en las aceras. Sunset Park con parque infantil, balancín, pícnic, barbacoa, canasta y pozo.
+- `LAYOUT_ART` → `layout5` (se aparta el mapa guardado; se pierden las ediciones del editor, queda copia `city.old-<fecha>.json`).
+- Probado: `npm run map`, tests (195), build y capturas en navegador de la playa (3 zonas), Sunset Park, Commercial District y Nightlife. NO probado en iPhone ni el rendimiento con tantos objetos nuevos.
+- Pendiente: transiciones suave hierba/acera/arena con `ground_edges_v2` (la playa sigue con arena plana y una franja de espuma), el muelle, y la zona de Southside/puerto.

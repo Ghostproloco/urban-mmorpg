@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-09-beach", date: "9 Dec 2026", title: "Playa, calles y parque renovados", items: [
+    "La playa ya no está vacía: sombrillas, tumbonas, toallas, tablas de surf, red de vóley, caseta de socorrista, bar tiki, puestos, castillos de arena, mantas de pícnic y palmeras variadas. En el mar hay veleros, kayak, moto de agua y boyas.",
+    "Las calles son menos repetitivas: aceras con distinto adoquinado, alcantarillas y desagües, hidrantes, cabinas, kioscos, buzones, bancos, jardineras y máquinas expendedoras repartidos al azar.",
+    "El Sunset Park tiene parque infantil, balancín, mesa de pícnic, barbacoa, canasta y un pozo.",
+  ] },
   { id: "2026-12-09-garages", date: "9 Dec 2026", title: "Aparcamientos con arte nuevo", items: [
     "Los edificios de aparcamiento de los barrios tienen una fachada nueva de varias plantas con el cartel P.",
   ] },

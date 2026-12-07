@@ -3546,6 +3546,502 @@
     58,
     22
    ]
+  },
+  "bch_umbrella_red": {
+   "file": "objects/bch_umbrella_red.png",
+   "w": 60,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    42,
+    10
+   ]
+  },
+  "bch_umbrella_blue": {
+   "file": "objects/bch_umbrella_blue.png",
+   "w": 59,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    41,
+    10
+   ]
+  },
+  "bch_umbrella_yellow": {
+   "file": "objects/bch_umbrella_yellow.png",
+   "w": 60,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    42,
+    10
+   ]
+  },
+  "bch_umbrella_green": {
+   "file": "objects/bch_umbrella_green.png",
+   "w": 58,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    40,
+    10
+   ]
+  },
+  "bch_umbrella_pink": {
+   "file": "objects/bch_umbrella_pink.png",
+   "w": 58,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    40,
+    10
+   ]
+  },
+  "bch_umbrella_purple": {
+   "file": "objects/bch_umbrella_purple.png",
+   "w": 58,
+   "h": 67,
+   "kind": "prop",
+   "body": [
+    40,
+    10
+   ]
+  },
+  "bch_lounger_blue": {
+   "file": "objects/bch_lounger_blue.png",
+   "w": 50,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    35,
+    10
+   ]
+  },
+  "bch_lounger_white": {
+   "file": "objects/bch_lounger_white.png",
+   "w": 51,
+   "h": 58,
+   "kind": "prop",
+   "body": [
+    35,
+    10
+   ]
+  },
+  "bch_towel_red": {
+   "file": "objects/bch_towel_red.png",
+   "w": 38,
+   "h": 50,
+   "kind": "decal"
+  },
+  "bch_towel_blue": {
+   "file": "objects/bch_towel_blue.png",
+   "w": 36,
+   "h": 50,
+   "kind": "decal"
+  },
+  "bch_towel_yellow": {
+   "file": "objects/bch_towel_yellow.png",
+   "w": 36,
+   "h": 50,
+   "kind": "decal"
+  },
+  "bch_towel_green": {
+   "file": "objects/bch_towel_green.png",
+   "w": 32,
+   "h": 50,
+   "kind": "decal"
+  },
+  "bch_surf_1": {
+   "file": "objects/bch_surf_1.png",
+   "w": 26,
+   "h": 76,
+   "kind": "prop",
+   "body": [
+    18,
+    10
+   ]
+  },
+  "bch_surf_2": {
+   "file": "objects/bch_surf_2.png",
+   "w": 28,
+   "h": 77,
+   "kind": "prop",
+   "body": [
+    19,
+    10
+   ]
+  },
+  "bch_surf_3": {
+   "file": "objects/bch_surf_3.png",
+   "w": 26,
+   "h": 76,
+   "kind": "prop",
+   "body": [
+    18,
+    10
+   ]
+  },
+  "bch_surf_4": {
+   "file": "objects/bch_surf_4.png",
+   "w": 26,
+   "h": 76,
+   "kind": "prop",
+   "body": [
+    18,
+    10
+   ]
+  },
+  "bch_volleyball": {
+   "file": "objects/bch_volleyball.png",
+   "w": 137,
+   "h": 80,
+   "kind": "prop",
+   "body": [
+    95,
+    10
+   ]
+  },
+  "bch_hut": {
+   "file": "objects/bch_hut.png",
+   "w": 167,
+   "h": 117,
+   "kind": "prop",
+   "body": [
+    116,
+    10
+   ]
+  },
+  "bch_lifeguard": {
+   "file": "objects/bch_lifeguard.png",
+   "w": 128,
+   "h": 111,
+   "kind": "prop",
+   "body": [
+    89,
+    10
+   ]
+  },
+  "bch_sandcastle_1": {
+   "file": "objects/bch_sandcastle_1.png",
+   "w": 43,
+   "h": 44,
+   "kind": "plant",
+   "body": [
+    30,
+    10
+   ]
+  },
+  "bch_sandcastle_2": {
+   "file": "objects/bch_sandcastle_2.png",
+   "w": 42,
+   "h": 48,
+   "kind": "plant",
+   "body": [
+    29,
+    10
+   ]
+  },
+  "bch_starfish": {
+   "file": "objects/bch_starfish.png",
+   "w": 22,
+   "h": 23,
+   "kind": "decal"
+  },
+  "bch_shell": {
+   "file": "objects/bch_shell.png",
+   "w": 23,
+   "h": 17,
+   "kind": "decal"
+  },
+  "bch_palm_1": {
+   "file": "objects/bch_palm_1.png",
+   "w": 85,
+   "h": 113,
+   "kind": "tree",
+   "body": [
+    12,
+    8
+   ]
+  },
+  "bch_palm_2": {
+   "file": "objects/bch_palm_2.png",
+   "w": 82,
+   "h": 112,
+   "kind": "tree",
+   "body": [
+    12,
+    8
+   ]
+  },
+  "bch_palm_3": {
+   "file": "objects/bch_palm_3.png",
+   "w": 78,
+   "h": 113,
+   "kind": "tree",
+   "body": [
+    12,
+    8
+   ]
+  },
+  "bch_palm_4": {
+   "file": "objects/bch_palm_4.png",
+   "w": 75,
+   "h": 114,
+   "kind": "tree",
+   "body": [
+    12,
+    8
+   ]
+  },
+  "bch_tiki": {
+   "file": "objects/bch_tiki.png",
+   "w": 172,
+   "h": 119,
+   "kind": "prop",
+   "body": [
+    120,
+    10
+   ]
+  },
+  "bch_stand_red": {
+   "file": "objects/bch_stand_red.png",
+   "w": 110,
+   "h": 94,
+   "kind": "prop",
+   "body": [
+    77,
+    10
+   ]
+  },
+  "bch_stand_blue": {
+   "file": "objects/bch_stand_blue.png",
+   "w": 110,
+   "h": 94,
+   "kind": "prop",
+   "body": [
+    77,
+    10
+   ]
+  },
+  "bch_buoy_red": {
+   "file": "objects/bch_buoy_red.png",
+   "w": 21,
+   "h": 39,
+   "kind": "decal"
+  },
+  "bch_buoy_yellow": {
+   "file": "objects/bch_buoy_yellow.png",
+   "w": 21,
+   "h": 34,
+   "kind": "decal"
+  },
+  "bch_lifebuoy": {
+   "file": "objects/bch_lifebuoy.png",
+   "w": 26,
+   "h": 26,
+   "kind": "decal"
+  },
+  "bch_kayak": {
+   "file": "objects/bch_kayak.png",
+   "w": 72,
+   "h": 47,
+   "kind": "decal"
+  },
+  "bch_jetski": {
+   "file": "objects/bch_jetski.png",
+   "w": 84,
+   "h": 54,
+   "kind": "decal"
+  },
+  "bch_sailboat": {
+   "file": "objects/bch_sailboat.png",
+   "w": 110,
+   "h": 124,
+   "kind": "decal"
+  },
+  "bch_blanket_red": {
+   "file": "objects/bch_blanket_red.png",
+   "w": 59,
+   "h": 58,
+   "kind": "decal"
+  },
+  "bch_blanket_blue": {
+   "file": "objects/bch_blanket_blue.png",
+   "w": 51,
+   "h": 50,
+   "kind": "decal"
+  },
+  "bch_blanket_yellow": {
+   "file": "objects/bch_blanket_yellow.png",
+   "w": 48,
+   "h": 51,
+   "kind": "decal"
+  },
+  "bch_blanket_green": {
+   "file": "objects/bch_blanket_green.png",
+   "w": 58,
+   "h": 53,
+   "kind": "decal"
+  },
+  "bch_gazebo": {
+   "file": "objects/bch_gazebo.png",
+   "w": 158,
+   "h": 116,
+   "kind": "prop",
+   "body": [
+    110,
+    10
+   ]
+  },
+  "bch_pergola": {
+   "file": "objects/bch_pergola.png",
+   "w": 178,
+   "h": 92,
+   "kind": "prop",
+   "body": [
+    124,
+    10
+   ]
+  },
+  "st_hydrant": {
+   "file": "objects/st_hydrant.png",
+   "w": 23,
+   "h": 42,
+   "kind": "prop",
+   "body": [
+    16,
+    10
+   ]
+  },
+  "st_phone": {
+   "file": "objects/st_phone.png",
+   "w": 32,
+   "h": 59,
+   "kind": "prop",
+   "body": [
+    22,
+    10
+   ]
+  },
+  "st_news": {
+   "file": "objects/st_news.png",
+   "w": 31,
+   "h": 54,
+   "kind": "prop",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "st_bikes": {
+   "file": "objects/st_bikes.png",
+   "w": 90,
+   "h": 37,
+   "kind": "prop",
+   "body": [
+    62,
+    10
+   ]
+  },
+  "st_picnic": {
+   "file": "objects/st_picnic.png",
+   "w": 85,
+   "h": 44,
+   "kind": "prop",
+   "body": [
+    59,
+    10
+   ]
+  },
+  "st_bbq": {
+   "file": "objects/st_bbq.png",
+   "w": 31,
+   "h": 57,
+   "kind": "prop",
+   "body": [
+    21,
+    10
+   ]
+  },
+  "st_swing": {
+   "file": "objects/st_swing.png",
+   "w": 118,
+   "h": 81,
+   "kind": "prop",
+   "body": [
+    82,
+    10
+   ]
+  },
+  "st_playground": {
+   "file": "objects/st_playground.png",
+   "w": 103,
+   "h": 114,
+   "kind": "prop",
+   "body": [
+    72,
+    10
+   ]
+  },
+  "st_seesaw": {
+   "file": "objects/st_seesaw.png",
+   "w": 84,
+   "h": 53,
+   "kind": "prop",
+   "body": [
+    58,
+    10
+   ]
+  },
+  "st_hoop": {
+   "file": "objects/st_hoop.png",
+   "w": 85,
+   "h": 81,
+   "kind": "prop",
+   "body": [
+    59,
+    10
+   ]
+  },
+  "st_well": {
+   "file": "objects/st_well.png",
+   "w": 71,
+   "h": 88,
+   "kind": "prop",
+   "body": [
+    49,
+    10
+   ]
+  },
+  "st_scooter": {
+   "file": "objects/st_scooter.png",
+   "w": 52,
+   "h": 30,
+   "kind": "prop",
+   "body": [
+    36,
+    10
+   ]
+  },
+  "st_stall_food": {
+   "file": "objects/st_stall_food.png",
+   "w": 89,
+   "h": 79,
+   "kind": "prop",
+   "body": [
+    62,
+    10
+   ]
+  },
+  "st_stall_clothes": {
+   "file": "objects/st_stall_clothes.png",
+   "w": 88,
+   "h": 69,
+   "kind": "prop",
+   "body": [
+    61,
+    10
+   ]
   }
  },
  "building": {

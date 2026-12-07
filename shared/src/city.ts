@@ -144,6 +144,35 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     }
   }
 
+  // ---------- street life: varied paving, manholes and the little things that make a street feel lived-in ----------
+  { // its own random stream, so tuning it does not move the rest of the map
+    let seed = 7081207;
+    const B2 = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const bpick = <V>(a: V[]) => a[Math.floor(B2() * a.length)];
+    const nameAt = (x: number, y: number) => palette[ground[y * MAP_W + x]] ?? "";
+    for (let y = roadTop; y < roadBottom; y++) for (let x = roadLeft; x < roadRight; x++) {
+      const n = nameAt(x, y), r = B2();
+      if (n === "sidewalk1" || n === "sidewalk2") {
+        if (r < 0.05) set(x, y, "sidewalk_dark"); else if (r < 0.085) set(x, y, "sidewalk_moss"); else if (r < 0.11) set(x, y, "pavers");
+      } else if (n === "asphalt" && r < 0.006) set(x, y, "manhole");
+      else if (n === "asphalt" && r < 0.012 && (nameAt(x, y - 1).startsWith("sidewalk") || nameAt(x, y + 1).startsWith("sidewalk"))) set(x, y, "drain");
+    }
+    // small furniture along the vertical corridors and the horizontal ones
+    const spots: [number, number][] = [];
+    for (let k = 0; k <= NX; k++) for (let y = roadTop + 4; y < roadBottom - 3; y += 5) { if ((y - M) % (C + B) < C + 1) continue; spots.push([vx(k) + (B2() < 0.5 ? 1 : 5), y]); }
+    for (let k = 0; k <= NY; k++) for (let x = roadLeft + 5; x < roadRight - 3; x += 5) { const off = (x - M) % (C + B); if (off < C + 1 || off > C + B - 2) continue; spots.push([x, hy(k) + (B2() < 0.5 ? 1 : 5)]); }
+    for (const [x, y] of spots) {
+      const r = B2();
+      if (r < 0.1) obj("st_hydrant", x, y);
+      else if (r < 0.16) obj("st_phone", x, y);
+      else if (r < 0.22) obj("st_news", x, y);
+      else if (r < 0.3) obj(bpick(["mailbox", "parking_meter", "bench_wood"]), x, y);
+      else if (r < 0.36) obj(bpick(["planter_flowers", "planter_orange", "planter_pink", "planter_yellow", "planter_purple"]), x, y);
+      else if (r < 0.4) obj(bpick(["vending_drinks", "snack_vending"]), x, y);
+      else if (r < 0.43) obj("trash_bags", x, y);
+    }
+  }
+
   // ---------- beach & harbour ----------
   const beachY = roadBottom;
   fill(0, beachY, CITY_W, BEACH_SAND - 1, "sand");
@@ -155,8 +184,44 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   const pierX = vx(3) + C + 4;
   fill(pierX, beachY + BEACH_SAND, 4, BEACH_WATER - 1, "floor_wood");
   fill(pierX - 4, beachY + BEACH_SAND + 3, 12, 2, "floor_wood");
-  for (let i = 0; i < 7; i++) obj(i % 2 ? "palm_big" : "palm", 4 + i * 13 + Math.floor(R() * 5), beachY + 1);
-  obj("cafe_table", 22, beachY + 1); obj("cafe_table", 58, beachY + 2);
+  { // beach life: its own random stream so the rest of the map does not change when this is tuned
+    let seed = 20261209;
+    const B = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const bpick = <V>(a: V[]) => a[Math.floor(B() * a.length)];
+    const free = (x: number, w: number) => x + w < pierX - 5 || x > pierX + 9;      // keep the pier clear
+    const fixed: [string, number, number][] = [["bch_lifeguard", 14, 1], ["bch_hut", 30, 1], ["bch_tiki", 40, 1], ["bch_stand_red", 47, 1], ["bch_stand_blue", 51, 1],
+      ["bch_volleyball", 66, 2], ["bch_gazebo", 82, 1]];
+    const taken: number[] = [];
+    for (const [t, x, dy] of fixed) { if (free(x, 4)) { obj(t, x, beachY + dy); taken.push(x); } }
+    const near = (x: number) => taken.some((t) => Math.abs(t - x) < 4);
+    for (let x = 3; x < CITY_W - 4; ) {
+      if (!free(x, 4) || near(x)) { x += 2; continue; }
+      const r = B();
+      if (r < 0.46) {                                        // umbrella + lounger(s) + towel
+        obj(bpick(["bch_umbrella_red", "bch_umbrella_blue", "bch_umbrella_yellow", "bch_umbrella_green", "bch_umbrella_pink", "bch_umbrella_purple"]), x, beachY + 1);
+        obj(bpick(["bch_lounger_blue", "bch_lounger_white"]), x + 1, beachY + 2, 4, 0);
+        if (B() < 0.5) decal(bpick(["bch_towel_red", "bch_towel_blue", "bch_towel_yellow", "bch_towel_green"]), (x + 2.4) * T, (beachY + 2.9) * T);
+        x += 3 + Math.floor(B() * 2);
+      } else if (r < 0.6) {                                 // palm
+        obj(bpick(["bch_palm_1", "bch_palm_2", "bch_palm_3", "bch_palm_4", "palm_big"]), x, beachY + 1, 0, 0);
+        x += 3;
+      } else if (r < 0.7) {                                 // surfboards stuck in the sand
+        for (let i = 0; i < 2 + Math.floor(B() * 2); i++) obj(bpick(["bch_surf_1", "bch_surf_2", "bch_surf_3", "bch_surf_4"]), x + i, beachY + 1, 6, 0);
+        x += 4;
+      } else if (r < 0.82) {                                 // picnic blanket, sometimes with a shell
+        decal(bpick(["bch_blanket_red", "bch_blanket_blue", "bch_blanket_yellow", "bch_blanket_green"]), (x + 1) * T, (beachY + 2.8) * T);
+        if (B() < 0.5) decal(bpick(["bch_shell", "bch_starfish"]), (x + 2.8) * T, (beachY + 3.2) * T);
+        x += 4;
+      } else if (r < 0.92) {                                  // sandcastle
+        obj(bpick(["bch_sandcastle_1", "bch_sandcastle_2"]), x, beachY + 2);
+        x += 3;
+      } else { decal(bpick(["bch_starfish", "bch_shell"]), (x + 0.5) * T, (beachY + 3.1) * T); x += 2; }
+    }
+    // things on the water (the sea is not walkable, so they are only scenery)
+    const sea = beachY + BEACH_SAND;
+    const boats: [string, number, number][] = [["bch_sailboat", 20, 4.6], ["bch_kayak", 36, 3.2], ["bch_jetski", 58, 3.8], ["bch_sailboat", 76, 5.3], ["bch_buoy_red", 9, 2.5], ["bch_buoy_yellow", 47, 2.4], ["bch_lifebuoy", 69, 2.6], ["bch_buoy_red", 90, 3]];
+    for (const [t, x, k] of boats) if (free(x, 3) && x < CITY_W - 3) decal(t, x * T, (sea + k) * T);
+  }
   zones.push({ name: "Beach", x: 0, y: beachY * T, w: CITY_W * T, h: BEACH_SAND * T });
   zones.push({ name: "Harbor", x: (pierX - 4) * T, y: (beachY + BEACH_SAND) * T, w: 12 * T, h: 6 * T });
   labels.push({ x: (pierX + 2) * T, y: (beachY + BEACH_SAND + 1) * T, text: "HARBOR" });
@@ -408,6 +473,8 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     obj("bench_park", x + 2, y + 8); obj("bench_park", x + 5, y + 8); obj("lamp_globe", x + 6, y + 6); obj("lamp_globe", x + 8, y + 8); obj("lamp_globe", x + 11, y + 12);
     obj("bush_white", x + 10, y + 8); obj("rocks", x + 8, y + 11); obj("stump", x + 12, y + 7); obj("log", x + 1, y + 13);
     obj("bench_park", x + 11, y + 14); obj("flowers_mix", x + 13, y + 8);
+    obj("st_playground", x + 11, y + 10); obj("st_seesaw", x + 14, y + 9);
+    obj("st_picnic", x + 11, y + 3); obj("st_bbq", x + 13, y + 3); obj("st_well", x + 1, y + 8); obj("st_hoop", x + 13, y + 5);
     zones.push({ name: "Sunset Park", x: x * T, y: y * T, w: B * T, h: B * T });
     labels.push({ x: (x + 7.5) * T, y: (y + 7.5) * T, text: "SUNSET PARK" });
   }
