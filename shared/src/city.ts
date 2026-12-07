@@ -569,7 +569,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       const { x, y } = sblock(0);
       fill(x, y, B, B, "dirt");
       building({ x: x + 1, y: y + 3, w: 8, h: 3, front: "warehouse", facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
-      building({ x: x + 10, y, w: 5, h: 5, facade: 2, wall: "wall_dark", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
+      building({ x: x + 10, y, w: 5, h: 5, facade: 2, wall: "wall_dark", front: "garage", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
       obj("dumpster_green", x + 9, y + 7); obj("trash_bags", x + 13, y + 7, 6); obj("barrel_red", x + 1, y + 8); obj("barrel_blue", x + 2, y + 8, -10);
       obj("crate_stack", x + 5, y + 9); obj("crate", x + 7, y + 9, 12); obj("crate_stack", x + 10, y + 11); obj("water_tower", x + 13, y + 11);
       obj("arm_tyres", x + 3, y + 11); obj("arm_tyres", x + 4, y + 11, 6); obj("arm_tyres", x + 3, y + 12); obj("arm_pallet", x + 7, y + 12); obj("arm_jerrycan", x + 8, y + 13);
@@ -594,7 +594,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 8, "parking");
       building({ x, y: y + 2, w: 7, h: 4, front: "office", facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_blinds"], upper: ["window_frame"] });
       building({ x: x + 8, y: y + 2, w: 7, h: 4, front: "apartments", facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
-      building({ x: x + 9, y: y + 10, w: 6, h: 5, facade: 2, wall: "wall_navy", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
+      building({ x: x + 9, y: y + 10, w: 6, h: 5, facade: 2, wall: "wall_navy", front: "garage", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
       obj("crate_stack", x + 2, y + 10); obj("crate", x + 4, y + 10, 10); obj("barrel_red", x + 6, y + 11); obj("barrel_red", x + 7, y + 11, -12);
       obj("crate_stack", x + 1, y + 12); obj("arm_pallet", x + 4, y + 13); obj("arm_camo_crates", x + 6, y + 14);
       obj("dumpster_green", x + 12, y + 8); obj("trash_bags", x + 13, y + 9, 6); obj("barrier_yellow", x + 5, y + 7, 0, 10); obj("cone", x + 9, y + 7);

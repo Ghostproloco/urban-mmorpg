@@ -646,3 +646,8 @@
 - Contratos diarios nuevos: `mugger` (3 atracos, vale también robar caja, $220) y `heist` (atraco al banco, $600).
 - Con 4+ estrellas los agentes nacen con el doble de vida y cuerpo `guard` si existe (`SWAT_STARS`, `SWAT_HP_MULT`).
 - Probado: pruebas de servidor nuevas (robo de caja, cooldown, contratos, vida doble). NO probado el prompt «E · Atracar la caja» en el navegador ni en iPhone; el equilibrio de dinero es una primera estimación.
+
+### Fachada de aparcamiento (9 dic 2026)
+- Los 2 edificios `garage_industrial` de escenario (zonas de industria/muelles) usan ahora `front: "garage"` (arte ya cortado por `tools/import_bigfronts.py`). `LAYOUT_ART` pasa a `layout4` (el servidor aparta el mapa guardado, con las ediciones del editor, a `city.old-<fecha>.json`).
+- Siguen sin usar: `church`, `school` y `hotel` (no hay edificios así en el mapa), y los 12 toldos/paredes de la hoja de tiendas.
+- Probado: `npm run map`, tests (195), build, y el PNG a ojo. NO se pudo ver en el juego: el teletransporte de prueba no llegó a esa zona. NO probado en iPhone.
