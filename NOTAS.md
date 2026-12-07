@@ -587,3 +587,11 @@
 - **NO probado**: la tecla E en el navegador de pruebas (el teclado simulado tampoco abre puertas, es del entorno de prueba), el toque en iPhone, un atraco completo en el navegador (45 s), el sonido, el equilibrio del dinero, policías dentro del banco en el cliente, varios jugadores a la vez.
 - **Test flaky visto una vez**: "trash pays only after selling at the recycling depot" dio 265 en lugar de 250 en una ejecución y pasó 6 veces más. Sin investigar.
 - **Pendiente de esta petición (grande)**: integrar las hojas de ciudad v2 (fachadas, casas, interiores, props), misiones/quests nuevas, robo de tiendas, coches y más. Se hará por partes.
+## Cuerpos NPC nuevos (rama local `claude/npc-body-police`, sin publicar)
+- Integrados con `tools/import_npc_bodies.py` (46 cuerpos en total): police, courier, bartender, tourist, student, grandma, jogger, rich, gang_red, gang_blue, barista, mailman, mechanic, fisherman, businesswoman, gang_green, gang_purple, gang_yellow, thug, dj, boxer, musician, athlete, gardener, paramedic, pilot, sailor, teacher, scientist, artist, hitman, judge, monk, smuggler.
+- Probados en navegador de escritorio (andar en 4 direcciones, cabeza separada): pies en la fila 67, cabeza se mueve <= 3,6 px, 0 errores de consola.
+- **Pendiente (móvil real):** salto del cuello del músico (`musician`) hacia el oeste, hasta 3,6 px entre fotogramas en escritorio (pilot también llega a 3,6 px en oeste). No se ve desplazado en capturas; no se ha cambiado su sprite. Reproducir en iPhone antes de tocar nada.
+- Sin probar: correr, atacar, cuerpo caído, iPhone, vista dentro de la ciudad.
+- `teacher` hacia el oeste: la cabeza varía 4 px en X según el fotograma (cuello derivado -6..-2, como musician y pilot, que tienen 3). Capturas en escritorio sin hueco ni solape; revisar en iPhone junto con el músico.
+- Monk: capucha caída sobre los hombros, la cabeza se ve bien en capturas de escritorio. Judge/monk/smuggler llevan ropa larga: sin probar correr/atacar.
+- Falta: homeless (se integrará aparte). Publicado en main el 2026-12-07.
