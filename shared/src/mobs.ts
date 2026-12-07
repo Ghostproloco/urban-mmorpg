@@ -30,3 +30,14 @@ export const MUG_STARS = 1, CIVILIAN_KILL_STARS = 2;
 /** bank heist: stay in the vault room until the timer ends; police burst in meanwhile */
 export const HEIST_MS = 45_000, HEIST_COOLDOWN_MS = 6 * 60_000, HEIST_LOOT: [number, number] = [2500, 4000], HEIST_STARS = 3, HEIST_RANGE = 80;
 export const BANK_ROOM = "City Bank";
+
+/** shop robbery: threaten the clerk at a register (instant, small take, police come) */
+export const SHOP_ROB_RANGE = 70;
+export const SHOP_ROB_LOOT: [number, number] = [150, 420];
+export const SHOP_ROB_STARS = 2;
+export const SHOP_ROB_COOLDOWN_MS = 4 * 60000;
+export const REGISTER_TYPES = ["register", "arm_register"];
+
+/** at 4+ stars the officers are heavily armoured (more HP, riot-guard look) */
+export const SWAT_STARS = 4;
+export const SWAT_HP_MULT = 2;

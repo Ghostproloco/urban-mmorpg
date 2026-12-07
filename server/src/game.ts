@@ -302,7 +302,7 @@ export class Game {
       case "outfit": return this.onOutfit(p, m.shop, m.look);
       case "skill": return this.onSkill(p, m.id);
       case "use": return this.onUse(p, m.item);
-      case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
+      case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);

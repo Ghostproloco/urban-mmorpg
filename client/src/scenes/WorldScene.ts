@@ -5,7 +5,7 @@ import {
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
+  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -901,14 +901,17 @@ export class WorldScene extends Phaser.Scene {
     const bank = this.map.rooms?.find((r) => r.title === BANK_ROOM) ?? null;
     const nearVault = !!bank && pointInRect(p.x, p.y, bank) && this.map.objects.some((o) => o.type === "safe" && pointInRect(o.x, o.y, bank) && Math.hypot(o.x - p.x, o.y - p.y) < HEIST_RANGE);
     const armed = this.myArsenal.equipped !== "fists";
+    const shopRoom = this.map.rooms?.find((r) => pointInRect(p.x, p.y, r)) ?? null;
+    const nearReg = armed && !!shopRoom && shopRoom.title !== BANK_ROOM && this.map.objects.some((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, shopRoom) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
-    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
       else if (nearVault && armed && !heistLeft) this.net.send({ t: "crime", op: "heist" });
+      else if (nearReg && !shop) this.net.send({ t: "crime", op: "rob" });
       else if (mugId !== null && !door && !shop) this.net.send({ t: "crime", op: "mug", id: mugId });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });

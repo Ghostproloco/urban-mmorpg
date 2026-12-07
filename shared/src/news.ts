@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-09-robbery", date: "9 Dec 2026", title: "Atraca las cajas de las tiendas y más contratos", items: [
+    "Con un arma en la mano, entra en una tienda, acércate a la caja y pulsa E para atracarla: dinero rápido, 2 estrellas y la policía entra por la puerta. Cada caja tarda 4 minutos en llenarse otra vez.",
+    "Dos contratos diarios nuevos: «Street hustle» (atraca 3 veces) y «Big score» (atraco al City Bank, 600 $).",
+    "Con 4 o 5 estrellas llegan agentes blindados con el doble de vida.",
+  ] },
   { id: "2026-12-08-safes", date: "8 Dec 2026", title: "Cajas fuertes nuevas y más detalles de escondites", items: [
     "Las cajas fuertes del banco y de las bases tienen arte nuevo (cerrada, abierta y echando humo), además de sacos de arena, la mesa de mapas y palmeras.",
   ] },

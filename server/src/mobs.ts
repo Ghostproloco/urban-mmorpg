@@ -1,5 +1,5 @@
 // Fighting NPCs: they patrol their district, chase nearby players, hit them and respawn after being beaten.
-import { advanceContract, CIVILIAN_ZONES, CIVILIANS_PER_ZONE, CIVILIAN_RESPAWN_MS, MUG_LOOT, MUG_RANGE, MUG_STARS, CIVILIAN_KILL_STARS, DEFAULT_WEAPON, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
+import { advanceContract, SWAT_STARS, SWAT_HP_MULT, CIVILIAN_ZONES, CIVILIANS_PER_ZONE, CIVILIAN_RESPAWN_MS, MUG_LOOT, MUG_RANGE, MUG_STARS, CIVILIAN_KILL_STARS, DEFAULT_WEAPON, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Mob {
@@ -90,8 +90,10 @@ export class MobWorld {
       const a = Math.random() * Math.PI * 2, r = rand(400, 560), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
       if (this.g.world.playerBlocked(x, y) || this.g.world.isWater(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(this.g.map, x, y) >= 0) continue;
       const look = this.g.looks, def = MOB_KINDS.cop;
-      const body = look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
-      const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp: def.hp, maxHp: def.hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
+      const heavy = p.wanted >= SWAT_STARS;
+      const body = (heavy ? look.body.find((b) => /guard|swat/i.test(b)) : null) ?? look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
+      const hp = heavy ? def.hp * SWAT_HP_MULT : def.hp;
+      const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp, maxHp: hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
       this.mobs.set(m.id, m); return true;
     }
     return false;
@@ -99,8 +101,10 @@ export class MobWorld {
   /** an officer appears at an exact spot (e.g. through the door of a bank being robbed) and goes for `p` */
   spawnCopAt(p: Player, x: number, y: number) {
     const look = this.g.looks, def = MOB_KINDS.cop;
-    const body = look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
-    const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp: def.hp, maxHp: def.hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
+    const heavy = p.wanted >= SWAT_STARS;
+    const body = (heavy ? look.body.find((b) => /guard|swat/i.test(b)) : null) ?? look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
+    const hp = heavy ? def.hp * SWAT_HP_MULT : def.hp;
+    const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp, maxHp: hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
     this.mobs.set(m.id, m);
   }
   /** Mobs a player can see (the city only: homes are private spaces). */
@@ -150,7 +154,7 @@ export class MobWorld {
     if (best.robbed) return "Their pockets are empty.";
     best.robbed = true;
     const loot = Math.round(rand(MUG_LOOT[0], MUG_LOOT[1]));
-    p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 4);
+    p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 4); if (p.userId) advanceContract(p.inv, "mugger");
     this.g.addWanted(p, MUG_STARS);
     this.g.broadcastNear(best.x, best.y, { t: "mugged", id: best.id, loot, by: p.id });
     return `Mugged: +$${loot}`;

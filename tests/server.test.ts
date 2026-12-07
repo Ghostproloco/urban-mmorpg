@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { WEAPONS, plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, levelOfInv, skillPoints, aimRoot, runSpeed, graftNewShops, recyclingPoint, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
+import { WEAPONS, plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType, furnitureIn, FURNITURE_IDS, furniturePrice, STATUS_MAX, HEAD_PRICE, levelOfInv, skillPoints, aimRoot, runSpeed, graftNewShops, recyclingPoint, advanceContract, claimContract, cityBase, type ClientMsg, type MapData, type ServerMsg, type WorldMeta } from "../shared/src";
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
@@ -1495,5 +1495,36 @@ describe("street crime: mugging citizens and the bank heist", () => {
     expect(a.game.heist.by).toBe(a.p.id);
     a.p.deadUntil = Date.now() + 5000; a.game.heist.tick();
     expect(a.game.heist.by).toBeNull(); expect(a.p.money).toBe(0);
+  });
+
+  it("robbing a shop register: needs a weapon and the register, pays, 2 stars, a cop comes, then a cooldown", () => {
+    const isReg = (o: { type: string }) => o.type === "register" || o.type === "arm_register";
+    const inRoom = (o: { x: number; y: number }, r: { x: number; y: number; w: number; h: number }) => o.x > r.x && o.x < r.x + r.w && o.y > r.y && o.y < r.y + r.h;
+    const room = map.rooms!.find((r) => r.title !== "City Bank" && map.objects.some((o) => isReg(o) && inRoom(o, r)))!;
+    const reg = map.objects.find((o) => isReg(o) && inRoom(o, room))!;
+    const { game, p, c } = mk({ x: reg.x, y: reg.y + 30 });
+    p.equipped = "fists"; game.handle(p, { t: "crime", op: "rob" });
+    expect(notices(c).pop()).toMatch(/weapon/i); expect(p.money).toBe(0);
+    p.equipped = "pistol"; game.handle(p, { t: "crime", op: "rob" });
+    expect(p.money).toBeGreaterThanOrEqual(150); expect(p.money).toBeLessThanOrEqual(420); expect(p.wanted).toBe(2);
+    expect(game.mobs.copsOf(p.id)).toBeGreaterThan(0);
+    const had = p.money; game.handle(p, { t: "crime", op: "rob" });
+    expect(p.money).toBe(had); expect(notices(c).pop()).toMatch(/empty/i);
+  });
+
+  it("at 4+ stars the officers have double health", () => {
+    const { game, p } = mk();
+    p.wanted = 2; game.mobs.spawnCopAt(p, p.x + 50, p.y);
+    p.wanted = 4; game.mobs.spawnCopAt(p, p.x + 60, p.y);
+    const cops = [...game.mobs.mobs.values()].filter((m) => m.cop === p.id);
+    expect(cops.map((m) => m.maxHp).sort((a, b) => a - b)).toEqual([55, 110]);
+  });
+
+  it("the street-crime contracts exist, advance and can be claimed", () => {
+    const inv: Record<string, number> = {};
+    for (let i = 0; i < 3; i++) advanceContract(inv, "mugger");
+    expect(claimContract(inv, "mugger")).toBeGreaterThan(0);
+    advanceContract(inv, "heist");
+    expect(claimContract(inv, "heist")).toBe(600);
   });
 });

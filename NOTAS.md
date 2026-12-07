@@ -640,3 +640,9 @@
 - `tools/import_special_furniture.py` (de `raw/interior_special_v2.png`): `safe` (las del atraco al banco) y `bs_safe_0..3` (4 fotogramas: cerrada, cerrada, humo, abierta), sacos de arena, mesa de mapas y palmera.
 - Descartados porque el recorte sale mal: barriles, caja de munición, taquilla, máquina arcade. Pendiente: mansión, ático, almacén, casino, discoteca y `interior_floors_walls_v2`.
 - Probado: hoja de recortes a ojo, tests, typecheck, build. NO probado en el juego (la animación de `bs_safe`) ni en iPhone.
+
+### Atraco a cajas, contratos de crimen y policía blindada (9 dic 2026)
+- Servidor (`heist.ts`, `robShop`): con arma y junto a una caja (`register`/`arm_register`) dentro de una tienda (no el banco) pulsa E: cobra $150–420, +12 XP, 2 estrellas y un agente entra por la puerta; cada caja tiene 4 min de espera. Constantes `SHOP_ROB_*` en `shared/src/mobs.ts`.
+- Contratos diarios nuevos: `mugger` (3 atracos, vale también robar caja, $220) y `heist` (atraco al banco, $600).
+- Con 4+ estrellas los agentes nacen con el doble de vida y cuerpo `guard` si existe (`SWAT_STARS`, `SWAT_HP_MULT`).
+- Probado: pruebas de servidor nuevas (robo de caja, cooldown, contratos, vida doble). NO probado el prompt «E · Atracar la caja» en el navegador ni en iPhone; el equilibrio de dinero es una primera estimación.

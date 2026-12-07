@@ -1,6 +1,6 @@
 // Bank heist: stand next to a vault in the City Bank for 45 s while the police burst in through the door.
 // Everything is decided here: the timer, where you must stay, and the loot (paid only if you are still alive and inside).
-import { BANK_ROOM, HEIST_COOLDOWN_MS, HEIST_LOOT, HEIST_MS, HEIST_RANGE, HEIST_STARS, DEFAULT_WEAPON, pointInRect, type Rect } from "@urban/shared";
+import { advanceContract, REGISTER_TYPES, SHOP_ROB_COOLDOWN_MS, SHOP_ROB_LOOT, SHOP_ROB_RANGE, SHOP_ROB_STARS, BANK_ROOM, HEIST_COOLDOWN_MS, HEIST_LOOT, HEIST_MS, HEIST_RANGE, HEIST_STARS, DEFAULT_WEAPON, pointInRect, type Rect } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 export class Heist {
@@ -40,12 +40,33 @@ export class Heist {
     return "Hold the vault: stay inside for 45 seconds!";
   }
 
+  private robbed = new Map<string, number>();
+  /** threaten the clerk at a shop register: instant, small take, police on the way */
+  robShop(p: Player): string {
+    if (p.deadUntil) return "You can't do that now.";
+    if (p.equipped === DEFAULT_WEAPON) return "Pull out a weapon to rob the register.";
+    const room = this.g.map.rooms?.find((r) => pointInRect(p.x, p.y, r));
+    if (!room || room.title === BANK_ROOM) return "There is no register here.";
+    const reg = this.g.map.objects.find((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, room) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
+    if (!reg) return "Get next to the register.";
+    const key = `${reg.x},${reg.y}`, now = Date.now();
+    if ((this.robbed.get(key) ?? 0) > now) return "The register is empty. Come back later.";
+    this.robbed.set(key, now + SHOP_ROB_COOLDOWN_MS);
+    const loot = Math.round(SHOP_ROB_LOOT[0] + Math.random() * (SHOP_ROB_LOOT[1] - SHOP_ROB_LOOT[0]));
+    p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 12);
+    if (p.userId) advanceContract(p.inv, "mugger");
+    if (p.wanted < SHOP_ROB_STARS) this.g.addWanted(p, SHOP_ROB_STARS - p.wanted);
+    const d = this.g.map.doors.find((dd) => pointInRect(dd.to.x, dd.to.y, room));
+    if (d) this.g.mobs.spawnCopAt(p, d.to.x, d.to.y);
+    return `You emptied the ${room.title} register: +$${loot}. Run!`;
+  }
+
   private end(p: Player | undefined, ok: boolean, why = "") {
     const now = Date.now();
     this.cooldownUntil = now + HEIST_COOLDOWN_MS;
     if (p && ok) {
       const loot = Math.round(HEIST_LOOT[0] + Math.random() * (HEIST_LOOT[1] - HEIST_LOOT[0]));
-      p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 150);
+      p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 150); if (p.userId) advanceContract(p.inv, "heist");
       p.conn.send({ t: "notice", text: `💰 Heist done: +$${loot}. Now get away!` });
       this.g.broadcast({ t: "notice", text: `${p.name} cleaned out the ${BANK_ROOM}!` });
     } else if (p) p.conn.send({ t: "notice", text: `Heist failed${why ? ": " + why : ""}.` });
