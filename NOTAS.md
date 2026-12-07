@@ -635,3 +635,8 @@
 - `tools/import_service_furniture.py` sustituye 14 piezas desde `raw/interior_services_v2.png`: cama de hospital, desfibrilador (`first_aid`), cinta, banco de pesas, mancuernas, cabina DJ, barra, escenario, sofá esquina, bola de discoteca, taquillas, trofeos, cordón y estantería (`ad_shelf`).
 - Probado: entrada real por puerta (mensaje `door`) a una casa y al City Bank: muebles de casa y mostrador se ven bien, sin errores. Hoja de recortes de servicios a ojo; `ad_shelf` no se vio en la hoja (revisar). NO probado en hospital/gimnasio/club dentro del juego ni en iPhone.
 - Pendiente: comisaría (celdas, mesas), ayuntamiento, colegio (pupitres, pizarra), biblioteca (mesas), `interior_special_v2`, `interior_floors_walls_v2`.
+
+### Cajas fuertes y escondites (8 dic 2026)
+- `tools/import_special_furniture.py` (de `raw/interior_special_v2.png`): `safe` (las del atraco al banco) y `bs_safe_0..3` (4 fotogramas: cerrada, cerrada, humo, abierta), sacos de arena, mesa de mapas y palmera.
+- Descartados porque el recorte sale mal: barriles, caja de munición, taquilla, máquina arcade. Pendiente: mansión, ático, almacén, casino, discoteca y `interior_floors_walls_v2`.
+- Probado: hoja de recortes a ojo, tests, typecheck, build. NO probado en el juego (la animación de `bs_safe`) ni en iPhone.

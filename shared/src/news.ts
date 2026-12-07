@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-safes", date: "8 Dec 2026", title: "Cajas fuertes nuevas y más detalles de escondites", items: [
+    "Las cajas fuertes del banco y de las bases tienen arte nuevo (cerrada, abierta y echando humo), además de sacos de arena, la mesa de mapas y palmeras.",
+  ] },
   { id: "2026-12-08-services-in", date: "8 Dec 2026", title: "Hospital, gimnasio, club y más por dentro", items: [
     "Camas de hospital, desfibrilador, cintas de correr, bancos de pesas, mancuernas, cabina de DJ, barra del club, escenario, sofá, bola de discoteca, taquillas, vitrina de trofeos y estantería de biblioteca tienen arte nuevo.",
   ] },
