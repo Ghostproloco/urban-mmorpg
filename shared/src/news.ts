@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-services-in", date: "8 Dec 2026", title: "Hospital, gimnasio, club y más por dentro", items: [
+    "Camas de hospital, desfibrilador, cintas de correr, bancos de pesas, mancuernas, cabina de DJ, barra del club, escenario, sofá, bola de discoteca, taquillas, vitrina de trofeos y estantería de biblioteca tienen arte nuevo.",
+  ] },
   { id: "2026-12-08-shops-in", date: "8 Dec 2026", title: "Tiendas y banco por dentro: mostradores nuevos", items: [
     "Mostrador del banco, recepción, cajas registradoras, percheros, maniquíes, vitrina, estanterías, cajas y la puerta de la cámara acorazada tienen arte nuevo.",
   ] },
