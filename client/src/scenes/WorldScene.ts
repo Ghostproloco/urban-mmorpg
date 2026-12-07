@@ -626,7 +626,8 @@ export class WorldScene extends Phaser.Scene {
       case "wanted": {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
-        el.hidden = m.stars <= 0; el.textContent = "WANTED " + "★".repeat(m.stars) + "☆".repeat(5 - m.stars);
+        el.hidden = m.stars <= 0; el.textContent = "WANTED " + "★".repeat(m.stars) + "☆".repeat(5 - m.stars) + (m.stars <= 3 ? " · toca para entregarte" : "");
+        el.style.pointerEvents = "auto"; el.style.cursor = "pointer"; el.onclick = () => { if (this.wantedStars >= 1 && this.wantedStars <= 3) this.net.send({ t: "crime", op: "surrender" }); };
         if (m.stars > this.wantedStars) { this.audio.siren(0); window.setTimeout(() => this.audio.voice(`wanted_${m.stars}`, true), 900); }
         else if (m.stars === 0 && this.wantedStars > 0) this.audio.voice("wanted_clear", true);
         this.wantedStars = m.stars;
@@ -905,7 +906,7 @@ export class WorldScene extends Phaser.Scene {
     const nearReg = armed && !!shopRoom && shopRoom.title !== BANK_ROOM && this.map.objects.some((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, shopRoom) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
-    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {

@@ -41,7 +41,7 @@ export type ClientMsg =
   | { t: "outfit"; shop: string; look: Appearance }
   | { t: "skill"; id: string }
   | { t: "use"; item: string }
-  | { t: "crime"; op: "mug" | "heist" | "rob"; id?: number }
+  | { t: "crime"; op: "mug" | "heist" | "rob" | "surrender"; id?: number }
   | { t: "job"; shop: string }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }

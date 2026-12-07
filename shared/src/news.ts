@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-arrest", date: "10 Dec 2026", title: "Roba coches, entrégate a la policía y véndelos", items: [
+    "Hay coches aparcados por toda la ciudad: acércate y pulsa E para robarlos (sube 1 estrella). Es tu coche activo mientras lo uses.",
+    "Llévalo al Scrapyard y aparca para venderlo (12 % de su precio, menos si está dañado).",
+    "Con 1–3 estrellas y un agente cerca puedes entregarte (toca el cartel WANTED o escribe /entregarse): pagas una multa, se borra tu historial y esperas unos segundos en la comisaría.",
+  ] },
   { id: "2026-12-09-beach", date: "9 Dec 2026", title: "Playa, calles y parque renovados", items: [
     "La playa ya no está vacía: sombrillas, tumbonas, toallas, tablas de surf, red de vóley, caseta de socorrista, bar tiki, puestos, castillos de arena, mantas de pícnic y palmeras variadas. En el mar hay veleros, kayak, moto de agua y boyas.",
     "Las calles son menos repetitivas: aceras con distinto adoquinado, alcantarillas y desagües, hidrantes, cabinas, kioscos, buzones, bancos, jardineras y máquinas expendedoras repartidos al azar.",

@@ -1520,6 +1520,38 @@ describe("street crime: mugging citizens and the bank heist", () => {
     expect(cops.map((m) => m.maxHp).sort((a, b) => a - b)).toEqual([55, 110]);
   });
 
+  it("surrendering: needs an officer near, charges a fine, clears the record and moves you to the station", () => {
+    const { game, p, c } = mk(); p.money = 1000;
+    game.handle(p, { t: "crime", op: "surrender" });
+    expect(notices(c).pop()).toMatch(/not wanted/i);
+    game.addWanted(p, 2);
+    game.handle(p, { t: "crime", op: "surrender" });
+    expect(notices(c).pop()).toMatch(/officer/i); expect(p.wanted).toBe(2);
+    game.mobs.spawnCopAt(p, p.x + 40, p.y);
+    game.handle(p, { t: "crime", op: "surrender" });
+    expect(p.wanted).toBe(0); expect(p.money).toBeLessThan(1000); expect(game.mobs.copsOf(p.id)).toBe(0);
+    expect(p.rootUntil).toBeGreaterThan(Date.now());
+    game.addWanted(p, 4); game.mobs.spawnCopAt(p, p.x + 40, p.y);
+    game.handle(p, { t: "crime", op: "surrender" });
+    expect(p.wanted).toBe(4);
+  });
+
+  it("parked cars can be stolen (a star), become your active car, and are chopped at the Scrapyard", () => {
+    const { game, p, c } = mk();
+    game.cars.spawnNpc();
+    const npc = [...game.cars.cars.values()].filter((x) => x.owner.startsWith("npc"));
+    expect(npc.length).toBeGreaterThanOrEqual(10);
+    const car = npc[0]; p.x = car.x; p.y = car.y;
+    game.handle(p, { t: "car", op: "enter" });
+    expect(p.carOf).toBe(p.id); expect(game.cars.role(p)).toBe("driver"); expect(p.wanted).toBe(1);
+    expect(game.cars.cars.has(car.owner)).toBe(false);
+    const z = map.zones.find((q) => q.name === "Scrapyard")!;
+    p.x = z.x + z.w / 2; p.y = z.y + z.h / 2; const had = p.money;
+    game.handle(p, { t: "car", op: "park" });
+    expect(p.money).toBeGreaterThan(had); expect(game.cars.cars.has(p.id)).toBe(false);
+    expect(notices(c).pop()).toMatch(/paid/i);
+  });
+
   it("the street-crime contracts exist, advance and can be claimed", () => {
     const inv: Record<string, number> = {};
     for (let i = 0; i < 3; i++) advanceContract(inv, "mugger");

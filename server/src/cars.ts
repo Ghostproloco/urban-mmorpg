@@ -1,16 +1,47 @@
 // Drivable cars. One active car per owner (taken out of the garage), parked where it was left. The driver's own
 // movement is validated by Game.onMove with the car's speed; this class keeps seats, run-over damage and car HP.
-import { advanceContract, CAR_HIT_RADIUS, CAR_HIT_SPEED, CAR_RANGE, VIEW_RADIUS, carModel, homeAreaAt, type CarSnap } from "@urban/shared";
+import { CHOP_RATE, CHOP_ZONE, NPC_CARS, NPC_CAR_MODELS, NPC_CAR_RESPAWN_MS, STEAL_STARS, advanceContract, CAR_HIT_RADIUS, CAR_HIT_SPEED, CAR_RANGE, VIEW_RADIUS, carModel, homeAreaAt, type CarSnap } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Car {
   owner: string; ownerName: string; model: string; x: number; y: number; dir: CarSnap["dir"]; hp: number; maxHp: number;
-  driver: string | null; pax: string | null; lx: number; ly: number; hitAt: Map<string, number>;
+  driver: string | null; pax: string | null; lx: number; ly: number; hitAt: Map<string, number>; stolen?: boolean;
 }
 
 export class CarWorld {
   cars = new Map<string, Car>();            // by owner player id
   constructor(private g: Game) {}
+
+  private npcSeq = 0;
+  private npcQueue: number[] = [];
+  /** parked cars along the streets that anybody can steal; a stolen one comes back after a while */
+  spawnNpc() { for (let i = 0; i < NPC_CARS; i++) this.spawnOneNpc(); }
+  private spawnOneNpc() {
+    const m = this.g.map, T = m.tile, cityW = m.rooms?.length ? Math.min(...m.rooms.map((r) => r.x)) / T - 2 : m.width;
+    for (let i = 0; i < 400; i++) {
+      const tx = Math.floor(Math.random() * cityW), ty = Math.floor(Math.random() * (m.height - 1));
+      if (!/^asphalt$/.test(m.palette[m.ground[ty * m.width + tx]] ?? "")) continue;
+      const x = (tx + 0.5) * T, y = (ty + 0.5) * T;
+      if (this.g.world.playerBlocked(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(m, x, y) >= 0) continue;
+      if ([...this.cars.values()].some((c) => Math.hypot(c.x - x, c.y - y) < 120)) continue;
+      const model = carModel(NPC_CAR_MODELS[Math.floor(Math.random() * NPC_CAR_MODELS.length)])!;
+      const id = `npc${this.npcSeq++}`;
+      this.cars.set(id, { owner: id, ownerName: "Parked", model: model.id, x, y, dir: Math.random() < 0.5 ? "east" : "west", hp: model.hp, maxHp: model.hp, driver: null, pax: null, lx: x, ly: y, hitAt: new Map() });
+      return;
+    }
+  }
+  /** hot-wire a parked car: it becomes the thief's active car (no garage slot), costs a star */
+  private steal(p: Player, c: Car) {
+    this.remove(p.id);
+    this.cars.delete(c.owner); this.npcQueue.push(Date.now() + NPC_CAR_RESPAWN_MS);
+    const m = carModel(c.model)!;
+    this.cars.set(p.id, { owner: p.id, ownerName: p.name, model: m.id, x: c.x, y: c.y, dir: c.dir, hp: c.hp, maxHp: m.hp, driver: p.id, pax: null, lx: c.x, ly: c.y, hitAt: new Map(), stolen: true });
+    p.carOf = p.id; p.x = c.x; p.y = c.y; p.lastMoveAt = Date.now();
+    p.conn.send({ t: "teleport", x: c.x, y: c.y, dir: c.dir });
+    this.g.addWanted(p, STEAL_STARS);
+    this.seat(p);
+    this.say(p, `You hot-wired the ${m.name}! Sell it at the ${CHOP_ZONE} before the police find you.`);
+  }
 
   get(p: Player) { return p.carOf ? this.cars.get(p.carOf) ?? null : null; }
   role(p: Player): "driver" | "passenger" | null { const c = this.get(p); return !c ? null : c.driver === p.id ? "driver" : "passenger"; }
@@ -82,6 +113,7 @@ export class CarWorld {
       let best: Car | null = null, bd = CAR_RANGE;
       for (const c of this.cars.values()) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { best = c; bd = d; } }
       if (!best) return this.say(p, "No car close enough.");
+      if (best.owner.startsWith("npc")) return this.steal(p, best);
       if (best.owner === p.id && !best.driver) best.driver = p.id;
       else if (!best.pax && best.driver) best.pax = p.id;
       else if (!best.driver) return this.say(p, "Only the owner can drive this car.");
@@ -91,7 +123,18 @@ export class CarWorld {
       p.conn.send({ t: "teleport", x: best.x, y: best.y, dir: best.dir });
       this.seat(p); return;
     }
-    if (op === "park") { if (!this.cars.has(p.id)) return; this.remove(p.id); return this.say(p, "Car parked in your garage."); }
+    if (op === "park") {
+      const sc = this.cars.get(p.id);
+      if (sc?.stolen) {
+        const z = this.g.map.zones.find((q) => q.name === CHOP_ZONE);
+        const inChop = !!z && p.x >= z.x && p.x < z.x + z.w && p.y >= z.y && p.y < z.y + z.h;
+        const price = Math.round((carModel(sc.model)?.price ?? 0) * CHOP_RATE * (sc.hp / sc.maxHp));
+        this.remove(p.id);
+        if (!inChop) return this.say(p, "You ditched the stolen car.");
+        p.money += price; this.g.wallet(p, price); this.g.addXp(p, 25); this.g.save(p);
+        return this.say(p, `The ${CHOP_ZONE} paid you $${price} for the stolen car.`);
+      }
+      if (!this.cars.has(p.id)) return; this.remove(p.id); return this.say(p, "Car parked in your garage."); }
     if (op === "take") {
       const m = carModel(id ?? ""); if (!m || !p.inv[`car_${m.id}`]) return this.say(p, "You don't own that car.");
       if (p.carOf) return this.say(p, "Get out of the car first.");
@@ -120,6 +163,7 @@ export class CarWorld {
 
   tick(dt: number) {
     const now = Date.now();
+    if (this.npcQueue.length && now >= this.npcQueue[0]) { this.npcQueue.shift(); this.spawnOneNpc(); }
     for (const c of this.cars.values()) {
       const drv = c.driver ? this.g.players.get(c.driver) : undefined;
       if (c.pax) { const q = this.g.players.get(c.pax); if (q) { q.x = c.x; q.y = c.y; q.lastMoveAt = now; } }

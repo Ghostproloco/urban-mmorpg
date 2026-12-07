@@ -200,7 +200,7 @@ export class Game {
     this.timers.push(setInterval(() => this.expireTrades(), 1000));
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
-    this.mobs.spawnAll();
+    this.mobs.spawnAll(); this.cars.spawnNpc();
     this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
     // a gang raid every 6-11 minutes while somebody is online
@@ -302,7 +302,7 @@ export class Game {
       case "outfit": return this.onOutfit(p, m.shop, m.look);
       case "skill": return this.onSkill(p, m.id);
       case "use": return this.onUse(p, m.item);
-      case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
+      case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : m.op === "surrender" ? this.heist.surrender(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
@@ -379,6 +379,7 @@ export class Game {
       p.inv.daily_claim=day; p.money+=reward; this.wallet(p,reward); this.save(p); this.addXp(p, 10);
       return p.conn.send({t:"notice",text:`Daily reward: +$${reward} (day ${p.inv.daily_streak} of your streak${p.inv.daily_streak >= 7 ? ", the maximum" : ""}). Come back tomorrow!`});
     }
+    if (args[0] === "surrender" || args[0] === "entregarse") return p.conn.send({ t: "notice", text: this.heist.surrender(p) });
     const allowed = p.admin;
     if (!allowed) return p.conn.send({ t: "notice", text: "Unknown command." });
     const [cmd, a, b] = args;

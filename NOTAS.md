@@ -658,3 +658,9 @@
 - `LAYOUT_ART` → `layout5` (se aparta el mapa guardado; se pierden las ediciones del editor, queda copia `city.old-<fecha>.json`).
 - Probado: `npm run map`, tests (195), build y capturas en navegador de la playa (3 zonas), Sunset Park, Commercial District y Nightlife. NO probado en iPhone ni el rendimiento con tantos objetos nuevos.
 - Pendiente: transiciones suave hierba/acera/arena con `ground_edges_v2` (la playa sigue con arena plana y una franja de espuma), el muelle, y la zona de Southside/puerto.
+
+### Entregarse, robar coches y desguace (10 dic 2026)
+- «Hazlo todo» (sistemas): primer bloque. `Heist.surrender` (`server/src/heist.ts`): 1–3 estrellas + agente cerca + no en atraco → multa `min(800, 5 % + 60/estrella)`, estrellas a 0, agentes fuera, teletransporte ante la puerta de la comisaría y 6 s quieto. Botón: tocar el cartel WANTED, o `/entregarse` / `/surrender`. Mensaje `{t:"crime",op:"surrender"}`.
+- `CarWorld` (`server/src/cars.ts`): 18 coches aparcados (`npcN`, nombre «Parked») en asfalto de la ciudad. `car enter` junto a uno lo roba: pasa a ser el coche activo del ladrón (`stolen`), +1 estrella; el aparcado vuelve a los 90 s. `car park` de un robado en la zona `Scrapyard` paga 12 % del precio × vida restante; en otro sitio lo abandona. Prompt cliente «E · Robar este coche».
+- Constantes en `shared/src/mobs.ts` (`SURRENDER_*`, `NPC_CARS`, `STEAL_STARS`, `CHOP_*`).
+- Probado: 2 pruebas de servidor nuevas (entregarse, robar+desguazar), 197 tests, typecheck. NO probado en navegador ni iPhone (el cartel WANTED como botón, el prompt de robar coche, ver los coches aparcados con su arte). Pendiente: persecuciones con coches de policía/helicóptero, escondites, mercado negro, misiones con historia, trabajos, propiedades, día/noche.

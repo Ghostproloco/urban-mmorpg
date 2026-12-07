@@ -41,3 +41,14 @@ export const REGISTER_TYPES = ["register", "arm_register"];
 /** at 4+ stars the officers are heavily armoured (more HP, riot-guard look) */
 export const SWAT_STARS = 4;
 export const SWAT_HP_MULT = 2;
+
+/** surrender: give yourself up to the police (1-3 stars) - a fine, a clean record and a short wait at the station */
+export const SURRENDER_MAX_STARS = 3;
+export const SURRENDER_ROOT_MS = 6000;
+/** parked cars of the city that anybody can steal */
+export const NPC_CARS = 18;
+export const NPC_CAR_RESPAWN_MS = 90_000;
+export const NPC_CAR_MODELS = ["taxi", "van", "pickup", "jeep", "hatch", "sedan", "convertible", "sport"];
+export const STEAL_STARS = 1;
+export const CHOP_RATE = 0.12;          // a stolen car sold at the Scrapyard pays this share of its price
+export const CHOP_ZONE = "Scrapyard";

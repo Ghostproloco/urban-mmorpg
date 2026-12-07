@@ -1,6 +1,6 @@
 // Bank heist: stand next to a vault in the City Bank for 45 s while the police burst in through the door.
 // Everything is decided here: the timer, where you must stay, and the loot (paid only if you are still alive and inside).
-import { advanceContract, REGISTER_TYPES, SHOP_ROB_COOLDOWN_MS, SHOP_ROB_LOOT, SHOP_ROB_RANGE, SHOP_ROB_STARS, BANK_ROOM, HEIST_COOLDOWN_MS, HEIST_LOOT, HEIST_MS, HEIST_RANGE, HEIST_STARS, DEFAULT_WEAPON, pointInRect, type Rect } from "@urban/shared";
+import { SURRENDER_MAX_STARS, SURRENDER_ROOT_MS, advanceContract, REGISTER_TYPES, SHOP_ROB_COOLDOWN_MS, SHOP_ROB_LOOT, SHOP_ROB_RANGE, SHOP_ROB_STARS, BANK_ROOM, HEIST_COOLDOWN_MS, HEIST_LOOT, HEIST_MS, HEIST_RANGE, HEIST_STARS, DEFAULT_WEAPON, pointInRect, type Rect } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 export class Heist {
@@ -38,6 +38,27 @@ export class Heist {
     this.g.broadcast({ t: "notice", text: `🚨 BANK ROBBERY at ${BANK_ROOM}! Police are on their way.` });
     p.conn.send({ t: "heist", sec: Math.ceil(HEIST_MS / 1000) });
     return "Hold the vault: stay inside for 45 seconds!";
+  }
+
+  /** give yourself up: fine, stars cleared, you wait a few seconds outside the police station */
+  surrender(p: Player): string {
+    if (p.deadUntil) return "You can't do that now.";
+    if (p.wanted <= 0) return "You are not wanted.";
+    if (p.wanted > SURRENDER_MAX_STARS) return "They are not taking prisoners at this level!";
+    if (this.by === p.id) return "You can't give up in the middle of a heist.";
+    if (!this.g.mobs.copsOf(p.id)) return "No officer is close enough to arrest you.";
+    const fine = Math.min(800, Math.floor(p.money * 0.05) + p.wanted * 60), paid = Math.min(fine, p.money);
+    if (paid > 0) { p.money -= paid; this.g.wallet(p, -paid); }
+    p.wanted = 0; p.wantedUntil = 0; this.g.mobs.dropCops(p.id); p.conn.send({ t: "wanted", stars: 0 });
+    this.g.cars.leaveCar(p);
+    const pr = this.g.map.rooms?.find((r) => r.title === "Police Station");
+    const door = pr ? this.g.map.doors.find((d) => pointInRect(d.to.x, d.to.y, pr)) : undefined;
+    if (door) {
+      const x = door.rect.x + door.rect.w / 2, y = door.rect.y + door.rect.h + 24;
+      p.x = x; p.y = y; p.lastMoveAt = Date.now(); p.conn.send({ t: "teleport", x, y, dir: "south" });
+    }
+    p.rootUntil = Date.now() + SURRENDER_ROOT_MS;
+    return `You were arrested. Fine: $${paid}. Your record is clean.`;
   }
 
   private robbed = new Map<string, number>();
