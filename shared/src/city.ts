@@ -1,6 +1,7 @@
 // Deterministic generator for the starting city. Produces plain MapData JSON that
 // the map editor can later load, edit and save. Buildings are assembled from
 // modular pieces (wall patch, roof patch, windows, door, cornice, roof props).
+import { frontLayout } from "./fronts";
 import { LAYOUT_ART, type Building, type Dir, type MapData, type Placed, type WorldMeta, type Zone } from "./types";
 import { ensureHousing } from "./housing";
 import { armoryShowcaseOrder } from "./weapons";
@@ -318,18 +319,19 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   let bid = 0;
   const building = (o: {
     x: number; y: number; w: number; h: number; facade: 2 | 4; wall: string; roof: string; flat?: boolean;
-    door?: string; windows?: string[]; upper?: string[]; sign?: string; kind?: InteriorKind; title?: string; garage?: string;
+    door?: string; windows?: string[]; upper?: string[]; sign?: string; kind?: InteriorKind; title?: string; garage?: string; front?: string;
   }) => {
     const id = `b${bid++}`;
     const W = o.w * T, H = o.h * T;
     const b: Building = { id, x: o.x, y: o.y, w: o.w, h: o.h, facade: o.facade, wall: o.wall, roof: o.roof,
-      flat: !!o.flat, cornice: o.wall.includes("brick_red") ? "cornice_red" : o.wall.includes("dark") || o.wall.includes("navy") ? "cornice_dark" : "cornice_cream",
+      flat: !!o.flat, front: o.front, cornice: o.wall.includes("brick_red") ? "cornice_red" : o.wall.includes("dark") || o.wall.includes("navy") ? "cornice_dark" : "cornice_cream",
       windows: [], roofProps: [], sign: o.sign };
     const front = o.door ?? o.garage;
     const dm = front ? bmeta[front] : undefined;
-    let doorX = 0;
+    let doorX = 0, doorW = dm?.w ?? 0;
     if (dm) {
       doorX = Math.round((W - dm.w) / 2);
+      if (o.front) { const fl = frontLayout(o.front, W, H); doorW = Math.round(fl.doorW); doorX = Math.round(fl.doorCx - doorW / 2); }
       b.door = { piece: front!, x: doorX };
     }
     // ground-floor windows left and right of the door
@@ -346,9 +348,8 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
         x += wm.w + 12; i++;
       }
     };
-    place("ground");
-    if (o.facade === 4) place("upper");
-    if (o.flat) {
+    if (!o.front) { place("ground"); if (o.facade === 4) place("upper"); }
+    if (o.flat && !o.front) {
       const roofH = (o.h - o.facade) * T;
       const props = ["ac_unit", "solar", "dish"];
       for (let i = 0; i < Math.min(3, Math.floor(o.w / 3)); i++) {
@@ -359,9 +360,9 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     }
     buildings.push(b);
     if (dm && o.kind) {
-      const outside = { x: o.x * T + doorX + dm.w / 2, y: (o.y + o.h) * T + 30 };
+      const outside = { x: o.x * T + doorX + doorW / 2, y: (o.y + o.h) * T + 30 };
       const inside = makeRoom(o.kind, o.title ?? o.sign ?? "Home", o.wall, outside);
-      doors.push({ id: `door_${id}`, rect: { x: o.x * T + doorX + 4, y: (o.y + o.h) * T - 2, w: dm.w - 8, h: 22 },
+      doors.push({ id: `door_${id}`, rect: { x: o.x * T + doorX + 4, y: (o.y + o.h) * T - 2, w: doorW - 8, h: 22 },
         to: { x: inside.x, y: inside.y, dir: "north" as Dir }, label: o.title ?? o.sign ?? "Enter" });
     }
     return b;
@@ -418,9 +419,9 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     obj("market_stall", x + 2, y + 8); obj("market_tent", x + 12, y + 8); obj("fountain", x + 7, y + 8, 0, 2);
     obj("planter_flowers", x + 5, y + 7); obj("planter_flowers", x + 9, y + 7); obj("bench_stone", x + 4, y + 8); obj("bench_stone", x + 10, y + 8);
     obj("lamp_globe", x + 7, y + 6); obj("lamp_globe", x + 1, y + 6); obj("lamp_globe", x + 14, y + 6);
-    building({ x, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_neon", windows: ["window_shop"], upper: ["window_small"], sign: "STREETWEAR", kind: "shop", title: "Clothing Store" });
-    building({ x: x + 5, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_wood", roof: "roof_flat", flat: true, door: "door_glass_warm", windows: ["window_warm"], upper: ["window_plants"], sign: "CAFE", kind: "cafe", title: "Cafe" });
-    building({ x: x + 10, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_flat", flat: true, door: "door_wood_lamp", windows: ["window_warm"], upper: ["window_wide_flowers"], sign: "RESTAURANT", kind: "restaurant", title: "Restaurant" });
+    building({ x, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_neon", windows: ["window_shop"], upper: ["window_small"], sign: "STREETWEAR", kind: "shop", title: "Clothing Store", front: "clothes" });
+    building({ x: x + 5, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_wood", roof: "roof_flat", flat: true, door: "door_glass_warm", windows: ["window_warm"], upper: ["window_plants"], sign: "CAFE", kind: "cafe", title: "Cafe", front: "cafe" });
+    building({ x: x + 10, y: y + 9, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_flat", flat: true, door: "door_wood_lamp", windows: ["window_warm"], upper: ["window_wide_flowers"], sign: "RESTAURANT", kind: "restaurant", front: "food", title: "Restaurant" });
     obj("cafe_table", x + 3, y + 15); obj("cafe_table", x + 7, y + 15, 14); obj("cafe_table", x + 12, y + 15);
     zones.push({ name: "Commercial District", x: x * T, y: y * T, w: B * T, h: B * T });
   }
@@ -430,8 +431,8 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Industrial: hat + gun shops, a factory with loading yard, and a clear plot (SE corner) kept for the gang base
     const { x, y } = block(0, 1);
     fill(x, y, B, B, "sidewalk_dark");
-    building({ x, y, w: 7, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_glass_warm", windows: ["window_shop"], sign: "HATS", kind: "shop", title: "Hat Shop" });
-    building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "gunshop", title: "Gun Shop" });
+    building({ x, y, w: 6, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_glass_warm", windows: ["window_shop"], sign: "HATS", kind: "shop", title: "Hat Shop", front: "hats" });
+    building({ x: x + 9, y, w: 6, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", door: "door_dark_lamp", windows: ["window_small"], sign: "GUNS", kind: "gunshop", title: "Gun Shop", front: "weapons" });
     fill(x, y + 7, B, 8, "asphalt"); fill(x + 3, y + 8, 6, 5, "pavers");
     scenery({ x: x + 10, y: y + 8, w: 5, h: 6, facade: 4, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], upper: ["window_small"] });
     for (let k = 0; k < 3; k++) set(x + k * 2, y + 7, "parking");
@@ -461,9 +462,9 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Civic: hospital, police, bank
     const { x, y } = block(2, 1);
     fill(x, y, B, B, "plaza_light");
-    building({ x, y, w: 8, h: 7, facade: 4, wall: "wall_cream", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_frame"], upper: ["window_frame"], sign: "HOSPITAL", kind: "hospital", title: "Hospital" });
-    building({ x: x + 9, y, w: 6, h: 7, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_dark_lamp", windows: ["window_blinds"], upper: ["window_small"], sign: "POLICE", kind: "police", title: "Police Station" });
-    building({ x: x + 3, y: y + 9, w: 9, h: 6, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_shop"], upper: ["window_frame"], sign: "BANK", kind: "bank", title: "City Bank" });
+    building({ x, y, w: 8, h: 7, facade: 4, wall: "wall_cream", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_frame"], upper: ["window_frame"], sign: "HOSPITAL", kind: "hospital", title: "Hospital", front: "hospital" });
+    building({ x: x + 9, y, w: 6, h: 7, facade: 4, wall: "wall_navy", roof: "roof_flat", flat: true, door: "door_dark_lamp", windows: ["window_blinds"], upper: ["window_small"], sign: "POLICE", kind: "police", title: "Police Station", front: "police" });
+    building({ x: x + 4, y: y + 9, w: 7, h: 6, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_shop"], upper: ["window_frame"], sign: "BANK", kind: "bank", title: "City Bank", front: "bank" });
     obj("pot_palm", x + 1, y + 8); obj("pot_palm", x + 13, y + 8); obj("bench_metal", x + 7, y + 8);
     obj("pot_plant", x + 2, y + 13); obj("pot_plant", x + 12, y + 13);
     obj("planter_vines", x + 4, y + 8); obj("planter_vines", x + 10, y + 8); obj("flowers_white", x, y + 14); obj("flowers_white", x + 14, y + 14);
@@ -516,7 +517,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Harbour front: dealership, fish market and a promenade
     const { x, y } = block(3, 2);
     fill(x, y, B, B, "cobble1"); fill(x, y + 7, B, 2, "brick_paving");
-    building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_wood", roof: "roof_red", door: "door_wood_lamp", windows: ["window_warm"], sign: "CAR DEALER", kind: "carshop", title: "Car Dealership" });
+    building({ x: x + 1, y, w: 7, h: 6, facade: 2, wall: "wall_wood", roof: "roof_red", door: "door_wood_lamp", windows: ["window_warm"], sign: "CAR DEALER", kind: "carshop", title: "Car Dealership", front: "cars" });
     scenery({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_navy", roof: "roof_blue", windows: ["window_shop"], sign: "FISH MARKET" });
     obj("palm_big", x + 2, y + 8); obj("palm_big", x + 12, y + 8); obj("lamp_classic", x + 7, y + 8); obj("lamp_classic", x + 9, y + 7);
     obj("market_stall", x + 4, y + 11); obj("market_tent", x + 10, y + 11); obj("pergola", x + 14, y + 7);

@@ -595,3 +595,12 @@
 - `teacher` hacia el oeste: la cabeza varía 4 px en X según el fotograma (cuello derivado -6..-2, como musician y pilot, que tienen 3). Capturas en escritorio sin hueco ni solape; revisar en iPhone junto con el músico.
 - Monk: capucha caída sobre los hombros, la cabeza se ve bien en capturas de escritorio. Judge/monk/smuggler llevan ropa larga: sin probar correr/atacar.
 - Falta: homeless (se integrará aparte). Publicado en main el 2026-12-07.
+
+## Fachadas de tiendas v2 (8 dic 2026)
+- `tools/import_shopfronts.py` corta las 10 fachadas de `raw/shops_exterior_v2.png` (silueta propia, sin fondo) a `client/public/assets/world/fronts/<id>.png`. `shared/src/fronts.ts`: tamaño, puerta y cartel de cada una (`FRONTS`) y `frontLayout` (escala/centrado, lo usan mapa y cliente a la vez).
+- `Building.front` (opcional): el cliente (`WorldRenderer.buildFront`) dibuja la imagen en vez de pared/puerta/ventanas; `city.ts` calcula el rectángulo de la puerta con el mismo cálculo, así la puerta dibujada es la real. El nombre de la tienda se escribe sobre el cartel en blanco de la imagen.
+- Con fachada: Clothing Store, Cafe, Restaurant, Hat Shop, Gun Shop, Hospital, Police Station, City Bank, Car Dealership. Tamaños de Hat/Gun (6), Bank (7) y Car Dealership (7) ajustados al arte. Sin fachada nueva todavía: Night Diner (11 de ancho), Gym, Neon Club, HQ, PK Rewards, Depot, Armory (arte propio), casas, edificios de decorado, y no hay farmacia exterior.
+- `LAYOUT_ART` pasa a `layout3`: **el servidor aparta el mapa guardado (copia `city.old-<fecha>.json`) y usa el nuevo; se pierden las ediciones de admin hechas en el editor** (la copia queda en el servidor).
+- Probado: tests (+1: cada fachada tiene imagen, puerta bajo la imagen), `npm run map` (salidas libres), navegador: las 8 fachadas dibujadas (de noche y con lluvia) y entrar por la puerta de las 9 lleva a su interior con el servidor real.
+- NO probado: iPhone (rendimiento con imágenes de ~300 px), aspecto de día, colisión al caminar pegado a las fachadas nuevas, el hospital/policía a tamaño pequeño.
+- Siguiente: fachadas de casas (`houses_exterior_v2`), edificios altos (`city_buildings_v2`), interiores y props (`street_props_v2`), y las 10 paredes/toldos sueltos de la hoja.

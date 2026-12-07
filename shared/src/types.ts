@@ -21,6 +21,8 @@ export interface Building {
   wall: string;      // building/wall_* patch
   roof: string;      // building/roof_* patch
   flat: boolean;     // flat roof with parapet
+  /** ready-made storefront picture (see fronts.ts) drawn instead of the procedural wall, door and windows */
+  front?: string;
   cornice?: string;
   windows: WindowPiece[];
   door?: { piece: string; x: number };       // x offset in px from building left
@@ -95,4 +97,4 @@ export interface PlayerState {
 }
 
 /** marker stored in map.art: maps saved without it still have the first (sparse) city layout and are replaced when the server loads them */
-export const LAYOUT_ART = "layout2";
+export const LAYOUT_ART = "layout3";

@@ -1,0 +1,31 @@
+// Ready-made storefront art (client/public/assets/world/fronts/<id>.png, cut by tools/import_shopfronts.py).
+// A building that carries `front: "<id>"` draws this picture instead of the procedural wall/door/windows. The door rectangle
+// of the map is computed from the same layout, so the picture's door is the real door.
+
+export interface FrontDef {
+  w: number; h: number;              // size of the cut picture (px)
+  doorCx: number; doorW: number;     // door centre (0..1 across the picture) and width (px of the picture)
+  signX: number; signY: number;      // centre of the blank signboard (0..1 of the picture), for the shop name
+  signColor: string;
+}
+
+export const FRONTS: Record<string, FrontDef> = {
+  clothes:  { w: 298, h: 278, doorCx: 0.78, doorW: 58, signX: 0.52, signY: 0.23, signColor: "#ffe9a8" },
+  cafe:     { w: 292, h: 280, doorCx: 0.80, doorW: 58, signX: 0.50, signY: 0.25, signColor: "#ffe9a8" },
+  food:     { w: 291, h: 277, doorCx: 0.83, doorW: 58, signX: 0.50, signY: 0.25, signColor: "#ffd2cc" },
+  hats:     { w: 286, h: 277, doorCx: 0.81, doorW: 58, signX: 0.47, signY: 0.24, signColor: "#ffe9a8" },
+  weapons:  { w: 312, h: 277, doorCx: 0.72, doorW: 70, signX: 0.50, signY: 0.25, signColor: "#e8e8e8" },
+  pharmacy: { w: 287, h: 286, doorCx: 0.75, doorW: 58, signX: 0.50, signY: 0.28, signColor: "#ffffff" },
+  cars:     { w: 308, h: 282, doorCx: 0.50, doorW: 100, signX: 0.50, signY: 0.21, signColor: "#bfe6ff" },
+  bank:     { w: 300, h: 289, doorCx: 0.50, doorW: 90, signX: 0.50, signY: 0.24, signColor: "#ffe9a8" },
+  police:   { w: 286, h: 288, doorCx: 0.50, doorW: 80, signX: 0.50, signY: 0.26, signColor: "#bfd8ff" },
+  hospital: { w: 310, h: 288, doorCx: 0.49, doorW: 100, signX: 0.50, signY: 0.25, signColor: "#a31f1f" },
+};
+
+/** where the picture goes inside a building of W x H px: scaled to fit, centred, glued to the bottom */
+export function frontLayout(id: string, W: number, H: number) {
+  const d = FRONTS[id];
+  const k = Math.min(W / d.w, (H - 16) / d.h);
+  const w = d.w * k, h = d.h * k, x = (W - w) / 2, y = H - h;
+  return { x, y, w, h, k, doorCx: x + d.doorCx * w, doorW: d.doorW * k, signX: x + d.signX * w, signY: y + d.signY * h };
+}

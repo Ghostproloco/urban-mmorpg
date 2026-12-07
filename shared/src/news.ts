@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-fronts", date: "8 Dec 2026", title: "Tiendas y edificios con fachadas nuevas", items: [
+    "Las tiendas de ropa, cafetería, restaurante, sombreros, armas y coches, el banco, la comisaría y el hospital estrenan fachada con escaparates, toldos, farolas y carteles.",
+    "Las puertas están donde se ven en la fachada. El mapa guardado se renueva: la copia anterior queda de seguridad en el servidor.",
+  ] },
   { id: "2026-12-07-crime", date: "7 Dec 2026", title: "Atracos: ciudadanos y el banco", items: [
     "La ciudad tiene ciudadanos paseando por las calles. Con un arma en la mano (no puños), acércate y pulsa E / USAR para atracarlos: te dan dinero una sola vez, salen corriendo y sube 1 estrella de búsqueda. Si los matas, 2 estrellas y sin recompensa.",
     "Atraco al banco: entra en el City Bank con un arma, acércate a una caja fuerte y pulsa E. Aguanta 45 s dentro mientras la policía irrumpe por la puerta (3 estrellas al empezar). Si sigues vivo y dentro, cobras $2.500-$4.000. Solo uno a la vez y el banco queda vacío 6 min.",

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Building, Layer, MapData, Placed, WorldMeta } from "@urban/shared";
+import { FRONTS, frontLayout } from "@urban/shared";
 
 export const OVERLAY_DEPTH = 1_000_000;
 export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; base: number }
@@ -182,6 +183,7 @@ export class WorldRenderer {
     const roofH = (b.h - b.facade) * T;
     const c = this.scene.add.container(b.x * T, b.y * T).setDepth((b.y + b.h) * T - 1);
     const s = this.scene;
+    if (b.front && FRONTS[b.front] && s.textures.exists(`front_${b.front}`)) { this.buildFront(b, c); return; }
     // --- roof ---
     c.add(s.add.tileSprite(0, 0, W, roofH, `building_${b.roof}`).setOrigin(0));
     const g = s.add.graphics();
@@ -226,6 +228,30 @@ export class WorldRenderer {
       c.add(t);
     }
     this.bnodes.set(b.id, { c, glows });
+  }
+
+  /** a building drawn with a ready-made storefront picture: flat roof on top, the picture glued to the bottom */
+  private buildFront(b: Building, c: Phaser.GameObjects.Container) {
+    const s = this.scene, T = this.map.tile, W = b.w * T, H = b.h * T, fl = frontLayout(b.front!, W, H);
+    const roofH = Math.max(0, fl.y);
+    const g = s.add.graphics();
+    g.fillStyle(0x3a3640, 1).fillRect(0, 0, W, H);                                   // dark parapet behind everything
+    g.fillStyle(0x58535d, 1).fillRect(0, 0, W, roofH + 6);
+    g.fillStyle(0x7d7873, 1).fillRect(5, 5, W - 10, 4);
+    g.fillStyle(0x000000, 0.18).fillRect(0, roofH - 8, W, 8);
+    c.add(g);
+    const sideWall = this.meta.building[b.wall] ? `building_${b.wall}` : null;
+    if (sideWall && (fl.x > 1)) c.add(s.add.tileSprite(0, roofH, W, H - roofH, sideWall).setOrigin(0));
+    const key = `front_${b.front}`;
+    s.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    c.add(s.add.image(fl.x, fl.y, key).setOrigin(0).setDisplaySize(fl.w, fl.h));
+    if (b.sign) {
+      const d = FRONTS[b.front!];
+      c.add(s.add.text(fl.signX, fl.signY, b.sign, {
+        fontFamily: "Inter, system-ui, sans-serif", fontStyle: "bold", fontSize: `${Math.max(9, Math.round(13 * fl.k))}px`, color: d.signColor, resolution: 3,
+      }).setOrigin(0.5, 0.5));
+    }
+    this.bnodes.set(b.id, { c, glows: [] });
   }
 
   private buildLabels() {

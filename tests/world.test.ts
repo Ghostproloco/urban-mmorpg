@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, CAR_MODELS, CARS_FOR_SALE, WEAPONS, weaponLine, rpm, armoryShowcaseOrder, LAYOUT_ART, type MapData, type WorldMeta } from "../shared/src";
+import { readFileSync, existsSync } from "node:fs";
+import { CollisionWorld, validateMove, SOUTH_FROM_ROW, CITY_COLS, graftDistrict, refreshArmory, CAR_MODELS, CARS_FOR_SALE, WEAPONS, weaponLine, rpm, armoryShowcaseOrder, LAYOUT_ART, FRONTS, type MapData, type WorldMeta } from "../shared/src";
 import { generateCity, SOUTH_Y, CITY_W } from "../shared/src/city";
 
 const meta = JSON.parse(readFileSync("client/public/assets/world/world.json", "utf8")) as WorldMeta;
@@ -162,5 +162,20 @@ describe("armory cases reach maps saved before a new weapon went on sale", () =>
     expect(graftArmoryCases(old, map)).toBe(2);
     expect(graftArmoryCases(old, map)).toBe(0);
     expect(old.objects.filter((o) => o.type === "arm_showcase")).toHaveLength(map.objects.filter((o) => o.type === "arm_showcase").length);
+  });
+});
+
+describe("storefront art", () => {
+  const m = JSON.parse(readFileSync("shared/maps/city.json", "utf8")) as MapData;
+  it("every building with a front has its picture, a door under the picture and a reachable exit", () => {
+    const fronts = m.buildings.filter((b) => b.front);
+    expect(fronts.length).toBeGreaterThanOrEqual(9);
+    for (const b of fronts) {
+      expect(FRONTS[b.front!]).toBeTruthy();
+      expect(existsSync(`client/public/assets/world/fronts/${b.front}.png`)).toBe(true);
+      const d = m.doors.find((x) => x.id === `door_${b.id}`)!;
+      expect(d.rect.x).toBeGreaterThanOrEqual(b.x * m.tile); expect(d.rect.x + d.rect.w).toBeLessThanOrEqual((b.x + b.w) * m.tile);
+      expect(d.rect.y).toBe((b.y + b.h) * m.tile - 2);
+    }
   });
 });

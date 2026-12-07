@@ -11,6 +11,7 @@ export * from "./contracts";
 export * from "./recycling";
 export * from "./upgrade";
 export * from "./mobs";
+export * from "./fronts";
 export * from "./vehicles";
 export * from "./landscaping";
 export * from "./turf";
