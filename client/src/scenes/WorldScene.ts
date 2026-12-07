@@ -5,7 +5,7 @@ import {
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
-  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, plantFactor, runSpeed, aimRoot, levelOfInv,
+  CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -77,6 +77,7 @@ export class WorldScene extends Phaser.Scene {
   private lastEmpty = 0;
   private lastAttack = 0;
   private wantedStars = 0;
+  private heistEnd = 0;
   private nextCopShout = 0;
   private plantF = 0;
   private rootUntil = 0;       // planted after a shot or swing (weapon's ROOT_MS): the character can turn but not walk
@@ -617,6 +618,11 @@ export class WorldScene extends Phaser.Scene {
         this.raceMsg = m; this.drawRace();
         break;
       }
+      case "mugged": {
+        if (m.by === this.myId) { const ch = this.mobLayer.char(m.id); if (ch) this.floatText(ch.x, ch.y - 60, `+$${m.loot}`, "#7dff9a"); this.audio.reward(); }
+        break;
+      }
+      case "heist": { this.heistEnd = m.sec > 0 ? Date.now() + m.sec * 1000 : 0; break; }
       case "wanted": {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
@@ -719,7 +725,7 @@ export class WorldScene extends Phaser.Scene {
       case "mobhit": { const pos = this.mobLayer.hit(m.id, m.hp); if (pos) this.hitFx(pos.x, pos.y - 30, m.dmg); break; }
       case "mobdie": {
         const pos = this.mobLayer.die(m.id);
-        if (pos && m.by === this.myId) { this.floatText(pos.x, pos.y - 60, `+$${m.reward}`, "#7dff9a"); this.audio.reward(); }
+        if (pos && m.by === this.myId && m.reward > 0) { this.floatText(pos.x, pos.y - 60, `+$${m.reward}`, "#7dff9a"); this.audio.reward(); }
         break;
       }
       case "hit": {
@@ -892,11 +898,18 @@ export class WorldScene extends Phaser.Scene {
     const atDepot=depot && Math.hypot(depot.x-p.x,depot.y-p.y)<100;
     const nearCar = this.carRole ? null : this.carLayer.nearest(p.x, p.y, CAR_RANGE - 10);
     const nearCase = this.showcases?.nearest(p.x, p.y) ?? null;
-    const prompt = this.carRole ? null : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const bank = this.map.rooms?.find((r) => r.title === BANK_ROOM) ?? null;
+    const nearVault = !!bank && pointInRect(p.x, p.y, bank) && this.map.objects.some((o) => o.type === "safe" && pointInRect(o.x, o.y, bank) && Math.hypot(o.x - p.x, o.y - p.y) < HEIST_RANGE);
+    const armed = this.myArsenal.equipped !== "fists";
+    const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
+    const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
+    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? `Get in · ${nearCar.name}'s car` : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
+      else if (nearVault && armed && !heistLeft) this.net.send({ t: "crime", op: "heist" });
+      else if (mugId !== null && !door && !shop) this.net.send({ t: "crime", op: "mug", id: mugId });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });
       else if(gate)this.net.send({t:"gate",id:gate.id});

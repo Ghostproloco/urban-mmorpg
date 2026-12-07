@@ -6,6 +6,7 @@ export const MOB_KINDS: Record<string, MobKind> = {
   thug:     { id: "thug",     name: "Street thug", hp: 25,  dmg: 2,  speed: 95,  reward: [8, 20],    aggro: 260, size: 0.72, weapon: "fists" },
   enforcer: { id: "enforcer", name: "Enforcer",    hp: 65, dmg: 5, speed: 105, reward: [25, 50],   aggro: 300, size: 0.8,  weapon: "bat" },
   cop:      { id: "cop",      name: "Police officer", hp: 55, dmg: 4, speed: 135, reward: [30, 60], aggro: 600, size: 0.8, weapon: "bat" },
+  civilian: { id: "civilian", name: "Citizen",    hp: 20,  dmg: 0,  speed: 60,  reward: [0, 0],      aggro: 0,   size: 0.74, weapon: "fists" },
   boss:     { id: "boss",     name: "Big Tony",    hp: 225, dmg: 8, speed: 90,  reward: [180, 300], aggro: 340, size: 1.0,  weapon: "sword" },
 };
 /** which districts have a gang, and who is in it */
@@ -19,3 +20,13 @@ export const MOB_RESPAWN_MS = 25_000;
 export const MOB_LEASH = 700;         // px from its camp before a mob gives up the chase
 
 export interface MobSnap { burnUntil?: number; id: number; k: string; x: number; y: number; dir: Dir; hp: number; maxHp: number; head: string; body: string; atk: number; mv: boolean }
+
+/** street life: peaceful pedestrians you can mug (GTA-style). Zones where they walk, how many per zone */
+export const CIVILIAN_ZONES = ["Commercial District", "Nightlife", "Eastside", "Skatepark", "Harbor Front", "Sunset Park", "Southside Market", "Docklands", "Industrial Zone"];
+export const CIVILIANS_PER_ZONE = 4;
+export const CIVILIAN_RESPAWN_MS = 45_000;
+export const MUG_RANGE = 56, MUG_LOOT: [number, number] = [15, 70];
+export const MUG_STARS = 1, CIVILIAN_KILL_STARS = 2;
+/** bank heist: stay in the vault room until the timer ends; police burst in meanwhile */
+export const HEIST_MS = 45_000, HEIST_COOLDOWN_MS = 6 * 60_000, HEIST_LOOT: [number, number] = [2500, 4000], HEIST_STARS = 3, HEIST_RANGE = 80;
+export const BANK_ROOM = "City Bank";

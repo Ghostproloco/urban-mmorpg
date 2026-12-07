@@ -1,10 +1,11 @@
 // Fighting NPCs: they patrol their district, chase nearby players, hit them and respawn after being beaten.
-import { advanceContract, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
+import { advanceContract, CIVILIAN_ZONES, CIVILIANS_PER_ZONE, CIVILIAN_RESPAWN_MS, MUG_LOOT, MUG_RANGE, MUG_STARS, CIVILIAN_KILL_STARS, DEFAULT_WEAPON, MOB_KINDS, MOB_CAMPS, MOB_LEASH, MOB_RESPAWN_MS, VIEW_RADIUS, homeAreaAt, type Dir, type MobSnap } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Mob {
   burnUntil?: number; curseUntil?: number;
   id: number; kind: string; x: number; y: number; hx: number; hy: number; dir: Dir; hp: number; maxHp: number;
+  robbed?: boolean; fearUntil?: number; fleeX?: number; fleeY?: number; wanderAt?: number; wx?: number; wy?: number;
   raid?: number; cop?: string; head: string; body: string; atk: number; mv: boolean; deadUntil: number; lastAtk: number; zone: { x: number; y: number; w: number; h: number };
 }
 
@@ -26,6 +27,10 @@ export class MobWorld {
     for (const camp of MOB_CAMPS) {
       const zone = this.g.map.zones.find((z) => z.name === camp.zone);
       if (zone) for (const k of camp.kinds) this.spawn(k, zone);
+    }
+    for (const name of CIVILIAN_ZONES) {
+      const zone = this.g.map.zones.find((z) => z.name === name);
+      if (zone && !zone.safe) for (let i = 0; i < CIVILIANS_PER_ZONE; i++) this.spawn("civilian", zone);
     }
   }
 
@@ -70,7 +75,8 @@ export class MobWorld {
     const spot = this.freeSpot(zone), def = MOB_KINDS[kind];
     if (!spot || !def) return;
     const look = this.g.looks;
-    const m: Mob = keep ?? { id: this.seq++, kind, x: 0, y: 0, hx: 0, hy: 0, dir: "south", hp: 0, maxHp: def.hp, head: pickOf(look.head), body: pickOf(look.body), atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone };
+    const m: Mob = keep ?? { id: this.seq++, kind, x: 0, y: 0, hx: 0, hy: 0, dir: "south", hp: 0, maxHp: def.hp, head: pickOf(look.head), body: kind === "civilian" ? pickOf(look.body.filter((b) => !/police|cop|guard|firefighter|hitman|judge/i.test(b))) : pickOf(look.body), atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone };
+    m.robbed = false; m.fearUntil = 0; m.wanderAt = 0;
     m.x = m.hx = spot.x; m.y = m.hy = spot.y; m.hp = def.hp; m.deadUntil = 0; m.burnUntil=0; m.mv = false;
     this.mobs.set(m.id, m);
   }
@@ -89,6 +95,13 @@ export class MobWorld {
       this.mobs.set(m.id, m); return true;
     }
     return false;
+  }
+  /** an officer appears at an exact spot (e.g. through the door of a bank being robbed) and goes for `p` */
+  spawnCopAt(p: Player, x: number, y: number) {
+    const look = this.g.looks, def = MOB_KINDS.cop;
+    const body = look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);
+    const m: Mob = { id: this.seq++, kind: "cop", x, y, hx: x, hy: y, dir: "south", hp: def.hp, maxHp: def.hp, head: pickOf(look.head), body, atk: 0, mv: false, deadUntil: 0, lastAtk: 0, zone: { x: x - 100, y: y - 100, w: 200, h: 200 }, cop: p.id };
+    this.mobs.set(m.id, m);
   }
   /** Mobs a player can see (the city only: homes are private spaces). */
   snapFor(p: Player): MobSnap[] {
@@ -119,8 +132,42 @@ export class MobWorld {
     return null;
   }
 
+  /** a citizen is scared of `p`: runs away from them for a while */
+  private scare(m: Mob, p: Player, ms = 9000) { m.fearUntil = Date.now() + ms; m.fleeX = p.x; m.fleeY = p.y; }
+
+  /** GTA-style mugging: an armed player next to a citizen empties their pockets once; the citizen runs and a star goes up. */
+  mug(p: Player, id?: number): string {
+    if (p.deadUntil || this.g.inSafeZone(p.x, p.y)) return "Not here.";
+    if (p.equipped === DEFAULT_WEAPON) return "Pull out a weapon to rob someone.";
+    let best: Mob | null = null, bd = MUG_RANGE;
+    for (const m of this.mobs.values()) {
+      if (m.kind !== "civilian" || m.deadUntil || (id !== undefined && m.id !== id)) continue;
+      const d = Math.hypot(m.x - p.x, m.y - p.y);
+      if (d < bd) { best = m; bd = d; }
+    }
+    if (!best) return "Get closer to someone.";
+    this.scare(best, p, 12000);
+    if (best.robbed) return "Their pockets are empty.";
+    best.robbed = true;
+    const loot = Math.round(rand(MUG_LOOT[0], MUG_LOOT[1]));
+    p.money += loot; this.g.wallet(p, loot); this.g.addXp(p, 4);
+    this.g.addWanted(p, MUG_STARS);
+    this.g.broadcastNear(best.x, best.y, { t: "mugged", id: best.id, loot, by: p.id });
+    return `Mugged: +$${loot}`;
+  }
+
+  /** a citizen was hurt: runs; killing one is a serious crime (no reward) */
+  private hurtCivilian(p: Player, m: Mob, dmg: number) {
+    m.hp = Math.max(0, m.hp - dmg); this.scare(m, p, 15000);
+    this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
+    if (m.hp > 0) return;
+    m.deadUntil = Date.now() + CIVILIAN_RESPAWN_MS; this.g.addWanted(p, CIVILIAN_KILL_STARS);
+    this.g.broadcastNear(m.x, m.y, { t: "mobdie", id: m.id, by: p.id, reward: 0 });
+  }
+
   damage(p: Player, m: Mob, dmg: number) {
     if (m.deadUntil) return;
+    if (m.kind === "civilian") return this.hurtCivilian(p, m, dmg);
     m.hp = Math.max(0, m.hp - dmg);
     if (m.cop) this.g.addWanted(p, m.hp <= 0 ? 2 : 1);
     this.g.broadcastNear(m.x, m.y, { t: "mobhit", id: m.id, dmg, hp: m.hp, from: p.id });
@@ -146,6 +193,7 @@ export class MobWorld {
       }
       if (m.deadUntil) { if (m.raid) continue; if (now >= m.deadUntil) this.spawn(m.kind, m.zone, m); continue; }
       const def = MOB_KINDS[m.kind];
+      if (m.kind === "civilian") { this.tickCivilian(m, dt, now); continue; }
       let target: Player | null = null, td = def.aggro;
       for (const p of m.cop ? players.filter((q) => q.id === m.cop) : players) {
         if (m.cop) { if (p.deadUntil || p.god || p.invisible || homeAreaAt(this.g.map, p.x, p.y) >= 0 || this.g.inSafeZone(p.x, p.y)) continue; target = p; td = Math.hypot(p.x - m.x, p.y - m.y); continue; }
@@ -179,5 +227,28 @@ export class MobWorld {
         if (Math.abs(dx) > Math.abs(dy) + 4) m.dir = dx < 0 ? "west" : "east"; else if (Math.abs(dy) > Math.abs(dx) + 4) m.dir = dy < 0 ? "north" : "south";
       }
     }
+  }
+
+  private tickCivilian(m: Mob, dt: number, now: number) {
+    let gx: number | null = null, gy: number | null = null, speed = MOB_KINDS.civilian.speed;
+    if (now < (m.fearUntil ?? 0) && m.fleeX !== undefined && m.fleeY !== undefined) {
+      const dx = m.x - m.fleeX, dy = m.y - m.fleeY, len = Math.hypot(dx, dy) || 1;
+      gx = m.x + (dx / len) * 120; gy = m.y + (dy / len) * 120; speed *= 2.1;
+    } else {
+      if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01);
+      if (now >= (m.wanderAt ?? 0)) {
+        m.wanderAt = now + rand(2500, 7000);
+        if (Math.random() < 0.35) { m.wx = undefined; m.wy = undefined; }
+        else { const a = Math.random() * Math.PI * 2, r = rand(40, 200); m.wx = m.hx + Math.cos(a) * r; m.wy = m.hy + Math.sin(a) * r; }
+      }
+      if (m.wx !== undefined && m.wy !== undefined && Math.hypot(m.wx - m.x, m.wy - m.y) > 10) { gx = m.wx; gy = m.wy; speed *= 0.7; }
+    }
+    m.mv = false;
+    if (gx === null || gy === null) return;
+    const dx = gx - m.x, dy = gy - m.y, len = Math.hypot(dx, dy) || 1, step = Math.min(len, speed * dt);
+    const n = this.g.world.move(m.x, m.y, (dx / len) * step, (dy / len) * step);
+    if (!this.g.inSafeZone(n.x, n.y) && !this.g.world.isWater(n.x, n.y)) { m.mv = Math.hypot(n.x - m.x, n.y - m.y) > 0.2; m.x = n.x; m.y = n.y; }
+    else { m.wanderAt = 0; }
+    if (Math.abs(dx) > Math.abs(dy) + 4) m.dir = dx < 0 ? "west" : "east"; else if (Math.abs(dy) > Math.abs(dx) + 4) m.dir = dy < 0 ? "north" : "south";
   }
 }

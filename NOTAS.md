@@ -577,3 +577,13 @@
 - Probado: tests (184), typecheck, build, Playwright (vendedor Rex en la armería, sin errores de consola). NO probado: iPhone, todas las combinaciones, animación de caído de cada traje.
 - Pendiente: integrar las hojas de ciudad v2 (`raw/*_v2.png`) — suelos, casas, tiendas, interiores — NO integradas todavía.
 - Suelos v2: `tools/import_ground_v2.py` reemplaza los píxeles de 24 suelos existentes (mismos ids) con `raw/city_ground_v2.png` (recorte interior + mezcla sin costuras). Hierba 3 y agua 2 son la 1 desplazada para evitar el efecto parches. Copia de los antiguos: git history. NO integrado aún: bordes/transiciones (`ground_edges_v2`), casas, tiendas, edificios, interiores, props, nieve, luces: requieren cambiar el mapa/catálogo `world.json`.
+
+## Atracos GTA: ciudadanos y banco (7 dic 2026)
+- **Ciudadanos** (`MOB_KINDS.civilian`, `shared/src/mobs.ts`): 4 por zona en `CIVILIAN_ZONES` (36 en total salvo zonas seguras), pasean cerca de su sitio, huyen al ser atacados. Sin cuerpo de policía/guardia/juez. Se ven con el mismo `MobLayer` (nombre "Citizen", en blanco).
+- **Atraco a ciudadano** (`MobWorld.mug`, mensaje `{t:"crime",op:"mug"}`): hace falta arma (no puños), rango `MUG_RANGE` 56 px, no en zona segura. Paga una sola vez $15-70, +1 estrella, el ciudadano huye 12 s. Matar a uno: +2 estrellas, sin dinero ni XP de NPC, reaparece a los 45 s.
+- **Atraco al banco** (`server/src/heist.ts`, `{t:"crime",op:"heist"}`): sala "City Bank", junto a una caja fuerte (`safe`, <80 px), con arma. 45 s dentro; sube a 3 estrellas; un policía cada 5 s por la puerta (máx. 3 + estrellas); si sigues vivo y dentro: $2.500-$4.000 + 150 XP. Si sales o caes: sin botín. Un atraco a la vez, 6 min de enfriamiento. Todo lo decide el servidor.
+- Cliente: aviso "E · Atracar", "E · Robar la caja del banco" y cuenta atrás "ATRACO · aguanta dentro del banco Ns".
+- Tests: +7 (190 → 191 con el ajuste del test de la Zona de Combate para ignorar ciudadanos). Probado en navegador: 19 ciudadanos visibles, los avisos aparecen, el atraco al banco empieza (3 estrellas, cuenta atrás) enviando el mensaje.
+- **NO probado**: la tecla E en el navegador de pruebas (el teclado simulado tampoco abre puertas, es del entorno de prueba), el toque en iPhone, un atraco completo en el navegador (45 s), el sonido, el equilibrio del dinero, policías dentro del banco en el cliente, varios jugadores a la vez.
+- **Test flaky visto una vez**: "trash pays only after selling at the recycling depot" dio 265 en lugar de 250 en una ejecución y pasó 6 veces más. Sin investigar.
+- **Pendiente de esta petición (grande)**: integrar las hojas de ciudad v2 (fachadas, casas, interiores, props), misiones/quests nuevas, robo de tiendas, coches y más. Se hará por partes.

@@ -815,8 +815,8 @@ describe("fighting NPCs and admin powers", () => {
     const { game } = mk();
     const z = game.map.zones.find((q) => q.name === "Combat Zone")!;
     expect(z).toBeTruthy();
-    expect(game.mobs.count()).toBeGreaterThan(10);
-    for (const m of game.mobs.mobs.values()) expect(m.x >= z.x && m.x <= z.x + z.w && m.y >= z.y && m.y <= z.y + z.h).toBe(true);
+    expect([...game.mobs.mobs.values()].filter((m) => m.kind !== "civilian").length).toBeGreaterThan(10);
+    for (const m of game.mobs.mobs.values()) if (m.kind !== "civilian") expect(m.x >= z.x && m.x <= z.x + z.w && m.y >= z.y && m.y <= z.y + z.h).toBe(true);
     const inn = game.map.doors.find((d) => d.id === "combat_in")!, out = game.map.doors.find((d) => d.id === "combat_out")!;
     expect(inn.to.x).toBeGreaterThan(z.x); expect(out.to.x).toBeLessThan(z.x);          // in and back out
     expect(game.world.playerBlocked(inn.to.x, inn.to.y)).toBe(false); expect(game.world.playerBlocked(out.to.x, out.to.y)).toBe(false);
@@ -1405,5 +1405,95 @@ describe("NOCTURNA: vampire sniper with twin pistols and four buttons", () => {
     press(g, s, 0); press(g, s, 1); expect(s.noc.pistols && s.noc.silent).toBe(true);
     g.handle(s, { t: "weapon", op: "equip", id: "knife" }); expect(s.noc).toMatchObject({ pistols: false, silent: false, prone: false });
     for (const p of [s, ...vs]) g.leave(p.id);
+  });
+});
+
+describe("street crime: mugging citizens and the bank heist", () => {
+  const mk = (where?: { x: number; y: number }) => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-crime-${Date.now()}-${Math.random()}.json`)), c = fakeConn();
+    const z = map.zones.find((q) => q.name === "Eastside")!;
+    const p = new Player("thief", "Thief", { head: "default", body: "default" }, c, where?.x ?? z.x + 5 * map.tile, where?.y ?? z.y + 5 * map.tile, null);
+    game.join(p);
+    return { game, p, c };
+  };
+  const citizens = (g: Game) => (g.mobs.mobs.size ? 0 : g.mobs.spawnAll(), [...g.mobs.mobs.values()]).filter((m) => m.kind === "civilian");
+  const notices = (c: ReturnType<typeof fakeConn>) => c.got.filter((m) => m.t === "notice").map((m) => (m as { text: string }).text);
+
+  it("the city has peaceful citizens and none of them is a police body", () => {
+    const { game } = mk();
+    const list = citizens(game);
+    expect(list.length).toBeGreaterThanOrEqual(20);
+    expect(list.every((m) => !/police|cop|guard/i.test(m.body))).toBe(true);
+  });
+
+  it("needs a weapon, pays once, raises one star and the citizen runs", () => {
+    const { game, p, c } = mk();
+    const m = citizens(game)[0]; p.x = m.x + 10; p.y = m.y;
+    p.equipped = "fists"; game.handle(p, { t: "crime", op: "mug" });
+    expect(notices(c).pop()).toMatch(/weapon/i); expect(p.money).toBe(0);
+    p.equipped = "pistol"; game.handle(p, { t: "crime", op: "mug", id: m.id });
+    expect(p.money).toBeGreaterThanOrEqual(15); expect(p.money).toBeLessThanOrEqual(70); expect(p.wanted).toBe(1);
+    expect(c.got.some((x) => x.t === "mugged" && x.id === m.id)).toBe(true);
+    const had = p.money; game.handle(p, { t: "crime", op: "mug", id: m.id });
+    expect(p.money).toBe(had); expect(p.wanted).toBe(1);
+    const d0 = Math.hypot(m.x - p.x, m.y - p.y);
+    for (let i = 0; i < 10; i++) game.mobs.tick(0.1);
+    expect(Math.hypot(m.x - p.x, m.y - p.y)).toBeGreaterThan(d0);
+  });
+
+  it("killing a citizen gives two stars and no reward; it comes back later", () => {
+    const { game, p } = mk();
+    const m = citizens(game)[0]; const before = p.money;
+    game.mobs.damage(p, m, 999);
+    expect(p.wanted).toBe(2); expect(p.money).toBe(before); expect(p.npcKills).toBe(0);
+    expect(m.deadUntil).toBeGreaterThan(Date.now());
+  });
+
+  it("nothing happens when nobody is close, or inside a safe zone", () => {
+    const { game, p, c } = mk(); p.equipped = "pistol"; p.x = 5; p.y = 5;
+    game.handle(p, { t: "crime", op: "mug" });
+    expect(notices(c).pop()).toMatch(/closer|here/i); expect(p.wanted).toBe(0);
+  });
+
+  const bank = () => map.rooms!.find((r) => r.title === "City Bank")!;
+  const vault = () => map.objects.find((o) => o.type === "safe" && o.x > bank().x && o.x < bank().x + bank().w && o.y > bank().y && o.y < bank().y + bank().h)!;
+
+  it("a heist needs the bank, a vault and a weapon; it brings 3 stars and officers through the door", () => {
+    vi.useFakeTimers(); vi.setSystemTime(1_000_000);
+    const { game, p, c } = mk({ x: vault().x, y: vault().y + 40 });
+    p.equipped = "fists"; game.handle(p, { t: "crime", op: "heist" });
+    expect(notices(c).pop()).toMatch(/weapon/i); expect(game.heist.by).toBeNull();
+    p.equipped = "pistol"; game.handle(p, { t: "crime", op: "heist" });
+    expect(game.heist.by).toBe(p.id); expect(p.wanted).toBe(3);
+    expect(c.got.some((m) => m.t === "heist" && m.sec === 45)).toBe(true);
+    vi.setSystemTime(1_000_000 + 3500); game.heist.tick();
+    expect(game.mobs.copsOf(p.id)).toBe(1);
+    const other = mk({ x: vault().x, y: vault().y + 40 });
+    other.p.equipped = "pistol"; game.join(other.p); game.handle(other.p, { t: "crime", op: "heist" });
+    expect(notices(other.c).pop()).toMatch(/already/i);
+  });
+
+  it("holding the vault 45 s pays $2,500-$4,000 once, then the bank is on cooldown", () => {
+    vi.useFakeTimers(); vi.setSystemTime(2_000_000);
+    const { game, p, c } = mk({ x: vault().x, y: vault().y + 40 });
+    p.equipped = "pistol"; game.handle(p, { t: "crime", op: "heist" });
+    vi.setSystemTime(2_000_000 + 46_000); game.heist.tick();
+    expect(p.money).toBeGreaterThanOrEqual(2500); expect(p.money).toBeLessThanOrEqual(4000);
+    expect(game.heist.by).toBeNull();
+    const had = p.money; game.handle(p, { t: "crime", op: "heist" });
+    expect(notices(c).pop()).toMatch(/empty/i); expect(p.money).toBe(had);
+  });
+
+  it("leaving the bank or going down ends the heist with no loot", () => {
+    vi.useFakeTimers(); vi.setSystemTime(3_000_000);
+    const a = mk({ x: vault().x, y: vault().y + 40 }); a.p.equipped = "pistol";
+    a.game.handle(a.p, { t: "crime", op: "heist" }); a.p.x = 100; a.p.y = 100; a.game.heist.tick();
+    expect(a.game.heist.by).toBeNull(); expect(a.p.money).toBe(0);
+    expect(notices(a.c).pop()).toMatch(/failed/i);
+    vi.setSystemTime(3_000_000 + 7 * 60_000);
+    a.p.x = vault().x; a.p.y = vault().y + 40; a.game.handle(a.p, { t: "crime", op: "heist" });
+    expect(a.game.heist.by).toBe(a.p.id);
+    a.p.deadUntil = Date.now() + 5000; a.game.heist.tick();
+    expect(a.game.heist.by).toBeNull(); expect(a.p.money).toBe(0);
   });
 });

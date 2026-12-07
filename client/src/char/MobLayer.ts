@@ -3,7 +3,7 @@ import Phaser from "phaser";
 import { MOB_KINDS, type MobSnap } from "@urban/shared";
 import { Character, type CharMeta } from "./Character";
 
-interface View { ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
+interface View { kind: string; ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
 
 export class MobLayer {
   private views = new Map<number, View>();
@@ -17,8 +17,8 @@ export class MobLayer {
       let v = this.views.get(s.id);
       if (!v) {
         const ch = new Character(this.scene, s.x, s.y, def.name, { head: s.head, body: s.body }, this.meta);
-        ch.setScale(def.size); ch.setWeapon(def.weapon); ch.label.setColor("#ff8a8a");
-        v = { ch, tx: s.x, ty: s.y, atk: s.atk, hp: s.hp, maxHp: s.maxHp, mv: s.mv, dir: s.dir, bar: this.scene.add.graphics().setDepth(1_000_011), seen: this.stamp };
+        ch.setScale(def.size); ch.setWeapon(def.weapon); ch.label.setColor(s.k === "civilian" ? "#e8e8e8" : "#ff8a8a");
+        v = { kind: s.k, ch, tx: s.x, ty: s.y, atk: s.atk, hp: s.hp, maxHp: s.maxHp, mv: s.mv, dir: s.dir, bar: this.scene.add.graphics().setDepth(1_000_011), seen: this.stamp };
         this.views.set(s.id, v);
       }
       v.ch.burning=(s.burnUntil??0)>Date.now()+serverOffset;
@@ -29,6 +29,12 @@ export class MobLayer {
   }
 
   char(id: number) { return this.views.get(id)?.ch; }
+  /** the closest citizen (peaceful pedestrian) within `r` px, if any */
+  nearestCivilian(x: number, y: number, r: number): number | null {
+    let best: number | null = null, bd = r;
+    for (const [id, v] of this.views) { if (v.kind !== "civilian") continue; const d = Math.hypot(v.ch.x - x, v.ch.y - y); if (d < bd) { bd = d; best = id; } }
+    return best;
+  }
   private remove(id: number) {
     const v = this.views.get(id); if (!v) return;
     this.views.delete(id); v.bar.destroy(); v.ch.destroy();

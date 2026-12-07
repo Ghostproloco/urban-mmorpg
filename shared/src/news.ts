@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-07-crime", date: "7 Dec 2026", title: "Atracos: ciudadanos y el banco", items: [
+    "La ciudad tiene ciudadanos paseando por las calles. Con un arma en la mano (no puños), acércate y pulsa E / USAR para atracarlos: te dan dinero una sola vez, salen corriendo y sube 1 estrella de búsqueda. Si los matas, 2 estrellas y sin recompensa.",
+    "Atraco al banco: entra en el City Bank con un arma, acércate a una caja fuerte y pulsa E. Aguanta 45 s dentro mientras la policía irrumpe por la puerta (3 estrellas al empezar). Si sigues vivo y dentro, cobras $2.500-$4.000. Solo uno a la vez y el banco queda vacío 6 min.",
+  ] },
   { id: "2026-12-06-looks", date: "6 Dec 2026", title: "30 cabezas y 9 trajes nuevos", items: [
     "30 cabezas nuevas (peinados, barbas, trenzas, crestas...) y 9 trajes nuevos (oficinista, guardia, cocinero, obrero, skater, enfermera, bombero, médico, vendedor) en la tienda de ropa.",
     "Los vendedores de las tiendas ya tienen su propia cara y uniforme.",

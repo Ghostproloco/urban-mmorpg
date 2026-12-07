@@ -1,3 +1,4 @@
+import { Heist } from "./heist";
 import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
@@ -103,6 +104,7 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
+  heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
   turf = new TurfWorld(this);
@@ -193,6 +195,7 @@ export class Game {
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => this.race.tick(), 500));
+    this.timers.push(setInterval(() => this.heist.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => this.expireTrades(), 1000));
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
@@ -299,6 +302,7 @@ export class Game {
       case "outfit": return this.onOutfit(p, m.shop, m.look);
       case "skill": return this.onSkill(p, m.id);
       case "use": return this.onUse(p, m.item);
+      case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);

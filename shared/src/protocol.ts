@@ -41,6 +41,7 @@ export type ClientMsg =
   | { t: "outfit"; shop: string; look: Appearance }
   | { t: "skill"; id: string }
   | { t: "use"; item: string }
+  | { t: "crime"; op: "mug" | "heist"; id?: number }
   | { t: "job"; shop: string }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
@@ -118,6 +119,8 @@ export type ServerMsg =
   | { t: "reload"; reason: string }
   | { t: "social"; account: boolean; friends: FriendInfo[]; blocked: string[]; gang: GangInfo | null; invite: { gang: string; tag: string; from: string } | null }
   | { t: "wanted"; stars: number }
+  | { t: "heist"; sec: number }
+  | { t: "mugged"; id: number; loot: number; by: string }
   | { t: "market"; listings: import("./items").MarketListing[]; credit: number }
   | import("./vehicles").RaceMsg
   | { t: "turfs"; list: import("./turf").TurfInfo[]; ranking: import("./turf").GangRank[] }
