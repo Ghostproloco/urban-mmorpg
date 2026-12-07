@@ -625,3 +625,8 @@
 - Cubre sofá, sillón, tele, estantería, plantas, lámpara, mesa, alfombras, cuadros, cortinas, nevera, cocina, fregadero, mesa, isla, bañera, ducha, váter, lavadora, tocador, camas, armario, mesilla y cómoda.
 - Pendiente: escritorio gamer (se rompía el recorte), chimenea, piano, acuario, litera, pósters, guitarras, trastos y las hojas `interior_services/shops/special/floors_walls_v2`.
 - Probado: contact sheet de los recortes, `npm test`, typecheck, build. NO probado dentro de una casa en el juego (el teletransporte no entra en interiores; falta entrar por la puerta) ni en iPhone. La cama doble conserva un poco de sombra gris del fondo.
+
+### Muebles de tiendas y banco (8 dic 2026)
+- `tools/import_shop_furniture.py` (reutiliza `cut()` de `import_home_furniture.py`) sustituye 15 piezas desde `raw/interior_shops_v2.png`: mostrador y recepción, cajas, perchero, maniquíes, mesa de café, vitrina, estanterías, puerta de cámara, cajas y estantería de almacén.
+- Pendiente: expositores de zapatos/gorras, probador, espejo, cafetera, parrilla, coche de exhibición, neumáticos, banco de trabajo, cajeros, bancos de sala, carritos, palés. Y las hojas services/special/floors_walls v2.
+- Probado: hoja de recortes a ojo, `npm test`, typecheck, build. NO probado dentro de una tienda en el juego ni en iPhone.

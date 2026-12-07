@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-shops-in", date: "8 Dec 2026", title: "Tiendas y banco por dentro: mostradores nuevos", items: [
+    "Mostrador del banco, recepción, cajas registradoras, percheros, maniquíes, vitrina, estanterías, cajas y la puerta de la cámara acorazada tienen arte nuevo.",
+  ] },
   { id: "2026-12-08-homes", date: "8 Dec 2026", title: "Casas por dentro: muebles nuevos", items: [
     "Sofás, sillones, camas, armarios, cocina, nevera, baño, bañera, ducha, plantas, alfombras, cuadros y cortinas de las casas tienen arte nuevo.",
   ] },
