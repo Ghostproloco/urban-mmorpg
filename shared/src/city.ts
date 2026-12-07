@@ -379,7 +379,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     fill(x, y + 6, B, 2, "pavers");
     for (const [lx, ly] of [[0, 0], [8, 0], [0, 8], [8, 8]]) {
       const two = R() < 0.4;
-      building({ x: x + lx + (lx ? 1 : 0), y: y + ly, w: 6, h: two ? 6 : 6, facade: two ? 4 : 2, wall: pick(walls), roof: pick(roofs),
+      building({ x: x + lx + (lx ? 1 : 0), y: y + ly + 1, w: 5, h: 5, front: pick(["house1", "house2", "house3", "house4"]), facade: two ? 4 : 2, wall: pick(walls), roof: pick(roofs),
         door: pick(houseDoors), windows: [pick(houseWins)], upper: [pick(houseWins)], kind: "house", title: "House" });
     }
     obj(pick(["tree_city", "tree_cherry", "tree_city2"]), x + 7, y + 4); obj(pick(["tree_maple", "tree_city"]), x + 7, y + 12);

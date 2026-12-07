@@ -604,3 +604,8 @@
 - Probado: tests (+1: cada fachada tiene imagen, puerta bajo la imagen), `npm run map` (salidas libres), navegador: las 8 fachadas dibujadas (de noche y con lluvia) y entrar por la puerta de las 9 lleva a su interior con el servidor real.
 - NO probado: iPhone (rendimiento con imágenes de ~300 px), aspecto de día, colisión al caminar pegado a las fachadas nuevas, el hospital/policía a tamaño pequeño.
 - Siguiente: fachadas de casas (`houses_exterior_v2`), edificios altos (`city_buildings_v2`), interiores y props (`street_props_v2`), y las 10 paredes/toldos sueltos de la hoja.
+
+### Casas con fachada (8 dic 2026)
+- `tools/import_housefronts.py` corta las 4 casas montadas de `raw/houses_exterior_v2.png` a `fronts/house1..4.png` (`FRONTS`, `free: true`: sin parapeto detrás). Las casas residenciales (`residential()` en `city.ts`) pasan de 6x6 a 5x5 tiles (ancladas igual al suelo) y eligen una de las 4 al azar; la puerta de cada una está donde se ve.
+- Probado: tests (192), `npm run map`, navegador: las 4 casas dibujadas y entrar por la puerta de cada una con el servidor real. NO probado: iPhone, de día, casas de apartamentos (siguen con el dibujo antiguo), colisiones pegado a las casas.
+- El kit modular (tejados, paredes, porches, buzones) de esa hoja sin usar todavía; las hojas `city_buildings_v2`, `street_props_v2` e interiores siguen pendientes.

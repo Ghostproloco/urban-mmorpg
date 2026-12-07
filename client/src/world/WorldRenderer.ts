@@ -234,14 +234,17 @@ export class WorldRenderer {
   private buildFront(b: Building, c: Phaser.GameObjects.Container) {
     const s = this.scene, T = this.map.tile, W = b.w * T, H = b.h * T, fl = frontLayout(b.front!, W, H);
     const roofH = Math.max(0, fl.y);
-    const g = s.add.graphics();
-    g.fillStyle(0x3a3640, 1).fillRect(0, 0, W, H);                                   // dark parapet behind everything
-    g.fillStyle(0x58535d, 1).fillRect(0, 0, W, roofH + 6);
-    g.fillStyle(0x7d7873, 1).fillRect(5, 5, W - 10, 4);
-    g.fillStyle(0x000000, 0.18).fillRect(0, roofH - 8, W, 8);
-    c.add(g);
+    const free = !!FRONTS[b.front!].free;
+    if (!free) {
+      const g = s.add.graphics();
+      g.fillStyle(0x3a3640, 1).fillRect(0, 0, W, H);                                   // dark parapet behind everything
+      g.fillStyle(0x58535d, 1).fillRect(0, 0, W, roofH + 6);
+      g.fillStyle(0x7d7873, 1).fillRect(5, 5, W - 10, 4);
+      g.fillStyle(0x000000, 0.18).fillRect(0, roofH - 8, W, 8);
+      c.add(g);
+    }
     const sideWall = this.meta.building[b.wall] ? `building_${b.wall}` : null;
-    if (sideWall && (fl.x > 1)) c.add(s.add.tileSprite(0, roofH, W, H - roofH, sideWall).setOrigin(0));
+    if (!free && sideWall && (fl.x > 1)) c.add(s.add.tileSprite(0, roofH, W, H - roofH, sideWall).setOrigin(0));
     const key = `front_${b.front}`;
     s.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     c.add(s.add.image(fl.x, fl.y, key).setOrigin(0).setDisplaySize(fl.w, fl.h));

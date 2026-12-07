@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-houses", date: "8 Dec 2026", title: "Casas nuevas: ladrillo, madera, moderna y piedra", items: [
+    "Las casas de los barrios residenciales tienen 4 estilos nuevos con jardín, ventanas encendidas y puerta en su sitio: casa de ladrillo, de madera con porche, moderna con garaje y cabaña de piedra.",
+  ] },
   { id: "2026-12-08-fronts", date: "8 Dec 2026", title: "Tiendas y edificios con fachadas nuevas", items: [
     "Las tiendas de ropa, cafetería, restaurante, sombreros, armas y coches, el banco, la comisaría y el hospital estrenan fachada con escaparates, toldos, farolas y carteles.",
     "Las puertas están donde se ven en la fachada. El mapa guardado se renueva: la copia anterior queda de seguridad en el servidor.",

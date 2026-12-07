@@ -7,6 +7,8 @@ export interface FrontDef {
   doorCx: number; doorW: number;     // door centre (0..1 across the picture) and width (px of the picture)
   signX: number; signY: number;      // centre of the blank signboard (0..1 of the picture), for the shop name
   signColor: string;
+  /** a free-standing building (house): no parapet or wall behind the picture */
+  free?: boolean;
 }
 
 export const FRONTS: Record<string, FrontDef> = {
@@ -19,6 +21,10 @@ export const FRONTS: Record<string, FrontDef> = {
   cars:     { w: 308, h: 282, doorCx: 0.50, doorW: 100, signX: 0.50, signY: 0.21, signColor: "#bfe6ff" },
   bank:     { w: 300, h: 289, doorCx: 0.50, doorW: 90, signX: 0.50, signY: 0.24, signColor: "#ffe9a8" },
   police:   { w: 286, h: 288, doorCx: 0.50, doorW: 80, signX: 0.50, signY: 0.26, signColor: "#bfd8ff" },
+  house1:   { w: 190, h: 165, doorCx: 0.49, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  house2:   { w: 195, h: 171, doorCx: 0.44, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  house3:   { w: 195, h: 156, doorCx: 0.26, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  house4:   { w: 196, h: 185, doorCx: 0.41, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   hospital: { w: 310, h: 288, doorCx: 0.49, doorW: 100, signX: 0.50, signY: 0.25, signColor: "#a31f1f" },
 };
 
