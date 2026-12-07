@@ -613,3 +613,9 @@
 ### Edificios grandes con fachada (8 dic 2026)
 - `tools/import_bigfronts.py` corta de `raw/city_buildings_v2.png` los 7 edificios montados (office, apartments, warehouse, garage, church, school, hotel) a `fronts/`. En uso: **apartments** (2 bloques de Apartments + 1 de decorado, 7x4 tiles), **warehouse** (Depot 11x4 y un almacén de decorado 8x3) y **office** (torre de decorado 7x4). Sin usar aún: garage, church, school, hotel (hay que decidir dónde ponerlos; son anchos y bajos, hace falta rehacer manzanas).
 - Probado: tests (192), `npm run map`, navegador: se ven los 3 estilos y se entra por la puerta de Apartments y Depot con el servidor real. NO probado: iPhone, de día, los edificios de decorado de cerca, el arte ampliado ~1,3–2x (se ve algo suave).
+
+### Props de calle nuevos (8 dic 2026)
+- `tools/import_street_props.py` corta los sprites de `raw/street_props_v2.png` (blobs opacos) y sobrescribe 64 objetos de `client/public/assets/world/objects/` escalándolos al `w`×`h` ORIGINAL de `world.json` (pegados abajo-centro): el mapa y las colisiones no cambian.
+- Cubre farolas, bancos, papeleras, contenedores, buzón, parquímetro, máquinas, puestos, parada de bus, grafitis, vallas, seto, árboles, arbustos, jardineras, rocas, tronco, fuente y estatua.
+- No integrado aún: farola doble (el blob sale partido), valla de hierro negra, bicis, rampas, columpios, pozo, canasta, mesa de pícnic, barbacoa, patinete, hidrante, cabina, buzón de prensa, carrito de comida.
+- Probado: la hoja de resultados a ojo, `npm test`, typecheck, build y captura en navegador. NO probado en iPhone.

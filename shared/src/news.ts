@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-props", date: "8 Dec 2026", title: "Calles más vivas: farolas, árboles, bancos y fuentes nuevos", items: [
+    "Farolas, bancos, papeleras, contenedores, máquinas expendedoras, puestos de mercado, árboles, arbustos, jardineras, vallas, setos, grafitis, la fuente y la estatua tienen arte nuevo.",
+  ] },
   { id: "2026-12-08-towers", date: "8 Dec 2026", title: "Apartamentos, almacén y torre de oficinas con arte nuevo", items: [
     "Los bloques de apartamentos de ladrillo con escaleras de incendios y balcones, el Depot (almacén industrial) y la torre de oficinas con cristalera ya tienen su propia fachada.",
   ] },
