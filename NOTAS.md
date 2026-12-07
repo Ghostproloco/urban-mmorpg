@@ -585,4 +585,4 @@
 - Sin probar: correr, atacar, cuerpo caído, iPhone, vista dentro de la ciudad.
 - `teacher` hacia el oeste: la cabeza varía 4 px en X según el fotograma (cuello derivado -6..-2, como musician y pilot, que tienen 3). Capturas en escritorio sin hueco ni solape; revisar en iPhone junto con el músico.
 - Monk: capucha caída sobre los hombros, la cabeza se ve bien en capturas de escritorio. Judge/monk/smuggler llevan ropa larga: sin probar correr/atacar.
-- Falta: homeless.
+- Falta: homeless (se integrará aparte). Publicado en main el 2026-12-07.

@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-07-outfits", date: "7 Dec 2026", title: "34 trajes nuevos en la tienda de ropa", items: [
+    "34 trajes nuevos: policía, mensajero, camarero, turista, estudiante, abuela, corredor, millonario, pandillas (roja, azul, verde, morada y amarilla), barista, cartero, mecánico, pescador, ejecutiva, matón, DJ, boxeador, músico, atleta, jardinero, paramédico, piloto, marinero, profesor, científico, artista, sicario, juez, monje y contrabandista.",
+    "Combínalos con cualquiera de las 47 cabezas en la tienda de ropa.",
+  ] },
   { id: "2026-12-06-looks", date: "6 Dec 2026", title: "30 cabezas y 9 trajes nuevos", items: [
     "30 cabezas nuevas (peinados, barbas, trenzas, crestas...) y 9 trajes nuevos (oficinista, guardia, cocinero, obrero, skater, enfermera, bombero, médico, vendedor) en la tienda de ropa.",
     "Los vendedores de las tiendas ya tienen su propia cara y uniforme.",
