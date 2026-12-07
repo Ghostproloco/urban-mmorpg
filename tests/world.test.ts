@@ -173,7 +173,9 @@ describe("storefront art", () => {
     for (const b of fronts) {
       expect(FRONTS[b.front!]).toBeTruthy();
       expect(existsSync(`client/public/assets/world/fronts/${b.front}.png`)).toBe(true);
-      const d = m.doors.find((x) => x.id === `door_${b.id}`)!;
+      if (!b.door) continue;                     // scenery buildings have a picture but no door
+      const d = m.doors.find((x) => x.id === `door_${b.id}`);
+      if (!d) continue;                          // (doors without an interior are not listed)
       expect(d.rect.x).toBeGreaterThanOrEqual(b.x * m.tile); expect(d.rect.x + d.rect.w).toBeLessThanOrEqual((b.x + b.w) * m.tile);
       expect(d.rect.y).toBe((b.y + b.h) * m.tile - 2);
     }

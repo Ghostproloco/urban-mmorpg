@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-08-towers", date: "8 Dec 2026", title: "Apartamentos, almacén y torre de oficinas con arte nuevo", items: [
+    "Los bloques de apartamentos de ladrillo con escaleras de incendios y balcones, el Depot (almacén industrial) y la torre de oficinas con cristalera ya tienen su propia fachada.",
+  ] },
   { id: "2026-12-08-houses", date: "8 Dec 2026", title: "Casas nuevas: ladrillo, madera, moderna y piedra", items: [
     "Las casas de los barrios residenciales tienen 4 estilos nuevos con jardín, ventanas encendidas y puerta en su sitio: casa de ladrillo, de madera con porche, moderna con garaje y cabaña de piedra.",
   ] },

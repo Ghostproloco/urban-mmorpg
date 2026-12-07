@@ -609,3 +609,7 @@
 - `tools/import_housefronts.py` corta las 4 casas montadas de `raw/houses_exterior_v2.png` a `fronts/house1..4.png` (`FRONTS`, `free: true`: sin parapeto detrás). Las casas residenciales (`residential()` en `city.ts`) pasan de 6x6 a 5x5 tiles (ancladas igual al suelo) y eligen una de las 4 al azar; la puerta de cada una está donde se ve.
 - Probado: tests (192), `npm run map`, navegador: las 4 casas dibujadas y entrar por la puerta de cada una con el servidor real. NO probado: iPhone, de día, casas de apartamentos (siguen con el dibujo antiguo), colisiones pegado a las casas.
 - El kit modular (tejados, paredes, porches, buzones) de esa hoja sin usar todavía; las hojas `city_buildings_v2`, `street_props_v2` e interiores siguen pendientes.
+
+### Edificios grandes con fachada (8 dic 2026)
+- `tools/import_bigfronts.py` corta de `raw/city_buildings_v2.png` los 7 edificios montados (office, apartments, warehouse, garage, church, school, hotel) a `fronts/`. En uso: **apartments** (2 bloques de Apartments + 1 de decorado, 7x4 tiles), **warehouse** (Depot 11x4 y un almacén de decorado 8x3) y **office** (torre de decorado 7x4). Sin usar aún: garage, church, school, hotel (hay que decidir dónde ponerlos; son anchos y bajos, hace falta rehacer manzanas).
+- Probado: tests (192), `npm run map`, navegador: se ven los 3 estilos y se entra por la puerta de Apartments y Depot con el servidor real. NO probado: iPhone, de día, los edificios de decorado de cerca, el arte ampliado ~1,3–2x (se ve algo suave).

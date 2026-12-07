@@ -414,8 +414,8 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   { // Commercial district: apartments over a paved promenade over the shops
     const { x, y } = block(2, 0);
     fill(x, y, B, B, "sidewalk_dark"); fill(x, y + 6, B, 3, "brick_paving");
-    building({ x, y, w: 7, h: 6, facade: 4, wall: "wall_brick_light", roof: "roof_flat", flat: true, door: "door_intercom", windows: ["window_blinds"], upper: ["window_frame"], kind: "house", title: "Apartments" });
-    building({ x: x + 8, y, w: 7, h: 6, facade: 4, wall: "wall_cream", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_frame"], upper: ["window_plants"], kind: "house", title: "Apartments" });
+    building({ x, y: y + 2, w: 7, h: 4, front: "apartments", facade: 4, wall: "wall_brick_light", roof: "roof_flat", flat: true, door: "door_intercom", windows: ["window_blinds"], upper: ["window_frame"], kind: "house", title: "Apartments" });
+    building({ x: x + 8, y: y + 2, w: 7, h: 4, front: "apartments", facade: 4, wall: "wall_cream", roof: "roof_flat", flat: true, door: "door_double_dark", windows: ["window_frame"], upper: ["window_plants"], kind: "house", title: "Apartments" });
     obj("market_stall", x + 2, y + 8); obj("market_tent", x + 12, y + 8); obj("fountain", x + 7, y + 8, 0, 2);
     obj("planter_flowers", x + 5, y + 7); obj("planter_flowers", x + 9, y + 7); obj("bench_stone", x + 4, y + 8); obj("bench_stone", x + 10, y + 8);
     obj("lamp_globe", x + 7, y + 6); obj("lamp_globe", x + 1, y + 6); obj("lamp_globe", x + 14, y + 6);
@@ -508,7 +508,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     building({ x: x + 10, y, w: 5, h: 6, facade: 2, wall: "wall_dark", roof: "roof_metal", door: "door_neon", windows: ["window_small"], sign: "PK REWARDS", kind: "trophy", title: "PK Rewards" });
     scenery({ x, y: y + 8, w: 2, h: 3, facade: 2, wall: "wall_dark", roof: "roof_slate", windows: ["window_small"] });
     decal("graffiti_skull", (x + 3) * T, (y + 8.4) * T); decal("graffiti_tag", (x + 9) * T, (y + 9) * T);
-    building({ x: x + 2, y: y + 10, w: 11, h: 5, facade: 2, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Depot" });
+    building({ x: x + 2, y: y + 11, w: 11, h: 4, front: "warehouse", facade: 2, wall: "wall_brick_red", roof: "roof_metal", garage: "garage_industrial", windows: ["window_small"], kind: "warehouse", title: "Depot" });
     obj("barrier_red", x + 6, y + 8); obj("electric_box", x + 14, y + 8); obj("arm_tyres", x + 4, y + 9); obj("arm_tyres", x + 5, y + 9, 8);
     obj("dumpster_green", x + 12, y + 8, 10); obj("trash_bags", x + 14, y + 9, 8); obj("barrel_red", x + 1, y + 9); obj("barrel_red", x + 2, y + 9, -10);
     obj("crate_stack", x + 9, y + 8); obj("crate", x + 8, y + 8, 14); obj("fence_chain", x, y + 14, 24); obj("fence_chain", x + 14, y + 14, 24);
@@ -568,7 +568,7 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
     { // Scrapyard
       const { x, y } = sblock(0);
       fill(x, y, B, B, "dirt");
-      building({ x: x + 1, y, w: 8, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
+      building({ x: x + 1, y: y + 3, w: 8, h: 3, front: "warehouse", facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
       building({ x: x + 10, y, w: 5, h: 5, facade: 2, wall: "wall_dark", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
       obj("dumpster_green", x + 9, y + 7); obj("trash_bags", x + 13, y + 7, 6); obj("barrel_red", x + 1, y + 8); obj("barrel_blue", x + 2, y + 8, -10);
       obj("crate_stack", x + 5, y + 9); obj("crate", x + 7, y + 9, 12); obj("crate_stack", x + 10, y + 11); obj("water_tower", x + 13, y + 11);
@@ -592,8 +592,8 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
       const { x, y } = sblock(2);
       fill(x, y, B, B, "asphalt");
       for (let k = 0; k < 6; k++) set(x + 1 + k * 2, y + 8, "parking");
-      building({ x, y, w: 7, h: 6, facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_blinds"], upper: ["window_frame"] });
-      building({ x: x + 8, y, w: 7, h: 6, facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
+      building({ x, y: y + 2, w: 7, h: 4, front: "office", facade: 4, wall: "wall_dark", roof: "roof_flat", flat: true, windows: ["window_blinds"], upper: ["window_frame"] });
+      building({ x: x + 8, y: y + 2, w: 7, h: 4, front: "apartments", facade: 2, wall: "wall_brick_dark", roof: "roof_metal", windows: ["window_small"] });
       building({ x: x + 9, y: y + 10, w: 6, h: 5, facade: 2, wall: "wall_navy", roof: "roof_slate", garage: "garage_industrial", windows: ["window_small"] });
       obj("crate_stack", x + 2, y + 10); obj("crate", x + 4, y + 10, 10); obj("barrel_red", x + 6, y + 11); obj("barrel_red", x + 7, y + 11, -12);
       obj("crate_stack", x + 1, y + 12); obj("arm_pallet", x + 4, y + 13); obj("arm_camo_crates", x + 6, y + 14);

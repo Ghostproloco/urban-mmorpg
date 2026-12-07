@@ -25,6 +25,13 @@ export const FRONTS: Record<string, FrontDef> = {
   house2:   { w: 195, h: 171, doorCx: 0.44, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   house3:   { w: 195, h: 156, doorCx: 0.26, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   house4:   { w: 196, h: 185, doorCx: 0.41, doorW: 36, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  office:     { w: 248, h: 135, doorCx: 0.5, doorW: 40, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  apartments: { w: 258, h: 139, doorCx: 0.5, doorW: 40, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  warehouse:  { w: 268, h: 96, doorCx: 0.5, doorW: 60, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  garage:     { w: 265, h: 91, doorCx: 0.5, doorW: 60, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  church:     { w: 256, h: 82, doorCx: 0.36, doorW: 30, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  school:     { w: 278, h: 66, doorCx: 0.5, doorW: 40, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
+  hotel:      { w: 279, h: 88, doorCx: 0.5, doorW: 50, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   hospital: { w: 310, h: 288, doorCx: 0.49, doorW: 100, signX: 0.50, signY: 0.25, signColor: "#a31f1f" },
 };
 
