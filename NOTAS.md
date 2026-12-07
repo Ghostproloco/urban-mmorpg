@@ -619,3 +619,9 @@
 - Cubre farolas, bancos, papeleras, contenedores, buzón, parquímetro, máquinas, puestos, parada de bus, grafitis, vallas, seto, árboles, arbustos, jardineras, rocas, tronco, fuente y estatua.
 - No integrado aún: farola doble (el blob sale partido), valla de hierro negra, bicis, rampas, columpios, pozo, canasta, mesa de pícnic, barbacoa, patinete, hidrante, cabina, buzón de prensa, carrito de comida.
 - Probado: la hoja de resultados a ojo, `npm test`, typecheck, build y captura en navegador. NO probado en iPhone.
+
+### Muebles de casa nuevos (8 dic 2026)
+- `tools/import_home_furniture.py` corta 36 muebles de `raw/interior_home_v2.png` con cajas medidas a mano (esa hoja tiene fondo oscuro opaco, no sirve el alfa) y quita el fondo por color desde el borde. Escala al `w`×`h` original de `world.json`: nada cambia en el mapa.
+- Cubre sofá, sillón, tele, estantería, plantas, lámpara, mesa, alfombras, cuadros, cortinas, nevera, cocina, fregadero, mesa, isla, bañera, ducha, váter, lavadora, tocador, camas, armario, mesilla y cómoda.
+- Pendiente: escritorio gamer (se rompía el recorte), chimenea, piano, acuario, litera, pósters, guitarras, trastos y las hojas `interior_services/shops/special/floors_walls_v2`.
+- Probado: contact sheet de los recortes, `npm test`, typecheck, build. NO probado dentro de una casa en el juego (el teletransporte no entra en interiores; falta entrar por la puerta) ni en iPhone. La cama doble conserva un poco de sombra gris del fondo.
