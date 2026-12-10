@@ -6,6 +6,7 @@ import { Walkers } from "./walkers";
 import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS, RIDES, RIDE_BY_ID, inRoom } from "@urban/shared";
 import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TREASURE_RANGE, TREASURE_REWARD, TREASURE_XP, treasureKey, treasureSpots, treasuresFound } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
+import { CityEvents } from "./events";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
@@ -126,6 +127,7 @@ export class Game {
   walkers!: Walkers;
   lifeguard!: Lifeguard;
   fishing!: Fishing;
+  events!: CityEvents;
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -185,8 +187,8 @@ export class Game {
 
   readonly social: Social;
 
-  constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
-    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this); this.lifeguard = new Lifeguard(this); this.fishing = new Fishing(this);
+  constructor(public map: MapData, readonly meta: WorldMeta, readonly store: Store) {
+    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this); this.lifeguard = new Lifeguard(this); this.fishing = new Fishing(this); this.events = new CityEvents(this);
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -228,7 +230,7 @@ export class Game {
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll(); this.cars.spawnNpc();
-    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); this.lifeguard.tick(); this.fishing.tick(); }, 100));
+    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); this.lifeguard.tick(); this.fishing.tick(); this.events.tick(); }, 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
     // a gang raid every 6-11 minutes while somebody is online
     this.nextRaid = Date.now() + 3 * 60_000;
@@ -268,6 +270,7 @@ export class Game {
     this.players.set(p.id, p);
     this.rcAdd("join", `${p.name} entered${p.userId ? "" : " (guest)"}`);
     p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now(), treasures: treasureSpots(this.map, this.meta) });
+    if (this.events.ev) p.conn.send({ t: "cityevent", ev: this.events.ev });
     this.cars.seat(p);
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     this.arsenal(p);
@@ -340,6 +343,7 @@ export class Game {
       case "dance": { const n = Number(m.move); p.dance = Number.isInteger(n) && n >= 0 && n < DANCES.length && !p.deadUntil && !this.cars.role(p) ? n : undefined; return; }
       case "dj": return this.onDjDrop(p);
       case "treasure": return this.onTreasure(p, m.i);
+      case "cityevent": if (!this.econThrottle(p)) this.events.handle(p, m.op); return;
       case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
@@ -446,6 +450,7 @@ export class Game {
         break;
       }
       case "spawn": { const s = this.spawnPoint(); tp(s.x, s.y); break; }
+      case "event": { if (this.events.ev) this.events.end(); if (!["gold", "icecream", "concert"].includes(a) || !this.events.start(a as "gold")) say("Uso: /event gold | icecream | concert"); break; }
       case "tpto": { const o = byName(a); if (!o) return say("Player not found."); const f = free(o.x, o.y + 30); if (f) tp(f.x, f.y); break; }
       case "bring": {
         const o = byName(a); if (!o || o === p) return say("Player not found.");

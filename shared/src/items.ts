@@ -19,6 +19,7 @@ export const ITEMS: Record<string, ItemDef> = {
   energy: { id: "energy", name: "Energy Drink", icon: "ui/icon_energy.png", price: 15, heal: 13, desc: "Fizzy energy. Restores 13 HP." },
   pizza: { id: "pizza", name: "Pizza", icon: "world/objects/item_pizza.png", price: 25, heal: 23, desc: "A whole pizza. Restores 23 HP." },
   medkit: { id: "medkit", name: "First Aid Kit", icon: "world/objects/first_aid.png", price: 60, heal: 50, desc: "Restores all your HP." },
+  icecream: { id: "icecream", name: "Helado", icon: "events/icecream.png", price: 0, heal: 30, desc: "Gratis del camión de helados. Recupera 30 de vida." },
   // fishing catches (shared/src/fishing.ts): sold at the Fish Market
   ...Object.fromEntries(FISH.map((f) => [`fish_${f.id}`, { id: `fish_${f.id}`, name: f.name, icon: `ui/fish/${f.id}.png`, price: f.price,
     desc: `${f.rarity[0].toUpperCase()}${f.rarity.slice(1)}. Véndelo en el Fish Market por $${f.price}.` }])),

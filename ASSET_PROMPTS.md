@@ -613,3 +613,10 @@ Ahora son dibujos provisionales (`tools/make_rides.py`).
 ```
 Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) red skateboard with yellow wheels seen from the side, about 60 px long, (2) the same skateboard seen from the front/back (narrow, vertical), (3) blue city bike seen from the side, about 72 px long, wheels touching the bottom of the drawing, saddle and handlebar, no rider, (4) the same bike seen from the front (narrow: front wheel, handlebar, lamp). No text, no logos, nothing copied from existing games.
 ```
+
+---
+# 37 · Eventos: cofre dorado, helado y nota → `raw/events.png`
+Ahora son dibujos provisionales (`tools/make_events.py`).
+```
+Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) a shiny golden treasure chest with red bands and sparkles, about 44 px wide, (2) an ice cream cone with a pink and a vanilla scoop and a cherry, about 28x44 px, usable as an item icon and as the sign on top of an ice cream van, (3) a white double music note, about 24 px. No text, no logos, nothing copied from existing games.
+```

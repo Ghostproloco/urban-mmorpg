@@ -53,5 +53,22 @@ export function treasureSpots(map: MapData, meta: Pick<WorldMeta, "objects">): {
   cache.set(map, out);
   return out;
 }
+const hideCache = new WeakMap<MapData, { x: number; y: number }[]>();
+/** every outdoor spot beside a tree, crate, bin... (used by the golden chest event) */
+export function hidingSpots(map: MapData, meta: Pick<WorldMeta, "objects">): { x: number; y: number }[] {
+  const hit = hideCache.get(map); if (hit) return hit;
+  const world = new CollisionWorld(map, meta);
+  const inRect = (x: number, y: number, z: { x: number; y: number; w: number; h: number }) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
+  const out: { x: number; y: number }[] = [];
+  for (const [i, o] of map.objects.entries()) {
+    if (!HIDE_BEHIND.test(o.type)) continue;
+    const x = o.x + (i % 2 ? 30 : -30), y = o.y + 12;
+    if (x > 96 && y > 200 && !world.playerBlocked(x, y) && !world.isWater(x, y) && !world.playerBlocked(x, y + 14)
+      && !map.rooms?.some((z) => inRect(x, y, z)) && !map.zones.some((z) => SKIP_ZONES.has(z.name) && inRect(x, y, z))
+      && plotAt(map, x, y) < 0 && yardAt(map, x, y) < 0) out.push({ x: Math.round(x), y: Math.round(y) });
+  }
+  hideCache.set(map, out);
+  return out;
+}
 /** how many the player has found */
 export const treasuresFound = (inv: Record<string, number>) => { let n = 0; for (let i = 0; i < TREASURE_COUNT; i++) if (inv[treasureKey(i)]) n++; return n; };

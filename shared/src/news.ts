@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-events", date: "10 Dec 2026", title: "Eventos sorpresa", items: [
+    "Cada pocos minutos pasa algo en la ciudad, y te avisamos en el chat. Lo encuentras en Móvil > Mapa > EVENTO.",
+    "Cofre dorado: el primero que lo pise se lleva entre $1000 y $2500.",
+    "Camión de helados: helado gratis para todos (recupera vida).",
+    "Concierto en la plaza: baila cerca del escenario y te darán propinas.",
+  ] },
   { id: "2026-12-10-weather", date: "10 Dec 2026", title: "Tormentas y niebla", items: [
     "Ahora hay tormentas con rayos y truenos, días de niebla y charcos en las calles cuando llueve.",
     "Con lluvia los peces raros pican mucho más, y con tormenta todavía más. ¡Al muelle!",

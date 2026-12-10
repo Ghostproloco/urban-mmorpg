@@ -792,3 +792,12 @@
 - Servidor: con lluvia los peces raros/épicos/legendarios pican ×2,2 (tormenta ×3) (`rollFish(n, r, rareBoost)`); la playa se vacía (85 % menos bañistas). El socorrista sigue abierto de día.
 - Cliente: tormenta con más lluvia inclinada, cielo más oscuro, rayos (doble destello) y trueno (`thunder`, ElevenLabs). Charcos en asfalto y aceras con gotas que hacen ondas. Niebla con nubes suaves que pasan. Mensaje en el chat cuando cambia el tiempo. `scene.skyOverride` fuerza el cielo solo en pantalla para pruebas.
 - Probado: 2 tests (`tests/weather.test.ts`), navegador forzando tormenta, niebla y despejado. NO probado: el trueno escuchado, rendimiento en iPhone con lluvia fuerte.
+
+### Eventos sorpresa (10 dic 2026)
+- `shared/src/events.ts` + `server/src/events.ts` (`CityEvents`): uno cada 8–14 min (el primero a los 4–8 min de arrancar), anunciado a todos y añadido arriba en Móvil > Mapa como «EVENTO · …».
+  - **Cofre dorado** (5 min): en un escondite al azar (`hidingSpots`), con columna de luz. El primero que lo pisa gana $1000–2500 y 30 XP.
+  - **Camión de helados** (3 min): furgoneta en una zona animada; E = un helado gratis por persona (objeto `icecream`, cura 30). Suena una melodía (`icecream_jingle`, ElevenLabs).
+  - **Concierto en Central Plaza** (3 min): escenario con focos y notas; suena la música del club; quien baile cerca recibe $15 y 2 XP cada 10 s.
+- Admin: `/event gold|icecream|concert` lo lanza ya.
+- Arte provisional por código: `tools/make_events.py` → `client/public/assets/events/` (prompt en `ASSET_PROMPTS.md` §37).
+- Probado: 4 tests (`tests/events.test.ts`), navegador con los tres eventos (cofre: +dinero y desaparece; helado en la mochila; propina bailando, música 0,63). NO probado: varios jugadores corriendo a por el cofre a la vez, sonidos escuchados, iPhone.

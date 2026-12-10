@@ -42,6 +42,7 @@ PROMPTS = {
     "confetti_pop": ("party popper confetti cannon pop with paper rustle and a short cheerful crowd 'yay', no music", 1.2),
     "fish_cast": ("fishing rod cast: a quick whoosh of the line flying out, a reel clicking and a small plop of the bobber landing in water, no music, no voice", 1.2),
     "fish_bite": ("fishing bobber suddenly pulled under water: a sharp little splash and a tug on the line, game alert sound, no music, no voice", 0.6),
+    "icecream_jingle": ("cheerful ice cream truck music box jingle, short tinkly melody, about three seconds, no voice", 3.0),
     "thunder": ("distant rolling thunder over a city in heavy rain, deep long rumble, no music, no voice", 4.0),
     "camera_shutter": ("modern phone camera shutter click, single crisp mechanical shutter sound, no music, no voice", 0.5),
     "fish_catch": ("fish pulled out of the sea: fast fishing reel spinning, a big splash and a happy short bright chime, no music, no voice", 1.3),
