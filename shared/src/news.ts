@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-death", date: "10 Dec 2026", title: "Reapareces donde caes", items: [
+    "Cuando te noquean ya no vas al hospital: te levantas en el mismo sitio donde caíste.",
+    "Nuevo sonido al caer: un quejido y una melodía retro descendente (se oye también cuando cae alguien cerca).",
+  ] },
   { id: "2026-12-10-blend", date: "10 Dec 2026", title: "Mar y aceras más bonitos", items: [
     "El mar ya no tiene franjas: es del mismo color en toda la orilla y se oscurece poco a poco mar adentro.",
     "Las baldosas sueltas de las aceras se funden con las de alrededor y las alcantarillas ya no llevan un cuadro de fondo.",

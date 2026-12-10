@@ -1415,8 +1415,8 @@ export class Game {
     setTimeout(() => {
       const q = this.players.get(id);
       if (!q) return;
-      const hospital = this.map.doors.find((d) => d.label === "Hospital");
-      const s = hospital ? { x: hospital.to.x, y: hospital.to.y } : this.spawnPoint();
+      // you get back up where you fell (only a spot you can't stand on sends you to a spawn point)
+      const s = this.world.playerBlocked(q.x, q.y) ? this.spawnPoint() : { x: q.x, y: q.y };
       q.x = s.x; q.y = s.y; q.hp = MAX_HP; q.anim = "idle"; q.deadUntil = 0;
       this.broadcastNear(q.x, q.y, { t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp });
       q.conn.send({ t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp });

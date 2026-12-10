@@ -37,6 +37,7 @@ PROMPTS = {
     "tempest_thunder": ("single close lightning strike thunder clap, sharp crack and short rumble, no music", 1.2),
     "tempest_arc": ("short electric arc zap jumping between targets, crackling sparks, no music", 0.6),
     "tempest_shock": ("electric shockwave blast, deep boom with an expanding crackling energy ring fading out, no music", 1.5),
+    "player_death": ("retro 2D online RPG character knocked out: a short pained cartoon grunt 'ugh' then a quick descending chiptune 8-bit jingle of four notes and a soft thud, no music, no words", 1.3),
     "tempest_ready": ("short bright electronic ready chime, two rising notes with a small electric spark, no voice", 0.7),
     "tempest_beam": ("sci-fi railgun beam, a rising electric whine and a huge piercing laser zap with a long crackling tail, no music, no voice", 1.8),
     "eclipse_slash": ("super sharp katana slash with a dark magical whoosh and a bright metallic ring, short, no music, no voice", 0.8),

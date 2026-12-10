@@ -738,7 +738,11 @@ export class WorldScene extends Phaser.Scene {
         if (m.target === this.myId) { this.audio.hit();this.hud.setHp(m.hp, this.player.maxHp); this.cameras.main.shake(90, 0.004); }
         break;
       }
-      case "died": if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
+      case "died": {
+        const who = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
+        this.audio.death(who ? Math.hypot(who.x - this.player.x, who.y - this.player.y) : 0);
+      }
+      if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
       case "respawn": if (m.id === this.myId) {
         this.dead = false; this.player.hp = m.hp; this.player.setPosition(m.x, m.y); this.player.setState_("south", "idle");
         this.hud.setHp(m.hp, this.player.maxHp);

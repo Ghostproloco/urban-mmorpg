@@ -1623,3 +1623,20 @@ describe("admin jail", () => {
     expect(inRoom(admin, room)).toBe(false);
   });
 });
+
+describe("respawn", () => {
+  it("a knocked-out player gets back up where they fell, not at the hospital", () => {
+    vi.useFakeTimers();
+    try {
+      const game = new Game(map, meta, new FileStore(`/tmp/urban-respawn-${Date.now()}.json`)), c = fakeConn();
+      const s = map.spawns[0];
+      const p = new Player("r", "Rider", { head: "default", body: "default" }, c, s.x, s.y, null); game.join(p);
+      p.x = s.x + 96; p.y = s.y;
+      game.kill(p);
+      vi.advanceTimersByTime(60_000);
+      expect(p.deadUntil).toBe(0);
+      expect(p.x).toBe(s.x + 96); expect(p.y).toBe(s.y);
+      expect(c.got.some((m) => m.t === "respawn" && m.x === s.x + 96)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+});

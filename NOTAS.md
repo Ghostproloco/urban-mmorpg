@@ -684,3 +684,8 @@
 - `tools/harmonize_ground.py` (originales en `raw/ground_backup/`): `water_shore` con agua turquesa bajo la espuma, `water_deep` = `water1`, `sidewalk_dark` = `sidewalk1` un 14 % más oscura (era gris azulado).
 - `WorldRenderer`: `buildSeaDepth` dibuja un degradado continuo que oscurece el mar con la distancia a la orilla (por tramos de fila, un solo Graphics). Tiles `~soft_*` en el tileset: una baldosa suelta de `SOFT` (musgo, adoquín, pavers, oscura) dentro de acera se pinta como acera con la variante encima y máscara radial suave; `manhole` y `drain` se recortan en redondo sobre asfalto. Funciona también con el mapa guardado en producción (no cambia el mapa, solo cómo se dibuja).
 - Probado: typecheck, tests y capturas en navegador (playa y cruce). NO probado en iPhone (rendimiento del degradado incluido).
+
+### Muerte: reaparecer en el sitio y sonido nuevo (10 dic 2026)
+- Petición: sonido de muerte «como Graal Era» y revivir donde mueres. No copiamos su sonido (copyright): `player_death` es original, generado con ElevenLabs (`tools/make_sfx.py player_death`: quejido + jingle 8-bit descendente). `GameAudio.death(distancia)` lo toca en cada `died` cercano; si falta el mp3, suena un jingle sintetizado.
+- `Game.kill`: al acabar `RESPAWN_MS` el jugador se levanta en su posición; solo si ese punto está bloqueado va a un punto de spawn. Ya no va al hospital. Ojo: se puede «campear» a quien reaparece; si molesta, añadir unos segundos de invulnerabilidad.
+- Probado: test nuevo (fake timers), 204 tests, typecheck, navegador (/kill → animación dead → se levanta en 1944,1944, el mp3 carga con 200). NO escuchado el sonido (no hay altavoces aquí) ni probado en iPhone.
