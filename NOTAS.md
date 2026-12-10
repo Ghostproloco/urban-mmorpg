@@ -678,3 +678,9 @@
 - AdminPanel: botones «Cárcel»/«Liberar» y chips «Cárcel 1h»/«Liberar» por jugador. `window.__game.player()` ahora devuelve también `name` (para pruebas).
 - Prompts nuevos en `ASSET_PROMPTS.md` §30 (ciudad moderna en pixel art, rejilla de 16 px ×3): el usuario rechazó los tiles de Kenney por feos; esperamos sus imágenes de ChatGPT.
 - Probado: 5 tests nuevos (203 en total), typecheck, build, y en el navegador con dos invitados (admin encarcela → celda + cartel 2:56 + barrotes; /unjail → vuelve a la plaza). Para esa prueba hubo que hacer admin solo al primer invitado (cambio temporal, deshecho). NO probado en iPhone ni con cuentas registradas tras reiniciar el servidor.
+
+### Suelo armonizado (10 dic 2026)
+- Queja del usuario (capturas iPhone): el mar tenía franja azul marino / turquesa / azul marino y había baldosas sueltas que no pegaban. Pidió que los tiles se fundan («un poco de tile y seguir»).
+- `tools/harmonize_ground.py` (originales en `raw/ground_backup/`): `water_shore` con agua turquesa bajo la espuma, `water_deep` = `water1`, `sidewalk_dark` = `sidewalk1` un 14 % más oscura (era gris azulado).
+- `WorldRenderer`: `buildSeaDepth` dibuja un degradado continuo que oscurece el mar con la distancia a la orilla (por tramos de fila, un solo Graphics). Tiles `~soft_*` en el tileset: una baldosa suelta de `SOFT` (musgo, adoquín, pavers, oscura) dentro de acera se pinta como acera con la variante encima y máscara radial suave; `manhole` y `drain` se recortan en redondo sobre asfalto. Funciona también con el mapa guardado en producción (no cambia el mapa, solo cómo se dibuja).
+- Probado: typecheck, tests y capturas en navegador (playa y cruce). NO probado en iPhone (rendimiento del degradado incluido).

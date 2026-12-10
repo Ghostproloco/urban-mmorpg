@@ -2,6 +2,11 @@ import Phaser from "phaser";
 import type { Building, Layer, MapData, Placed, WorldMeta } from "@urban/shared";
 import { FRONTS, frontLayout } from "@urban/shared";
 
+/** ground variants that, when alone inside a sidewalk, are drawn faded into it */
+const SOFT = ["sidewalk_moss", "pavers", "sidewalk_dark", "cobble1", "cobble2", "manhole", "drain"];
+/** always drawn as a round piece on top of the ground they sit on (their own square background clashed) */
+const SPOT: Record<string, string> = { manhole: "asphalt", drain: "asphalt" };
+
 export const OVERLAY_DEPTH = 1_000_000;
 export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; base: number }
 
@@ -42,7 +47,7 @@ export class WorldRenderer {
   private buildGround() {
     const T = this.map.tile;
     // tileset = every ground texture (so the editor can paint any of them) + palette leftovers
-    for (const n of ["void", ...Object.keys(this.meta.ground), ...this.map.palette]) {
+    for (const n of ["void", ...Object.keys(this.meta.ground), ...this.map.palette, ...SOFT.map((v) => `~soft_${v}`)]) {
       if (!this.tileIndex.has(n)) { this.tileIndex.set(n, this.tileNames.length); this.tileNames.push(n); }
     }
     const names = this.tileNames;
@@ -53,9 +58,11 @@ export class WorldRenderer {
     ctx.imageSmoothingEnabled = false;
     names.forEach((name, j) => {
       const tx = (j % cols) * cell + pad, ty = Math.floor(j / cols) * cell + pad;
+      if (name.startsWith("~soft_")) { this.drawSoft(ctx, name.slice(6), tx, ty, T); }
       const road=["road_line_h","road_dash_v","crosswalk_v","parking","arrow_up"].includes(name);
       const key = this.keyFor(road ? "asphalt" : name);
-      if (key && this.scene.textures.exists(key)) {
+      if (name.startsWith("~soft_")) { /* drawn above */ }
+      else if (key && this.scene.textures.exists(key)) {
         const src = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
         ctx.drawImage(src, 0, 0, src.width, src.height, tx, ty, T, T);
       } else {
@@ -86,13 +93,14 @@ export class WorldRenderer {
     const data: number[][] = [];
     for (let y = 0; y < this.map.height; y++) {
       const row: number[] = [];
-      for (let x = 0; x < this.map.width; x++) row.push(this.tileOf(this.map.palette[this.map.ground[y * this.map.width + x]]));
+      for (let x = 0; x < this.map.width; x++) row.push(this.tileOf(this.softName(x, y)));
       data.push(row);
     }
     const tm = this.scene.make.tilemap({ data, tileWidth: T, tileHeight: T });
     const ts = tm.addTilesetImage("groundset", "groundset", T, T, pad, pad * 2)!;
     const layer = tm.createLayer(0, ts, 0, 0)!.setDepth(-100);
     this.layer = layer;
+    this.buildSeaDepth();
     if (this.map.rot) {
       this.map.rot.forEach((r, i) => {
         if (!r) return;
@@ -269,5 +277,65 @@ export class WorldRenderer {
   /** 0 = day, 1 = full night */
   setNight(n: number) {
     for (const l of this.lights) l.obj.setAlpha(l.base * n);
+  }
+
+  /** ground name to draw at (x, y): a lone variant slab inside a sidewalk uses its soft, faded version */
+  private softName(x: number, y: number) {
+    const W = this.map.width, at = (i: number, j: number) => this.map.palette[this.map.ground[j * W + i]] ?? "";
+    const n = at(x, y);
+    if (SPOT[n]) return `~soft_${n}`;
+    if (!SOFT.includes(n) || x < 1 || y < 1 || x >= W - 1 || y >= this.map.height - 1) return n;
+    const side = (q: string) => q === "sidewalk1" || q === "sidewalk2" || q === n;
+    let same = 0;
+    for (const [i, j] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) { const q = at(i, j); if (!side(q)) return n; if (q === n) same++; }
+    return same >= 3 ? n : `~soft_${n}`;
+  }
+  /** sidewalk underneath, the variant on top with a round soft mask: only "a bit" of the other tile */
+  private drawSoft(ctx: CanvasRenderingContext2D, variant: string, tx: number, ty: number, T: number) {
+    const spot = !!SPOT[variant];
+    const base = this.scene.textures.get(`ground_${SPOT[variant] ?? "sidewalk1"}`).getSourceImage() as HTMLImageElement;
+    ctx.drawImage(base, 0, 0, base.width, base.height, tx, ty, T, T);
+    const key = this.keyFor(variant);
+    if (!key || !this.scene.textures.exists(key)) return;
+    const src = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
+    const c = document.createElement("canvas"); c.width = c.height = T;
+    const g = c.getContext("2d")!; g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, src.width, src.height, 0, 0, T, T);
+    g.globalCompositeOperation = "destination-in";
+    if (spot) {
+      const rg = g.createRadialGradient(T / 2, T / 2, T * 0.36, T / 2, T / 2, T * 0.5);
+      rg.addColorStop(0, "rgba(0,0,0,1)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = rg; g.fillRect(0, 0, T, T); ctx.drawImage(c, tx, ty); return;
+    }
+    const ox = T * (0.4 + ((tx * 7 + ty * 3) % 5) * 0.05), oy = T * (0.4 + ((tx * 3 + ty * 7) % 5) * 0.05);
+    const rg = g.createRadialGradient(ox, oy, T * 0.05, ox, oy, T * 0.52);
+    rg.addColorStop(0, "rgba(0,0,0,0.75)"); rg.addColorStop(0.6, "rgba(0,0,0,0.35)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg; g.fillRect(0, 0, T, T);
+    ctx.drawImage(c, tx, ty);
+  }
+  /** the sea gets darker smoothly the further it is from the beach (one gradient per row run, no hard stripes) */
+  private buildSeaDepth() {
+    const { width: W, height: H, tile: T } = this.map;
+    const water = (x: number, y: number) => { const n = this.map.palette[this.map.ground[y * W + x]] ?? ""; return n.startsWith("water") && n !== "water_shore"; };
+    const first = new Int32Array(W).fill(-1), g = this.scene.add.graphics().setDepth(-99);
+    const alpha = (d: number) => Math.min(0.42, d * 0.05);
+    for (let y = 0; y < H; y++) {
+      let run = -1, runD = -1;
+      const flush = (xEnd: number) => {
+        if (run < 0) return;
+        const a0 = alpha(runD), a1 = alpha(runD + 1);
+        g.fillGradientStyle(0x06264d, 0x06264d, 0x06264d, 0x06264d, a0, a0, a1, a1);
+        g.fillRect(run * T, y * T, (xEnd - run) * T, T);
+        run = -1;
+      };
+      for (let x = 0; x < W; x++) {
+        if (!water(x, y)) { if (first[x] >= 0 && y - first[x] > 30) first[x] = -1; flush(x); continue; }
+        if (first[x] < 0 || y - first[x] > 30) first[x] = y;
+        const d = y - first[x];
+        if (run >= 0 && d !== runD) flush(x);
+        if (run < 0) { run = x; runD = d; }
+      }
+      flush(W);
+    }
   }
 }
