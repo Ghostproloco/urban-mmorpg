@@ -749,3 +749,10 @@
 - Cliente: caña, sedal y corcho dibujados (`drawFishing`), «¡PICA! · E» grande con vibración, salpicadura, el pez sube sobre tu cabeza y aparece «¡NUEVO!» en el álbum. Fish Market: ventana `FishAlbum` (vender todo + álbum 12 especies). Sonidos ElevenLabs `fish_cast`, `fish_bite` y `fish_catch`.
 - Iconos provisionales: `tools/make_fish.py`. Prompt para el arte definitivo en ASSET_PROMPTS §32.
 - Probado: 6 tests nuevos; navegador: orilla → «E · Pescar» → «¡PICA!» → E → sardina en la mochila y el álbum → Fish Market «vender ($12)» → ventana del álbum. NO probado: en iPhone (botón E del móvil y la vibración), los sonidos escuchados, ni muchos pescando a la vez.
+
+### Bailes, DJ y fiesta en el Neon Club (10 dic 2026)
+- `shared/src/party.ts`: `DANCES` (Saltar, Paso lateral, Giro, Groove), `DANCE_BEAT_MS` 500 (120 BPM), `boothNear` (objeto `dj_booth`: Neon Club, salón de eventos y casas que lo tengan), `DJ_COOLDOWN_MS` 15 s y `PARTY_RADIUS`.
+- Servidor: `{t:"dance",move}` → `Player.dance` (en el snapshot; se quita al andar). `{t:"dj",op:"drop"}` junto a la cabina → `djdrop` a los que están cerca (15 s de espera por cabina).
+- Cliente: `Character.danceFrame` mueve el cuerpo con el reloj del servidor (`Character.clock`), así todos bailan sincronizados sin enviar nada más. Botones de baile bajo los emotes y tecla B (otra vez = siguiente baile). Dentro de una sala con cabina: música `assets/music/club_loop.mp3` (original, generada con la API de música de ElevenLabs, 32 s en bucle) y focos de colores al ritmo, recortados a la sala con una máscara. Tras un drop: confeti, destello y estrobo durante 3 s.
+- Vecinos: nuevo rol `club` (máx. 10; 30 % de día y lleno de noche). Entran y salen por la puerta del club aunque se vea; el 75 % baila al llegar. Los de `night` (calle de Nightlife) bailan a veces.
+- Probado: 3 tests nuevos (`tests/party.test.ts`), todos los tests, navegador en el Neon Club: baile con B, música (volumen 0,51), vecinos entrando, prompt del DJ, drop con confeti; las luces no salen de la sala. NO probado: escuchar la música de verdad ni en iPhone (Safari puede pedir un toque antes de sonar).

@@ -9,7 +9,9 @@ interface Walker {
   id: number; role: WalkerRole; x: number; y: number; dir: Dir; mv: boolean; sit: boolean;
   tx?: number; ty?: number; bench?: number;
   /** lifeguard job: shouting for help in the water / being towed to the beach by this player id */
-  help?: boolean; towedBy?: string; waitUntil: number; stuck: number; head: string; body: string;
+  help?: boolean; towedBy?: string;
+  /** dancing while standing (club-goers / night owls) */
+  leaving?: boolean; dance?: number; waitUntil: number; stuck: number; head: string; body: string;
 }
 
 const CELL = 384;
@@ -41,12 +43,14 @@ class SpotGrid {
 
 export class Walkers {
   readonly list = new Map<number, Walker>();
-  readonly spots: Record<WalkerRole, SpotGrid> = { street: new SpotGrid(), beach: new SpotGrid(), night: new SpotGrid() };
+  readonly spots: Record<WalkerRole, SpotGrid> = { street: new SpotGrid(), beach: new SpotGrid(), night: new SpotGrid(), club: new SpotGrid() };
   /** seat = where the sitter is drawn; ax/ay = free spot just in front, where they walk to */
   private benches: (Spot & { ax: number; ay: number })[] = [];
   private benchUsed = new Set<number>();
   private seq = 1_000_000;            // never clashes with fighting mobs' ids
   private nextCensus = 0;
+  /** inside each club, just in front of its exit: club-goers come in and leave through here (even in sight) */
+  readonly clubDoors: Spot[] = [];
 
   constructor(private g: Game) {
     const map = g.map, T = map.tile;
@@ -60,6 +64,18 @@ export class Walkers {
       if (g.world.playerBlocked(x, y) || g.world.playerBlocked(x, y + 10) || g.world.isWater(x, y) || homeAreaAt(map, x, y) >= 0) continue;
       if (beach) this.spots.beach.add({ x, y });
       else { this.spots.street.add({ x, y }); if (night && pointInRect(x, y, night)) this.spots.night.add({ x, y }); }
+    }
+    // club-goers: the free floor of the Neon Club (and its VIP floor)
+    for (const r of map.rooms ?? []) {
+      if (!/Neon Club|Club ·/.test(r.title)) continue;
+      for (let y = r.y + T * 1.5; y < r.y + r.h - T; y += T / 2) for (let x = r.x + T; x < r.x + r.w - T; x += T / 2)
+        if (!g.world.playerBlocked(x, y) && !g.world.playerBlocked(x, y + 10)) this.spots.club.add({ x, y });
+      for (const d of map.doors) {
+        const cx = d.rect.x + d.rect.w / 2, cy = d.rect.y + d.rect.h / 2;
+        if (!pointInRect(cx, cy, r)) continue;
+        const front = [24, 40, 56].map((k) => ({ x: cx, y: d.rect.y - k })).find((s) => !g.world.playerBlocked(s.x, s.y) && !g.world.playerBlocked(s.x, s.y + 10));
+        if (front) this.clubDoors.push(front);
+      }
     }
     for (const o of map.objects) {
       if (!/^bench_(wood|metal|stone)/.test(o.type) || o.x >= cityW * T || homeAreaAt(map, o.x, o.y) >= 0) continue;
@@ -79,7 +95,12 @@ export class Walkers {
     for (const role of Object.keys(WALKERS) as WalkerRole[]) {
       const grid = this.spots[role]; if (!grid.all.length) continue;
       const want = Math.round(WALKERS[role] * walkerShare(role, t));
-      const mine = [...this.list.values()].filter((w) => w.role === role && !w.help && !w.towedBy);
+      const mine = [...this.list.values()].filter((w) => w.role === role && !w.help && !w.towedBy && !w.leaving);
+      if (role === "club" && this.clubDoors.length) {                 // the club: in and out through the door
+        if (mine.length < want) this.spawn(role, pickOf(this.clubDoors), now);
+        else if (mine.length > want) { const w = pickOf(mine); const d = this.clubDoors.reduce((a, b) => Math.hypot(a.x - w.x, a.y - w.y) < Math.hypot(b.x - w.x, b.y - w.y) ? a : b); w.leaving = true; w.tx = d.x; w.ty = d.y; w.dance = undefined; w.waitUntil = 0; }
+        continue;
+      }
       if (mine.length < want) {
         for (let k = 0, made = 0; k < 30 && made < Math.min(4, want - mine.length); k++) {
           const s = pickOf(grid.all);
@@ -125,10 +146,12 @@ export class Walkers {
 
   private arrive(w: Walker, now: number) {
     w.mv = false; w.tx = w.ty = undefined;
+    if (w.leaving) return this.remove(w);
     if (w.bench !== undefined) {
       const b = this.benches[w.bench]; w.x = b.x; w.y = b.y; w.dir = "south"; w.sit = true;
       w.waitUntil = now + rand(9000, 22000);
     } else if (w.role === "beach" && Math.random() < 0.45) { w.sit = true; w.waitUntil = now + rand(10000, 25000); }
+    else if (w.role === "club" && Math.random() < 0.75 || w.role === "night" && Math.random() < 0.35) { w.dance = Math.floor(Math.random() * 4); w.waitUntil = now + rand(6000, 15000); }
     else if (Math.random() < 0.4) w.waitUntil = now + rand(1500, 5000);
   }
 
@@ -137,6 +160,7 @@ export class Walkers {
     for (const w of this.list.values()) {
       if (w.help || w.towedBy) continue;                 // the lifeguard job moves them
       if (now < w.waitUntil) { w.mv = false; continue; }
+      w.dance = undefined;
       if (w.sit) { w.sit = false; if (w.bench !== undefined) { const b = this.benches[w.bench]; w.x = b.ax; w.y = b.ay; this.benchUsed.delete(w.bench); w.bench = undefined; } }
       if (w.tx === undefined || w.ty === undefined) { this.chooseTarget(w, now); if (w.tx === undefined) continue; }
       const dx = w.tx - w.x, dy = (w.ty ?? w.y) - w.y, len = Math.hypot(dx, dy);
@@ -149,7 +173,8 @@ export class Walkers {
       w.mv = moved > 0.2;
       if (Math.abs(dx) > Math.abs(dy) + 4) w.dir = dx < 0 ? "west" : "east"; else if (Math.abs(dy) > Math.abs(dx) + 4) w.dir = dy < 0 ? "north" : "south";
       if (moved < step * 0.3) {                     // walked into something: give up this target
-        if (++w.stuck > 8) {
+        if (++w.stuck > 8 && w.leaving) { this.remove(w); continue; }
+        if (w.stuck > 8) {
           w.stuck = 0; w.tx = w.ty = undefined;
           if (w.bench !== undefined) { this.benchUsed.delete(w.bench); w.bench = undefined; }
           w.mv = false; w.waitUntil = now + rand(500, 1500);
@@ -162,7 +187,7 @@ export class Walkers {
     const out: MobSnap[] = [];
     for (const w of this.list.values()) {
       if (Math.abs(w.x - px) > VIEW_RADIUS || Math.abs(w.y - py) > VIEW_RADIUS) continue;
-      out.push({ id: w.id, k: "walker", x: Math.round(w.x), y: Math.round(w.y), dir: w.dir, hp: 1, maxHp: 1, head: w.head, body: w.body, atk: 0, mv: w.mv, sit: w.sit || undefined, help: w.help || undefined });
+      out.push({ id: w.id, k: "walker", x: Math.round(w.x), y: Math.round(w.y), dir: w.dir, hp: 1, maxHp: 1, head: w.head, body: w.body, atk: 0, mv: w.mv, sit: w.sit || undefined, help: w.help || undefined, dance: w.dance });
     }
     return out;
   }

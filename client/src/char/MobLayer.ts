@@ -24,7 +24,7 @@ export class MobLayer {
         if (walker) { ch.label.setVisible(false); ch.setAlpha(0); this.scene.tweens.add({ targets: ch, alpha: 1, duration: 600 }); }
         this.views.set(s.id, v);
       }
-      v.sit = s.sit; v.help = s.help;
+      v.sit = s.sit; v.help = s.help; v.ch.dance = s.dance;
       v.ch.burning=(s.burnUntil??0)>Date.now()+serverOffset;
       if (s.atk !== v.atk) { v.atk = s.atk; v.ch.playAttack("punch"); }
       v.tx = s.x; v.ty = s.y; v.hp = s.hp; v.maxHp = s.maxHp; v.mv = s.mv; v.dir = s.dir; v.seen = this.stamp;

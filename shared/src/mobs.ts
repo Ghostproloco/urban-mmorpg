@@ -21,7 +21,7 @@ export const WANTED_MAX = 5, WANTED_DECAY_MS = 75_000, COPS_PER_STAR = 2;
 export const MOB_RESPAWN_MS = 25_000;
 export const MOB_LEASH = 700;         // px from its camp before a mob gives up the chase
 
-export interface MobSnap { burnUntil?: number; id: number; k: string; x: number; y: number; dir: Dir; hp: number; maxHp: number; head: string; body: string; atk: number; mv: boolean; sit?: boolean; help?: boolean }
+export interface MobSnap { burnUntil?: number; id: number; k: string; x: number; y: number; dir: Dir; hp: number; maxHp: number; head: string; body: string; atk: number; mv: boolean; sit?: boolean; help?: boolean; dance?: number }
 
 /** street life: peaceful pedestrians you can mug (GTA-style). Zones where they walk, how many per zone */
 export const CIVILIAN_ZONES = ["Commercial District", "Nightlife", "Eastside", "Skatepark", "Harbor Front", "Sunset Park", "Southside Market", "Docklands", "Industrial Zone"];

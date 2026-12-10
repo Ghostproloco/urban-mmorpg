@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Anim, Appearance, Dir } from "@urban/shared";
-import { DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { DANCE_BEAT_MS, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
 import { WorkProps } from "./WorkProps";
 import { Held, type HeldMode } from "./Held";
 
@@ -337,9 +337,28 @@ export class Character extends Phaser.GameObjects.Container {
     const base = this.scaleY;
     this.scene.tweens.add({ targets: this, scaleY: { from: base * .6, to: base }, duration: 300, ease: "Back.easeOut" });
   }
+  /** dance move (index in DANCES) while standing still; undefined = not dancing */
+  dance: number | undefined = undefined;
+  /** server clock offset (ms): every screen counts the same beats, so dancers move together */
+  static clock = 0;
+  private danceFrame(dtMs: number) {
+    const beat = (Date.now() + Character.clock) / DANCE_BEAT_MS, k = Math.floor(beat), f = beat - k, hop = Math.abs(Math.sin(f * Math.PI));
+    const real = this.dir;
+    let dx = 0, dy = 0;
+    switch (this.dance) {
+      case 0: this.dir = "south"; dy = -hop * 9; break;                                                       // jump
+      case 1: this.dir = k % 2 ? "east" : "west"; dx = (k % 2 ? 1 : -1) * 5 * Math.sin(f * Math.PI); dy = -hop * 3; break;   // side step
+      case 2: this.dir = (["south", "west", "north", "east"] as Dir[])[Math.floor(beat * 2) % 4]; dy = -hop * 4; break;       // spin
+      default: this.dir = "south"; dx = Math.sin(beat * Math.PI) * 5; dy = -Math.abs(Math.sin(beat * Math.PI * 2)) * 3;  // groove
+    }
+    this.refreshBody(dtMs); this.dir = real;
+    for (const o of [this.body_, this.head, this.hat, ...this.held.objects] as unknown as { x: number; y: number }[]) { o.x += dx; o.y += dy; }
+    this.shadow.setScale(1 + dy / 30, 1 + dy / 40);
+  }
   refresh(dtMs: number) {
     const now = this.scene.time.now;
     this.motionFx(now);
+    if (this.dance !== undefined && this.anim === "idle" && now >= this.spinUntil && !this.swimming) return this.danceFrame(dtMs);
     if (now >= this.spinUntil) return this.refreshBody(dtMs);
     const real = this.dir;                                   // the real facing (sent to the server) is restored afterwards
     this.dir = (["south", "west", "north", "east"] as Dir[])[Math.floor((now - this.spinStart) / 85) % 4];

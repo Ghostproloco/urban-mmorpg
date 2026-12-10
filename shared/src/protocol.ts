@@ -45,6 +45,9 @@ export type ClientMsg =
   | { t: "job"; shop: string }
   | { t: "lifeguard"; op: "start" | "stop" }
   | { t: "fish"; op: "cast" | "reel" | "stop" | "sell" }
+  /** start a dance move (index in DANCES) or stop (-1) */
+  | { t: "dance"; move: number }
+  | { t: "dj"; op: "drop" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
   | { t: "mapload"; map: MapData }
@@ -66,6 +69,8 @@ export interface SnapPlayer {
   burnUntil?: number; tag?: string; weapon?: string; back?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
   /** fishing bobber [x, y, biting 0/1] */
   bob?: [number, number, number];
+  /** dancing (index in DANCES) */
+  dance?: number;
 }
 
 /** Remote Control (admin window): one row per connected player and one line of the activity log */
@@ -125,6 +130,8 @@ export type ServerMsg =
   | { t: "fish"; state: "wait" | "bite" | "none"; x?: number; y?: number; window?: number }
   /** somebody nearby landed a fish (first = new in their album) */
   | { t: "fishcaught"; id: string; fish: string; first: boolean }
+  /** a DJ dropped the beat at the booth (x, y) */
+  | { t: "djdrop"; x: number; y: number; by: string }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }

@@ -6,7 +6,7 @@ import {
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
-  dayTime, nightFactor, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
+  dayTime, nightFactor, boothNear, DJ_RANGE, PARTY_RADIUS, DANCE_BEAT_MS, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -118,6 +118,10 @@ export class WorldScene extends Phaser.Scene {
   private fishG!: Phaser.GameObjects.Graphics;
   private fishAlbum!: FishAlbum;
   private biteEl: HTMLElement | null = null;
+  /** party lights at a DJ booth, and the strobe after a drop */
+  private partyG!: Phaser.GameObjects.Graphics;
+  private dropUntil = 0;
+  private partyMask!: Phaser.GameObjects.Graphics;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -174,6 +178,9 @@ export class WorldScene extends Phaser.Scene {
     this.roomMask = this.add.graphics().setDepth(1_000_025).setVisible(false);
 
     this.fishG = this.add.graphics().setDepth(1_000_005);
+    this.partyG = this.add.graphics().setDepth(1_000_004).setBlendMode(Phaser.BlendModes.ADD);
+    this.partyMask = this.make.graphics({}, false);
+    this.partyG.setMask(this.partyMask.createGeometryMask());
     this.fishAlbum = new FishAlbum(); this.fishAlbum.inv = () => this.inv;
     this.fishAlbum.onSell = () => this.net.send({ t: "fish", op: "sell" });
     this.fishAlbum.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
@@ -325,6 +332,7 @@ export class WorldScene extends Phaser.Scene {
     };
     this.menu.onDeleteAccount = (confirm) => this.net.send({ t: "account", op: "delete", confirm });
     this.applySettings(this.menu.settings);
+    this.hud.onDance = (d) => { this.player.dance = d; if (this.net.online) this.net.send({ t: "dance", move: d }); };
     this.hud.onEmote = (e) => {
       if (this.net.online) this.net.send({ t: "emote", e });
       else this.player.showEmote(e);
@@ -332,6 +340,7 @@ export class WorldScene extends Phaser.Scene {
     // keys 1-8 = emotes
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
       if (ev.key.toLowerCase() === "r" && this.controls.enabled && !this.panel.isOpen()) this.net.send({ t: "weapon", op: "reload" });
+      if (ev.key.toLowerCase() === "b" && this.controls.enabled && !this.panel.isOpen()) this.hud.onDance(((this.player.dance ?? -1) + 1) % 4);   // B: dance (again = next move)
       if (!this.controls.enabled) return;
       const n = Number(ev.key);
       if (n >= 1 && n <= 8) this.hud.onEmote(n - 1);
@@ -437,7 +446,7 @@ export class WorldScene extends Phaser.Scene {
         this.myId = m.you.id; this.myName = m.you.name; this.panel.myId = m.you.id;
         this.admin = !!m.you.admin;
         document.body.classList.toggle("is-admin", this.admin);
-        this.serverTimeOffset = m.serverTime - Date.now();
+        this.serverTimeOffset = m.serverTime - Date.now(); Character.clock = this.serverTimeOffset;
         this.applySelf(m.you);
         if (this.admin && !this.adminPanel) {
           this.adminPanel = new AdminPanel(document.getElementById("hud")!);
@@ -750,6 +759,13 @@ export class WorldScene extends Phaser.Scene {
         if (f.rarity === "legendaria") this.fireworksFx(ch.x, ch.y - 40, 5, 0);
         break;
       }
+      case "djdrop": {
+        this.dropUntil = Date.now() + 3000;
+        const dist = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+        this.confettiFx(m.x, m.y - 40, dist); this.audio.power("confetti", dist);
+        if (dist < PARTY_RADIUS) { this.cameras.main.flash(220, 190, 120, 255); this.floatText(m.x, m.y - 90, `¡DROP! · DJ ${m.by}`, "#e7b3ff"); }
+        break;
+      }
       case "lifeguard": this.guard = m.on ? { until: m.until ?? 0, rescues: m.rescues ?? 0 } : null; if (!m.on) this.hud.setJob(null); break;
       case "look": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
@@ -849,7 +865,7 @@ export class WorldScene extends Phaser.Scene {
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
-    r.ch.reloading = !!p.reloading; r.bob = p.bob;
+    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     r.ch.setSwimming(this.world.isWater(r.ch.x, r.ch.y));
@@ -870,6 +886,28 @@ export class WorldScene extends Phaser.Scene {
     };
     if (this.fishLine) one(this.player, this.fishLine.x, this.fishLine.y, !!this.fishLine.bite);
     for (const r of this.remotes.values()) if (r.bob) one(r.ch, r.bob[0], r.bob[1], !!r.bob[2]);
+  }
+  /** at a DJ booth (inside a room): coloured beams on the beat, the club music, and a strobe after a drop */
+  private drawParty() {
+    const g = this.partyG.clear(), p = this.player;
+    if (p.anim !== "idle" && this.player.dance !== undefined) this.player.dance = undefined;     // walking stops your dance
+    const b = this.currentRoom ? boothNear(this.map, p.x, p.y, PARTY_RADIUS) : null;
+    this.audio.musicTo(b ? 0.55 * (1 - Math.hypot(b.x - p.x, b.y - p.y) / PARTY_RADIUS * 0.5) : 0);
+    if (!b) return;
+    const room = this.currentRoom!;
+    this.partyMask.clear().fillStyle(0xffffff).fillRect(room.x, room.y, room.w, room.h);           // the lights stay inside the room
+    const beat = (Date.now() + this.serverTimeOffset) / DANCE_BEAT_MS, k = Math.floor(beat), pulse = 1 - (beat - k);
+    const drop = Date.now() < this.dropUntil, cols = [0xff3fa4, 0x3fd8ff, 0xb46bff, 0xffd23f];
+    for (let i = 0; i < 4; i++) {
+      const a = beat * Math.PI / 4 + i * Math.PI / 2, a1 = a - 0.16, a2 = a + 0.16, L = 460;
+      g.fillStyle(cols[(i + k) % 4], (drop ? 0.2 : 0.09) + pulse * 0.06);
+      g.fillTriangle(b.x, b.y - 30, b.x + Math.cos(a1) * L, b.y - 30 + Math.sin(a1) * L * 0.6, b.x + Math.cos(a2) * L, b.y - 30 + Math.sin(a2) * L * 0.6);
+    }
+    for (let i = 0; i < 6; i++) {                       // light spots sweeping the dance floor
+      const a = beat * 0.7 + i * 1.05, r = 90 + 60 * Math.sin(beat * 0.5 + i);
+      g.fillStyle(cols[(i + k) % 4], 0.16 + pulse * 0.1).fillEllipse(b.x + Math.cos(a) * r * 1.6, b.y + 120 + Math.sin(a) * r * 0.5, 70, 28);
+    }
+    if (drop && k % 2 === 0) { const cam = this.cameras.main; g.fillStyle(0xffffff, 0.08 * pulse).fillRect(cam.worldView.x, cam.worldView.y, cam.worldView.width, cam.worldView.height); }
   }
   private splashFx(x: number, y: number) {
     for (let i = 0; i < 7; i++) {
@@ -899,6 +937,7 @@ export class WorldScene extends Phaser.Scene {
     for (const n of this.npcs) n.ch.refresh(dtMs);
     this.mobLayer.update(dt, dtMs);
     this.drawFishing();
+    this.drawParty();
     this.carLayer.update(dt, this.carId, this.player);
     if (this.carRole === "passenger") { const c = this.carLayer.pos(this.carId); if (c) this.player.setPosition(c.x, c.y); }
     for (const [id, r] of this.remotes) { const hide = this.carLayer.inside.has(id); r.ch.setVisible(!hide); r.ch.label.setVisible(!hide && this.menu.settings.names); }
@@ -997,7 +1036,8 @@ export class WorldScene extends Phaser.Scene {
     const nearReg = armed && !!shopRoom && shopRoom.title !== BANK_ROOM && this.map.objects.some((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, shopRoom) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
-    const fishPrompt = this.fishLine ? (this.fishLine.bite ? "¡PICA! · E" : "Pescando… · E recoge el sedal") : atMarket ? (fishWares ? `E · Fish Market · vender ($${fishWares})` : "E · Fish Market · álbum de pesca") : null;
+    const booth = this.carRole ? null : boothNear(this.map, p.x, p.y, DJ_RANGE);
+    const fishPrompt = booth && !this.fishLine ? "E · DJ: ¡suelta el ritmo!" : this.fishLine ? (this.fishLine.bite ? "¡PICA! · E" : "Pescando… · E recoge el sedal") : atMarket ? (fishWares ? `E · Fish Market · vender ($${fishWares})` : "E · Fish Market · álbum de pesca") : null;
     const prompt = this.carRole ? null : fishPrompt ? fishPrompt : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : canFish ? "E · Pescar" : null;
     this.hud.setPrompt(prompt);
     // doors open by themselves: walking into a doorway takes you through (no E needed)
@@ -1010,6 +1050,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
+      else if (booth && !this.fishLine) this.net.send({ t: "dj", op: "drop" });
       else if (this.fishLine) this.net.send({ t: "fish", op: this.fishLine.bite ? "reel" : "stop" });
       else if (atMarket) this.fishAlbum.open();
       else if (nearVault && armed && !heistLeft) this.net.send({ t: "crime", op: "heist" });

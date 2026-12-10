@@ -3,6 +3,7 @@ import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
+import { DANCES, boothNear, DJ_COOLDOWN_MS } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
@@ -80,6 +81,8 @@ export class Player {
   gangId?: string;
   delivery: { x: number; y: number; label: string; until: number; started: number; minMs: number; reward: number } | null = null;
   cleanup = false;
+  /** dance move while standing still (index in DANCES) */
+  dance: number | undefined = undefined;
   lastCollect = 0;
   picking: {id:number;until:number} | null = null;
   lastEcon = 0;
@@ -88,7 +91,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now() }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -327,6 +330,8 @@ export class Game {
       case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : m.op === "surrender" ? this.heist.surrender(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
       case "fish": { if (this.econThrottle(p)) return; const op = m.op; return op === "cast" ? this.fishing.cast(p) : op === "reel" ? this.fishing.reel(p) : op === "sell" ? this.fishing.sell(p) : this.fishing.stop(p); }
+      case "dance": { const n = Number(m.move); p.dance = Number.isInteger(n) && n >= 0 && n < DANCES.length && !p.deadUntil && !this.cars.role(p) ? n : undefined; return; }
+      case "dj": return this.onDjDrop(p);
       case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
@@ -369,6 +374,7 @@ export class Game {
       p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq });
       return;
     }
+    if (Math.hypot(m.x - p.x, m.y - p.y) > 0.5) p.dance = undefined;          // walking stops the dance
     p.x = m.x; p.y = m.y;
     if (role === "driver") this.cars.follow(p);
     if(p.picking){const bag=this.pickups.get(p.picking.id);if(!bag || Math.hypot(bag.x-p.x,bag.y-p.y)>PICKUP_RANGE)this.cancelCollection(p);}
@@ -995,6 +1001,15 @@ export class Game {
     p.conn.send({ t: "notice", text: `Delivered! +$${d.reward}` });
   }
 
+  private djAt = new Map<string, number>();
+  /** at a DJ booth: drop the beat (lights flash and confetti for everybody around), once every DJ_COOLDOWN_MS per booth */
+  private onDjDrop(p: Player) {
+    const b = boothNear(this.map, p.x, p.y); if (!b || p.deadUntil) return;
+    const key = `${b.x},${b.y}`, now = Date.now();
+    if (now < (this.djAt.get(key) ?? 0)) return p.conn.send({ t: "notice", text: `La pista necesita respirar: espera ${Math.ceil(((this.djAt.get(key) ?? 0) - now) / 1000)} s.` });
+    this.djAt.set(key, now + DJ_COOLDOWN_MS);
+    this.broadcastNear(b.x, b.y, { t: "djdrop", x: b.x, y: b.y, by: p.name });
+  }
   private onEmote(p: Player, e: unknown) {
     const now = Date.now();
     if (!Number.isInteger(e) || (e as number) < 0 || (e as number) >= EMOTES.length || now - p.lastEmote < 700) return;

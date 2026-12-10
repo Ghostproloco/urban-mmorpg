@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-party", date: "10 Dec 2026", title: "Fiesta en el Neon Club", items: [
+    "¡A bailar! Abre los emotes (o pulsa B) y elige Saltar, Paso lateral, Giro o Groove. Todos bailan al mismo ritmo, así que podéis hacer coreografías juntos.",
+    "Dentro del Neon Club suena música y hay luces de colores. De noche se llena de gente bailando.",
+    "Ponte en la cabina del DJ y pulsa E para soltar el ritmo: confeti, destellos y luces a tope para todos.",
+  ] },
   { id: "2026-12-10-fishing", date: "10 Dec 2026", title: "¡A pescar!", items: [
     "Ponte en la orilla de la playa o en el muelle mirando al agua y pulsa E para lanzar la caña.",
     "Cuando el corcho se hunda y salga «¡PICA!», pulsa E rápido. Si te adelantas o tardas, el pez se escapa.",

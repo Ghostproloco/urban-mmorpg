@@ -299,6 +299,15 @@ export class GameAudio {
   carDoor() { if (this.play("car_door", .6)) return; this.tone(150, .09, .2, "square"); this.burst(.05, .14, 900); this.tone(90, .1, .12, "triangle", .06); }
   carCrash(distance = 0) { const v = Math.max(0, 1 - distance / 600); if (this.play("car_crash", v * .9)) return; this.burst(.3, .4 * v, 900); this.tone(70, .3, .28 * v, "triangle"); this.tone(1500, .08, .06 * v, "square", .02); }
   /** someone is knocked out: a short grunt and a falling 8-bit jingle (recorded, or synthesised if missing) */
+  private music?: HTMLAudioElement;
+  /** club music: call every frame with the wanted volume (0 = fade out and pause) */
+  musicTo(vol: number) {
+    if (!this.music) { if (vol <= 0) return; this.music = new Audio("assets/music/club_loop.mp3"); this.music.loop = true; this.music.volume = 0; }
+    const a = this.music, want = this.enabled && !document.hidden ? Math.max(0, Math.min(1, vol)) : 0;
+    a.volume = Math.max(0, Math.min(1, a.volume + (want - a.volume) * 0.06));
+    if (want === 0 && a.volume < 0.01) { if (!a.paused) a.pause(); }
+    else if (a.paused) a.play().catch(() => { /* needs a tap first */ });
+  }
   /** fishing: line out / it bites / landed (rare = extra fanfare) */
   fish(kind: "cast" | "bite" | "catch", rare = false) {
     if (kind === "cast") { if (!this.play("fish_cast", .5)) this.tone(660, .08, .05, "triangle"); return; }

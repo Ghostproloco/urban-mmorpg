@@ -1,6 +1,6 @@
 import type { MapData } from "@urban/shared";
 import { isTouchDevice } from "../device";
-import { CHAT_MAX } from "@urban/shared";
+import { DANCES, CHAT_MAX } from "@urban/shared";
 
 /** DOM-based HUD: health, money, zone, chat, prompt, minimap, connection status. */
 export class Hud {
@@ -28,6 +28,7 @@ export class Hud {
   onFocusChange: (typing: boolean) => void = () => {};
   onZoom: (delta: number) => void = () => {};
   onEmote: (e: number) => void = () => {};
+  onDance: (d: number) => void = () => {};
 
   constructor() {
     this.el.innerHTML = `
@@ -57,7 +58,7 @@ export class Hud {
           <input maxlength="${CHAT_MAX}" placeholder="Press Enter to chat" />
           <button class="send" aria-label="Send"></button>
         </div>
-        <div class="emote-picker">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<button data-e="${i}" title="${i + 1}"><img src="assets/ui/emote_${i}.png" alt="" /></button>`).join("")}</div>
+        <div class="emote-picker">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<button data-e="${i}" title="${i + 1}"><img src="assets/ui/emote_${i}.png" alt="" /></button>`).join("")}<div class="dance-row">${DANCES.map((n, i) => `<button data-d="${i}">${n}</button>`).join("")}</div></div>
       </div>`;
     this.el.querySelector(".hud-chat")!.addEventListener("click", () => this.setChatOpen(!this.chatEl.classList.contains("open")));
     this.el.querySelector(".hud-friends")!.addEventListener("click", () => this.onFriendsTab());
@@ -105,7 +106,8 @@ export class Hud {
     const picker = this.el.querySelector<HTMLDivElement>(".emote-picker")!;
     this.el.querySelector(".emote-btn")!.addEventListener("click", () => picker.classList.toggle("open"));
     picker.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => {
-      this.onEmote(Number(b.dataset.e)); picker.classList.remove("open");
+      if (b.dataset.d !== undefined) this.onDance(Number(b.dataset.d)); else this.onEmote(Number(b.dataset.e));
+      picker.classList.remove("open");
     }));
     this.el.querySelectorAll<HTMLButtonElement>(".chat-tabs button").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.tab === "friends") return this.onFriendsTab();
