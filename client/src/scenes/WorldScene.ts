@@ -110,6 +110,8 @@ export class WorldScene extends Phaser.Scene {
   private job: { x: number; y: number; until: number; reward: number; kind: "pizza" | "rescue"; label: string; marker: Phaser.GameObjects.Container } | null = null;
   /** lifeguard shift: end time and rescues so far (null = off duty) */
   private guard: { until: number; rescues: number } | null = null;
+  /** walk-through doors: armed again only once you've stepped out of every door area (no ping-pong after arriving) */
+  private doorArmed = false; private doorAt = 0;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -939,6 +941,13 @@ export class WorldScene extends Phaser.Scene {
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
     const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
+    // doors open by themselves: walking into a doorway takes you through (no E needed)
+    if (!door) this.doorArmed = true;
+    else if (this.doorArmed && !this.carRole && !this.dead && (p.anim === "walk" || p.anim === "run") && Date.now() > this.doorAt && this.net.online
+      && (/^(stairs|combat)_/.test(door.id) || p.dir === door.to.dir)) {          // walking INTO it (not just along the front of a building)
+      this.doorArmed = false; this.doorAt = Date.now() + 900;
+      this.net.send({ t: "door", id: door.id });
+    }
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });

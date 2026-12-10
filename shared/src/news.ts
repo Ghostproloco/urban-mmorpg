@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-doors", date: "10 Dec 2026", title: "Puertas automáticas", items: [
+    "Ya no hace falta pulsar E para entrar o salir: camina hacia la puerta (tiendas, casas, escaleras…) y pasas solo.",
+    "Si pasas de lado por delante de un edificio no entras; solo al ir hacia la puerta.",
+  ] },
   { id: "2026-12-10-lifeguard", date: "10 Dec 2026", title: "Nuevo trabajo: socorrista", items: [
     "Ve a la torre de socorrista de la playa y pulsa E para empezar un turno (solo de día, mientras la playa está abierta).",
     "Cuando un bañista grite «¡Socorro!», nada hasta él, cógelo y tráelo nadando a la arena: cobras por cada rescate.",

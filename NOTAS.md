@@ -737,3 +737,8 @@
 - Cada 15–30 s un vecino aparece en el agua (`Walkers.addSwimmer`, `help`) en puntos de mar cerca de la torre, lejos de barcos y boyas (`Lifeguard.sea`). El jugador tiene 45 s para llegar (48 px). Luego el bañista lo sigue (`towedBy`) y, al pisar arena fuera del agua, cobra $90–160 + 12 XP. Si no llega a tiempo, el bañista desaparece y no cobra.
 - Cliente: aviso «E · Trabajar de socorrista» / «Terminar turno», marcador con flotador rojo, HUD «Socorrista · m:ss · rescates N», el bañista grita «¡Socorro!» y se ve nadando (`MobLayer.water`). El mensaje `job` lleva `kind` («pizza» o «rescue») para no confundirlo con la entrega de pizza.
 - Probado: 5 tests nuevos, todos los tests, typecheck; navegador (con la hora adelantada solo para la prueba, ya revertido): torre → turno → llamada → nadar hasta él → volver a la arena → +$97, sin errores. NO probado: en iPhone (nadar con el joystick hasta el bañista) ni con varios socorristas a la vez.
+
+### Puertas automáticas (10 dic 2026)
+- `WorldScene`: al entrar andando o corriendo en el rectángulo de una puerta, se envía `{t:"door"}` solo (el servidor sigue validando igual). Para no rebotar, `doorArmed` solo se rearma cuando estás fuera de todas las puertas; además hay 900 ms de espera.
+- Solo cuenta si vas hacia la puerta: `p.dir === door.to.dir` (al entrar se mira al norte y al salir al sur), salvo en escaleras y la puerta de la Combat Zone. E sigue funcionando.
+- Probado en el navegador: subir hacia la Gun Shop → dentro; bajar → fuera; pasar de lado por la fachada → no entra. NO probado en iPhone con el joystick.
