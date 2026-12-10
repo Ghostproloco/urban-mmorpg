@@ -13,6 +13,7 @@ export * from "./upgrade";
 export * from "./mobs";
 export * from "./daytime";
 export * from "./lifeguard";
+export * from "./fishing";
 export * from "./fronts";
 export * from "./vehicles";
 export * from "./landscaping";

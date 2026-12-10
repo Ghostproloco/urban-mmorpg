@@ -742,3 +742,10 @@
 - `WorldScene`: al entrar andando o corriendo en el rectángulo de una puerta, se envía `{t:"door"}` solo (el servidor sigue validando igual). Para no rebotar, `doorArmed` solo se rearma cuando estás fuera de todas las puertas; además hay 900 ms de espera.
 - Solo cuenta si vas hacia la puerta: `p.dir === door.to.dir` (al entrar se mira al norte y al salir al sur), salvo en escaleras y la puerta de la Combat Zone. E sigue funcionando.
 - Probado en el navegador: subir hacia la Gun Shop → dentro; bajar → fuera; pasar de lado por la fachada → no entra. NO probado en iPhone con el joystick.
+
+### Pesca (10 dic 2026)
+- `shared/src/fishing.ts`: 12 capturas (`FISH`: basura, comunes… legendaria; algunas solo de día o de noche), `castPoint` (agua a 36 y 64 px delante y tierra bajo los pies), `rollFish(nightFactor)` y `fishMarket(map)` (frente del edificio «FISH MARKET»). Los peces son objetos de la mochila (`fish_<id>`, en `ITEMS`); el álbum es `fishdex_<id>` en el inventario (no ocupa hueco).
+- `server/src/fishing.ts` (`Game.fishing`): `{t:"fish",op:"cast"|"reel"|"stop"|"sell"}`. Picada a los 3–9 s y ventana de 0,6–1,2 s según rareza (+300 ms por latencia). Pulsar antes asusta al pez; tarde, se escapa; alejarse 24 px recoge el sedal. Con la mochila llena se devuelve al mar. Legendario: aviso a todo el servidor. El corcho va en el snapshot (`bob`) para que los demás vean tu caña.
+- Cliente: caña, sedal y corcho dibujados (`drawFishing`), «¡PICA! · E» grande con vibración, salpicadura, el pez sube sobre tu cabeza y aparece «¡NUEVO!» en el álbum. Fish Market: ventana `FishAlbum` (vender todo + álbum 12 especies). Sonidos ElevenLabs `fish_cast`, `fish_bite` y `fish_catch`.
+- Iconos provisionales: `tools/make_fish.py`. Prompt para el arte definitivo en ASSET_PROMPTS §32.
+- Probado: 6 tests nuevos; navegador: orilla → «E · Pescar» → «¡PICA!» → E → sardina en la mochila y el álbum → Fish Market «vender ($12)» → ventana del álbum. NO probado: en iPhone (botón E del móvil y la vibración), los sonidos escuchados, ni muchos pescando a la vez.

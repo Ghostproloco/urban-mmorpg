@@ -4,6 +4,7 @@ import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
 import { Lifeguard } from "./lifeguard";
+import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
@@ -116,6 +117,7 @@ export class Game {
   mobs = new MobWorld(this);
   walkers!: Walkers;
   lifeguard!: Lifeguard;
+  fishing!: Fishing;
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -176,7 +178,7 @@ export class Game {
   readonly social: Social;
 
   constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
-    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this); this.lifeguard = new Lifeguard(this);
+    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this); this.lifeguard = new Lifeguard(this); this.fishing = new Fishing(this);
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -218,7 +220,7 @@ export class Game {
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll(); this.cars.spawnNpc();
-    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); this.lifeguard.tick(); }, 100));
+    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); this.lifeguard.tick(); this.fishing.tick(); }, 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
     // a gang raid every 6-11 minutes while somebody is online
     this.nextRaid = Date.now() + 3 * 60_000;
@@ -271,7 +273,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     this.cancelCollection(p);
-    this.lifeguard.drop(id);
+    this.lifeguard.drop(id); this.fishing.lines.delete(id);
     this.cars.onLeave(p);
     this.players.delete(id);
     this.rcAdd("leave", `${p.name} left`);
@@ -324,6 +326,7 @@ export class Game {
       case "use": return this.onUse(p, m.item);
       case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : m.op === "surrender" ? this.heist.surrender(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
+      case "fish": { if (this.econThrottle(p)) return; const op = m.op; return op === "cast" ? this.fishing.cast(p) : op === "reel" ? this.fishing.reel(p) : op === "sell" ? this.fishing.sell(p) : this.fishing.stop(p); }
       case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
@@ -1592,7 +1595,7 @@ export class Game {
     const time = Date.now();
     const all = [...this.players.values()];
     for (const p of all) {
-      const near = all.filter((o) => (o === p || !o.invisible) && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
+      const near = all.filter((o) => (o === p || !o.invisible) && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => { const s = o.snap(), b = this.fishing.bobOf(o.id); if (b) s.bob = b; return s; });
       p.conn.send({ t: "snap", time, players: near });
       const mobs = this.mobs.snapFor(p);
       if (homeAreaAt(this.map, p.x, p.y) < 0) mobs.push(...this.walkers.snapFor(p.x, p.y));

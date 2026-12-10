@@ -4,7 +4,7 @@ import type { EngineVoice } from "@urban/shared";
 interface Engine { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; filter: BiquadFilterNode; gain: GainNode; wave: string }
 
 /** recorded effects (tools/make_sfx.py); every one is optional: a missing file just means the synthesised sound is used */
-const SAMPLES = ["player_death", "firework", "confetti_pop", "teleport", "heal_chime", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
+const SAMPLES = ["player_death", "firework", "confetti_pop", "teleport", "heal_chime", "fish_cast", "fish_bite", "fish_catch", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
   "shot_drum", "shot_hunter", "shot_plasma", "shot_laser", "shot_launcher", "shot_flamer", "shot_acid", "shot_tesla", "shot_grenadier", "shot_cryo",
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
@@ -299,6 +299,13 @@ export class GameAudio {
   carDoor() { if (this.play("car_door", .6)) return; this.tone(150, .09, .2, "square"); this.burst(.05, .14, 900); this.tone(90, .1, .12, "triangle", .06); }
   carCrash(distance = 0) { const v = Math.max(0, 1 - distance / 600); if (this.play("car_crash", v * .9)) return; this.burst(.3, .4 * v, 900); this.tone(70, .3, .28 * v, "triangle"); this.tone(1500, .08, .06 * v, "square", .02); }
   /** someone is knocked out: a short grunt and a falling 8-bit jingle (recorded, or synthesised if missing) */
+  /** fishing: line out / it bites / landed (rare = extra fanfare) */
+  fish(kind: "cast" | "bite" | "catch", rare = false) {
+    if (kind === "cast") { if (!this.play("fish_cast", .5)) this.tone(660, .08, .05, "triangle"); return; }
+    if (kind === "bite") { if (!this.play("fish_bite", .8)) { this.tone(880, .07, .09, "square"); this.tone(1175, .09, .09, "square", .08); } return; }
+    if (!this.play("fish_catch", .6)) for (const [i, f] of [523, 659, 784].entries()) this.tone(f, .14, .08, "sine", i * .07);
+    if (rare) for (const [i, f] of [784, 988, 1175, 1568].entries()) this.tone(f, .18, .07, "triangle", .25 + i * .09);
+  }
   death(distance = 0) {
     const v = Math.max(0, 1 - distance / 700);
     if (this.play("player_death", .75 * v)) return;

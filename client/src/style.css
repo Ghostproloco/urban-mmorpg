@@ -922,3 +922,14 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 #jailbar span { font-variant-numeric: tabular-nums; font-size: 14px; }
 #jailbar i { font-style: normal; font-weight: 600; opacity: .75; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #jailbar[hidden] { display: none; }
+/* Fish Market / fishing album */
+.fish-album section { width:min(620px,100%); background:#14283a; border-color:#7fb8e0; color:#e6f4ff; }
+.fish-album h2 { color:#a8dcff; }
+.fish-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; margin:12px 0; }
+.fish-card { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px; border-radius:8px; background:#1d3a52; border:2px solid #2f5674; text-align:center; font-size:12px; }
+.fish-card img { width:48px; height:48px; image-rendering:pixelated; }
+.fish-card small { color:#a9c4d8; font-size:10.5px; }
+.fish-card.unknown img { filter:brightness(0) opacity(.45); }
+.fish-card.r-rara { border-color:#5fb0ff; } .fish-card.r-épica { border-color:#c07bff; } .fish-card.r-legendaria { border-color:#ffc94a; box-shadow:0 0 10px #ffc94a88; }
+.fish-bite { position:fixed; left:50%; top:30%; transform:translate(-50%,-50%); z-index:60; font:900 34px Inter,system-ui,sans-serif; color:#fff; text-shadow:0 3px 0 #b3261e,0 0 18px #ff5b6e; pointer-events:none; animation:fishpop .35s ease-out; }
+@keyframes fishpop { from { transform:translate(-50%,-50%) scale(.4); } to { transform:translate(-50%,-50%) scale(1); } }

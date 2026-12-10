@@ -6,7 +6,7 @@ import {
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
-  dayTime, nightFactor, lifeguardTower, LIFEGUARD_RANGE,
+  dayTime, nightFactor, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -18,6 +18,7 @@ import { Hud } from "../ui/Hud";
 import { Menu, type Settings } from "../ui/Menu";
 import { GameAudio } from "../audio/GameAudio";
 import { Recycler } from "../ui/Recycler";
+import { FishAlbum } from "../ui/FishAlbum";
 import { ShopWindow } from "../ui/Shop";
 import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
@@ -34,7 +35,7 @@ import { isTouchDevice } from "../device";
 import { Net } from "../net/Net";
 import { session } from "../session";
 
-interface Remote { ch: Character; tx: number; ty: number; }
+interface Remote { ch: Character; tx: number; ty: number; bob?: [number, number, number] }
 
 
 /** who stands behind each counter: [head, body] */
@@ -112,6 +113,11 @@ export class WorldScene extends Phaser.Scene {
   private guard: { until: number; rescues: number } | null = null;
   /** walk-through doors: armed again only once you've stepped out of every door area (no ping-pong after arriving) */
   private doorArmed = false; private doorAt = 0;
+  /** fishing: my line (bobber position, biting since) and the layer that draws every rod/line/bobber */
+  private fishLine: { x: number; y: number; bite: number } | null = null;
+  private fishG!: Phaser.GameObjects.Graphics;
+  private fishAlbum!: FishAlbum;
+  private biteEl: HTMLElement | null = null;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -167,6 +173,10 @@ export class WorldScene extends Phaser.Scene {
     // hides everything outside the current interior room
     this.roomMask = this.add.graphics().setDepth(1_000_025).setVisible(false);
 
+    this.fishG = this.add.graphics().setDepth(1_000_005);
+    this.fishAlbum = new FishAlbum(); this.fishAlbum.inv = () => this.inv;
+    this.fishAlbum.onSell = () => this.net.send({ t: "fish", op: "sell" });
+    this.fishAlbum.onOpenChange = (open) => { this.controls.enabled = !open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen(); };
     this.recycler=new Recycler();this.recycler.count=()=>this.inv.trash_bag??0;
     this.recycler.onSell=()=>this.net.send({t:"selltrash"});
     this.recycler.onOpenChange=open=>{this.controls.enabled=!open && !this.menu.isOpen() && !this.shopWin.isOpen() && !this.panel.isOpen();};
@@ -691,7 +701,7 @@ export class WorldScene extends Phaser.Scene {
         this.menu.refresh(); break;
       }
       case "wallet": {
-        this.money = m.money; this.inv = m.inv; if (typeof m.kills === "number") this.kills = m.kills;
+        this.money = m.money; this.inv = m.inv; this.fishAlbum?.refresh(); if (typeof m.kills === "number") this.kills = m.kills;
         this.hud.setMoney(m.money);
         if (m.earned) this.audio.reward();
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
@@ -717,6 +727,29 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "job": if(m.target)this.audio.acceptJob();this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0, kind: m.kind ?? "pizza", label: m.target.label } : null); break;
+      case "fish": {
+        if (m.state === "wait") { this.fishLine = { x: m.x ?? 0, y: m.y ?? 0, bite: 0 }; this.audio.fish("cast"); }
+        else if (m.state === "bite" && this.fishLine) {
+          this.fishLine.bite = Date.now(); this.audio.fish("bite");
+          try { navigator.vibrate?.(120); } catch { /* not supported */ }
+          this.biteEl?.remove(); const el = document.createElement("div"); el.className = "fish-bite"; el.textContent = "¡PICA! · E"; document.body.append(el); this.biteEl = el;
+          setTimeout(() => { if (this.biteEl === el) { el.remove(); this.biteEl = null; } }, m.window ?? 900);
+          this.splashFx(this.fishLine.x, this.fishLine.y);
+        } else if (m.state === "none") { this.fishLine = null; this.biteEl?.remove(); this.biteEl = null; }
+        break;
+      }
+      case "fishcaught": {
+        const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch, f = FISH_BY_ID[m.fish];
+        if (!ch || !f) break;
+        const rare = f.price >= 90, mine = m.id === this.myId;
+        if (mine) this.audio.fish("catch", rare);
+        const icon = this.add.image(ch.x, ch.y - 40, `fish_${f.id}`).setDepth(1_000_031).setScale(rare ? 2 : 1.5);
+        this.tweens.add({ targets: icon, y: ch.y - 100, angle: { from: -20, to: 15 }, duration: 700, ease: "Back.easeOut" });
+        this.tweens.add({ targets: icon, alpha: 0, delay: 1500, duration: 500, onComplete: () => icon.destroy() });
+        this.floatText(ch.x, ch.y - 120, `${f.name}${m.first && mine ? " · ¡NUEVO!" : ""}`, rare ? "#ffd54a" : "#bfe9ff");
+        if (f.rarity === "legendaria") this.fireworksFx(ch.x, ch.y - 40, 5, 0);
+        break;
+      }
       case "lifeguard": this.guard = m.on ? { until: m.until ?? 0, rescues: m.rescues ?? 0 } : null; if (!m.on) this.hud.setJob(null); break;
       case "look": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
@@ -816,13 +849,34 @@ export class WorldScene extends Phaser.Scene {
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
-    r.ch.reloading = !!p.reloading;
+    r.ch.reloading = !!p.reloading; r.bob = p.bob;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     r.ch.setSwimming(this.world.isWater(r.ch.x, r.ch.y));
     if (r.ch.look.head !== p.look.head || r.ch.look.body !== p.look.body || r.ch.look.hat !== p.look.hat) r.ch.setLook(p.look);
   }
 
+  /** rods, lines and bobbers (mine and everybody's around) */
+  private drawFishing() {
+    const g = this.fishG.clear(), t = Date.now();
+    const one = (ch: Character, bx: number, by: number, biting: boolean) => {
+      const v = ({ north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] } as Record<string, number[]>)[ch.dir] ?? [0, 1];
+      const hx = ch.x + v[0] * 8, hy = ch.y - 24, tx = hx + v[0] * 26, ty = hy - 18 + v[1] * 10;
+      g.lineStyle(4, 0x6b4426, 1).lineBetween(hx, hy, tx, ty);                         // rod
+      const dip = biting ? 3 + Math.sin(t / 40) * 2 : Math.sin(t / 380) * 1.5;
+      g.lineStyle(1.6, 0xffffff, .85).lineBetween(tx, ty, bx, by + dip - 3);                  // line
+      g.fillStyle(0xffffff, 1).fillCircle(bx, by + dip - 4, 5).fillStyle(0xe5383b, 1).fillCircle(bx, by + dip - 1, 5);
+      g.lineStyle(1, 0xffffff, biting ? .7 : .25).strokeEllipse(bx, by + 2, 22 + (t / 25) % 14, 8);
+    };
+    if (this.fishLine) one(this.player, this.fishLine.x, this.fishLine.y, !!this.fishLine.bite);
+    for (const r of this.remotes.values()) if (r.bob) one(r.ch, r.bob[0], r.bob[1], !!r.bob[2]);
+  }
+  private splashFx(x: number, y: number) {
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (Math.random() - .5) * 1.8, d = this.add.circle(x, y - 2, 2 + Math.random() * 2, 0xdff6ff, .9).setDepth(1_000_006);
+      this.tweens.add({ targets: d, x: x + Math.cos(a) * 18, y: y + Math.sin(a) * 18, alpha: 0, duration: 380, ease: "Quad.easeOut", onComplete: () => d.destroy() });
+    }
+  }
   private hitFx(x: number, y: number, dmg: number) {
     const t = this.add.text(x, y, `-${dmg}`, { fontFamily: "Inter, system-ui", fontStyle: "bold", fontSize: "14px", color: "#ff5a5a", stroke: "#000", strokeThickness: 3, resolution: 3 })
       .setOrigin(0.5).setDepth(1_000_030);
@@ -844,6 +898,7 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const n of this.npcs) n.ch.refresh(dtMs);
     this.mobLayer.update(dt, dtMs);
+    this.drawFishing();
     this.carLayer.update(dt, this.carId, this.player);
     if (this.carRole === "passenger") { const c = this.carLayer.pos(this.carId); if (c) this.player.setPosition(c.x, c.y); }
     for (const [id, r] of this.remotes) { const hide = this.carLayer.inside.has(id); r.ch.setVisible(!hide); r.ch.label.setVisible(!hide && this.menu.settings.names); }
@@ -921,6 +976,9 @@ export class WorldScene extends Phaser.Scene {
     // interactions, in priority order: pizza delivery > door > trash > shop counter
     const gate=this.gates.nearest(p.x,p.y);
     const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
+    const market = fishMarket(this.map), atMarket = !!market && !this.currentRoom && Math.hypot(market.x - p.x, market.y - p.y) < FISH_MARKET_RANGE;
+    const canFish = !this.fishLine && !this.carRole && !this.currentRoom && !!castPoint((x, y) => this.world.isWater(x, y), p.x, p.y, p.dir);
+    const fishWares = FISH.reduce((s, f) => s + (this.inv[fishItem(f.id)] ?? 0) * f.price, 0);
     const tower = lifeguardTower(this.map), atTower = !!tower && !this.currentRoom && Math.hypot(tower.x - p.x, tower.y - p.y) < LIFEGUARD_RANGE;
     const deliver = this.job?.kind === "pizza" && Math.hypot(this.job.x - p.x, this.job.y - p.y) < DELIVERY_RANGE ? this.job : null;
     let pick: { data: Pickup } | null = null;
@@ -939,7 +997,8 @@ export class WorldScene extends Phaser.Scene {
     const nearReg = armed && !!shopRoom && shopRoom.title !== BANK_ROOM && this.map.objects.some((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, shopRoom) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
-    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const fishPrompt = this.fishLine ? (this.fishLine.bite ? "¡PICA! · E" : "Pescando… · E recoge el sedal") : atMarket ? (fishWares ? `E · Fish Market · vender ($${fishWares})` : "E · Fish Market · álbum de pesca") : null;
+    const prompt = this.carRole ? null : fishPrompt ? fishPrompt : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : canFish ? "E · Pescar" : null;
     this.hud.setPrompt(prompt);
     // doors open by themselves: walking into a doorway takes you through (no E needed)
     if (!door) this.doorArmed = true;
@@ -951,6 +1010,8 @@ export class WorldScene extends Phaser.Scene {
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
       if (this.carRole) this.net.send({ t: "car", op: "exit" });
+      else if (this.fishLine) this.net.send({ t: "fish", op: this.fishLine.bite ? "reel" : "stop" });
+      else if (atMarket) this.fishAlbum.open();
       else if (nearVault && armed && !heistLeft) this.net.send({ t: "crime", op: "heist" });
       else if (nearReg && !shop) this.net.send({ t: "crime", op: "rob" });
       else if (mugId !== null && !door && !shop) this.net.send({ t: "crime", op: "mug", id: mugId });
@@ -971,6 +1032,7 @@ export class WorldScene extends Phaser.Scene {
         else this.hud.addChat("", "Shops need a connection to the server.", true);
       } else if (nearCar) this.net.send({ t: "car", op: "enter" });
       else if (bench) this.sitting = !this.sitting;
+      else if (canFish) this.net.send({ t: "fish", op: "cast" });
     }
     this.updateJobHud();
     if (this.decor.active && !this.insideHome()) this.decor.toggle(false);        // left the house: stop decorating

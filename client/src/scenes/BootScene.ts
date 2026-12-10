@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { CAR_MODELS, FRONTS, HAT_FRAME, HATS, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
+import { CAR_MODELS, FISH, FRONTS, HAT_FRAME, HATS, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -79,6 +79,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image("nocturna_can", "assets/weapons/nocturna_can.png"); this.load.image("nocturna_bat", "assets/weapons/nocturna_badge.png");
     this.load.image("fx_nocturna_bite_shot", "assets/weapons/nocturna_bite_shot.png");
     this.load.image("item_icon_pizza", "assets/world/objects/item_pizza.png");
+    for (const f of FISH) this.load.image(`fish_${f.id}`, `assets/ui/fish/${f.id}.png`);
     for (let i = 0; i < 8; i++) this.load.image(`ui_emote_${i}`, `assets/ui/emote_${i}.png`);
     this.load.once("complete", () => {
       const grenade=this.add.graphics();

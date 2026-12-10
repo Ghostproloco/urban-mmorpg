@@ -576,3 +576,11 @@ Ahora son dibujos hechos por código (`tools/make_stairs.py`); con esta hoja se 
 ```
 [STYLE BLOCK] Transparent background, 4 objects with 32px gaps, top-down 3/4 view for interiors: (1) wooden staircase going UP toward the back wall, 2 tiles wide x 3 tiles tall (96x144 px), steps getting lighter and slightly narrower toward the top, dark wooden side stringers and a banister on the right; (2) the same in white marble with a gold handrail; (3) an opening in the floor with stairs going DOWN into darkness, 2x2 tiles, metal railing on left, right and back sides; (4) the same opening with a wooden railing. No text, nothing copied from existing games.
 ```
+
+---
+# 32 · Peces y capturas → `raw/fish.png`
+Ahora son iconos provisionales hechos por código (`tools/make_fish.py`, 32×32 en `client/public/assets/ui/fish/`).
+```
+Original 2D pixel-art game icon sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, vivid but natural colours. Transparent background. 12 icons in a 4x3 grid, each icon centred in its own 128x128 cell with empty space around it, every creature seen from the side facing LEFT: (1) old brown leather boot with seaweed, (2) rusty dented drink can with no text or logo, (3) small silver-blue sardine, (4) green-striped mackerel, (5) silver gilt-head sea bream with a gold band over the eyes, (6) grey sea bass, (7) pale pink squid, (8) red octopus with curled tentacles, (9) yellow round pufferfish with little spikes, (10) purple stingray seen from above with a long tail, (11) blue swordfish with a long bill, (12) legendary golden leviathan fish, glowing, with fancy fins and sparkles. No text, no logos, nothing copied from existing games.
+```
+Cuando la tengas, súbela como `raw/fish.png` y dime «integra los peces».

@@ -44,6 +44,7 @@ export type ClientMsg =
   | { t: "crime"; op: "mug" | "heist" | "rob" | "surrender"; id?: number }
   | { t: "job"; shop: string }
   | { t: "lifeguard"; op: "start" | "stop" }
+  | { t: "fish"; op: "cast" | "reel" | "stop" | "sell" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
   | { t: "mapload"; map: MapData }
@@ -63,6 +64,8 @@ export interface GangInfo { name: string; tag: string; rank: "leader" | "officer
 export interface SnapPlayer {
   id: string; name: string; x: number; y: number; dir: Dir; anim: Anim; hp: number; look: Appearance;
   burnUntil?: number; tag?: string; weapon?: string; back?: string; reloading?: boolean; scale?: number; carry?: "pizza" | "trashpick";
+  /** fishing bobber [x, y, biting 0/1] */
+  bob?: [number, number, number];
 }
 
 /** Remote Control (admin window): one row per connected player and one line of the activity log */
@@ -118,6 +121,10 @@ export type ServerMsg =
   | { t: "job"; target: { x: number; y: number; label: string } | null; until?: number; reward?: number; kind?: "pizza" | "rescue" }
   /** lifeguard shift on/off (until = end of shift, rescues so far) */
   | { t: "lifeguard"; on: boolean; until?: number; rescues?: number }
+  /** your fishing line: waiting (bobber at x,y), it bites (reel within `window` ms) or pulled in */
+  | { t: "fish"; state: "wait" | "bite" | "none"; x?: number; y?: number; window?: number }
+  /** somebody nearby landed a fish (first = new in their album) */
+  | { t: "fishcaught"; id: string; fish: string; first: boolean }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }

@@ -3,6 +3,12 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-fishing", date: "10 Dec 2026", title: "¡A pescar!", items: [
+    "Ponte en la orilla de la playa o en el muelle mirando al agua y pulsa E para lanzar la caña.",
+    "Cuando el corcho se hunda y salga «¡PICA!», pulsa E rápido. Si te adelantas o tardas, el pez se escapa.",
+    "Hay 12 capturas: sardinas, pulpos, mantarrayas (solo de noche), peces globo (solo de día)… y un Leviatán dorado legendario que se anuncia a toda la ciudad.",
+    "Vende el pescado en el Fish Market (zona del puerto) y completa tu álbum de pesca.",
+  ] },
   { id: "2026-12-10-doors", date: "10 Dec 2026", title: "Puertas automáticas", items: [
     "Ya no hace falta pulsar E para entrar o salir: camina hacia la puerta (tiendas, casas, escaleras…) y pasas solo.",
     "Si pasas de lado por delante de un edificio no entras; solo al ir hacia la puerta.",
