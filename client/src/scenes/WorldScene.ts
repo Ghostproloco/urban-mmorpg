@@ -25,6 +25,7 @@ import { Editor } from "../ui/Editor";
 import { AdminPanel } from "../ui/AdminPanel";
 import { RemotePanel } from "../ui/RemotePanel";
 import { Showcases } from "../world/Showcases";
+import { Treasures } from "../world/Treasures";
 import { MobLayer } from "../char/MobLayer";
 import { CarLayer } from "../char/CarLayer";
 import { DecorPanel } from "../ui/DecorPanel";
@@ -108,6 +109,7 @@ export class WorldScene extends Phaser.Scene {
   private lastInviteFrom = "";
   private money = 0;
   private inv: Record<string, number> = {};
+  private treasures?: Treasures;
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
   private job: { x: number; y: number; until: number; reward: number; kind: "pizza" | "rescue"; label: string; marker: Phaser.GameObjects.Container } | null = null;
   /** lifeguard shift: end time and rescues so far (null = off duty) */
@@ -276,6 +278,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.leaderboardUrl = `${session.httpUrl}/api/leaderboard`;
     this.shopWin = new ShopWindow();
     this.showcases = new Showcases(this, this.map);
+    this.treasures = new Treasures(this);
     this.showcases.onPick = (id) => {
       const shop = this.map.shops?.find((s) => s.kind === "armory");
       if (!shop || this.shopWin.isOpen()) return;
@@ -472,6 +475,7 @@ export class WorldScene extends Phaser.Scene {
         document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now(); Character.clock = this.serverTimeOffset;
         this.applySelf(m.you);
+        this.treasures?.place(m.treasures ?? []); this.treasures?.sync(this.inv);
         if (this.admin && !this.adminPanel) {
           this.adminPanel = new AdminPanel(document.getElementById("hud")!);
           this.adminPanel.run = (cmd) => this.net.send({ t: "chat", text: cmd });
@@ -734,7 +738,7 @@ export class WorldScene extends Phaser.Scene {
         this.menu.refresh(); break;
       }
       case "wallet": {
-        this.money = m.money; this.inv = m.inv; this.fishAlbum?.refresh(); if (typeof m.kills === "number") this.kills = m.kills;
+        this.money = m.money; this.inv = m.inv; this.fishAlbum?.refresh(); this.treasures?.sync(this.inv); if (typeof m.kills === "number") this.kills = m.kills;
         this.hud.setMoney(m.money);
         if (m.earned) this.audio.reward();
         if (m.earned) this.floatText(this.player.x, this.player.y - 70, `+$${m.earned}`, "#7dff9a");
@@ -781,6 +785,15 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: icon, alpha: 0, delay: 1500, duration: 500, onComplete: () => icon.destroy() });
         this.floatText(ch.x, ch.y - 120, `${f.name}${m.first && mine ? " · ¡NUEVO!" : ""}`, rare ? "#ffd54a" : "#bfe9ff");
         if (f.rarity === "legendaria") this.fireworksFx(ch.x, ch.y - 40, 5, 0);
+        break;
+      }
+      case "treasure": {
+        this.treasures?.open(m.i); this.audio.reward();
+        const of = this.treasures?.count ?? 20;
+        this.floatText(m.x, m.y - 50, `¡Tesoro! ${m.found}/${of} · +$${m.reward}`, "#ffe27a");
+        this.hud.addChat("", m.medal ? `¡Has encontrado los ${m.found} tesoros! Medalla de Explorador y +$${m.reward}.`
+          : `Tesoro escondido ${m.found}/${of}: +$${m.reward}.${m.found % 5 === 0 ? ` ¡Bonus por llevar ${m.found}!` : ""}`, true);
+        if (m.medal) { this.cameras.main.flash(300, 255, 226, 122); this.confettiFx(m.x, m.y - 40, 0); }
         break;
       }
       case "djdrop": {
@@ -989,6 +1002,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.miniDirty && Date.now() > this.miniDirty) { this.miniDirty = 0; this.hud.buildMinimap(this.map, this.renderer_.paletteColors, 101); }
       return;
     }
+    this.treasures?.update(Date.now());
+    if (this.net.online && !this.dead) { const ti = this.treasures?.touching(p.x, p.y); if (ti != null) this.net.send({ t: "treasure", i: ti }); }
     const v = this.controls.vector();
     let anim: Anim = "idle";
     let dir = p.dir;

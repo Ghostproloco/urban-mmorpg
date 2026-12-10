@@ -771,3 +771,10 @@
 - «Guardar»: en iPhone abre el menú de compartir (Guardar imagen, WhatsApp…); en ordenador descarga el PNG.
 - Icono provisional por código: `tools/make_camera_icon.py` (prompt en `ASSET_PROMPTS.md` §34).
 - Probado: navegador (app del móvil y tecla P, foto con marco, descarga del PNG, cerrar devuelve los controles). NO probado: compartir en iPhone real ni el sonido escuchado.
+
+### Tesoros escondidos (10 dic 2026)
+- `shared/src/treasure.ts`: 20 cofres junto a árboles, cajas, contenedores… repartidos en una rejilla 4×5 sobre la ciudad (mín. 600 px entre ellos), calculados con semilla fija a partir del mapa. Fuera de salas, casas de jugadores, cárcel y zona de combate.
+- El servidor manda la lista en `welcome.treasures` (su mapa es el que cuenta: al arrancar recoloca árboles y el cliente calculaba otros sitios).
+- Al pisar uno, el cliente manda `{t:"treasure",i}`; el servidor comprueba distancia (44 px) y que no lo tengas: +$150 y 15 XP, bonus +$600 cada 5, y con los 20: +$5000 y medalla **Explorador** (`inv.medal_explorer`, sale como título en el perfil y se anuncia a todos). Guardado en `inv.treasure_<n>` (no ocupa hueco).
+- Cliente `client/src/world/Treasures.ts`: cofre (provisional, `tools/make_treasure.py`, prompt en `ASSET_PROMPTS.md` §35), destello cada 2,6 s que se ve por encima de las hojas, al abrir salto, rayo de luz y monedas.
+- Probado: 3 tests (`tests/treasure.test.ts`), navegador: cofre visible junto a un árbol, al pasar por encima +$150 y mensaje «Tesoro escondido 1/20». NO probado: encontrar los 20 a mano en el navegador (sí en el test), iPhone.

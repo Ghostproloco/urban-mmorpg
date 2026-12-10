@@ -599,3 +599,10 @@ Ahora es un dibujo provisional (`tools/make_camera_icon.py`).
 ```
 Flat game UI icon, same style as a set of chunky cartoon app icons with a thick dark navy outline and soft shading: a compact photo camera seen from the front, light grey body, big blue lens with a white shine, small yellow flash and a red shutter button. Centered, 256x256, transparent background, no text, no brand or logo.
 ```
+
+---
+# 35 · Cofre del tesoro → `raw/treasure_chest.png`
+Ahora es un dibujo provisional (`tools/make_treasure.py`, 40×36).
+```
+Original 2D pixel-art game object, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background. A small closed wooden treasure chest with gold bands and a gold lock, slightly dusty, about 40x36 px drawn inside a 128x128 canvas, plus a second frame of the same chest open with gold coins and a soft glow inside. No text, no logos, nothing copied from existing games.
+```

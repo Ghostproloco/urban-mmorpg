@@ -48,6 +48,7 @@ export type ClientMsg =
   /** start a dance move (index in DANCES) or stop (-1) */
   | { t: "dance"; move: number }
   | { t: "dj"; op: "drop" }
+  | { t: "treasure"; i: number }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
   | { t: "mapload"; map: MapData }
@@ -90,7 +91,7 @@ export type ServerMsg =
   | { t: "rcplayers"; list: RcPlayer[]; bans: { name: string; mins: number }[]; stats: { players: number; upMin: number; ramMb: number; mobs: number; cars: number } }
   | { t: "trade"; ev: "incoming" | "sent" | "done" | "gone"; id: number; fromName?: string; toName?: string; give?: string; askWeapon?: string; askMoney?: number; serial?: number; reason?: string }
   | { t: "rclog"; entries: RcLogEntry[]; add?: boolean }
-  | { t: "welcome"; you: PlayerState; serverTime: number }
+  | { t: "welcome"; you: PlayerState; serverTime: number; /** hidden chest spots (treasure.ts) */ treasures?: { x: number; y: number }[] }
   | { t: "profile"; profile: PlayerProfile }
   | { t: "mobs"; list: MobSnap[] }
   | { t: "cars"; list: CarSnap[] }
@@ -134,6 +135,7 @@ export type ServerMsg =
   | { t: "fishcaught"; id: string; fish: string; first: boolean }
   /** a DJ dropped the beat at the booth (x, y) */
   | { t: "djdrop"; x: number; y: number; by: string }
+  | { t: "treasure"; i: number; x: number; y: number; found: number; reward: number; medal?: boolean }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }

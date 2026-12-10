@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-treasure", date: "10 Dec 2026", title: "Tesoros escondidos", items: [
+    "Hay 20 cofres escondidos por toda la ciudad, junto a árboles, cajas y contenedores. Busca un destello dorado.",
+    "Pasa por encima para abrirlo: +$150, y un bonus cada 5 que encuentres.",
+    "Encuentra los 20 y ganas $5000 y la medalla de Explorador en tu perfil.",
+  ] },
   { id: "2026-12-10-selfie", date: "10 Dec 2026", title: "Selfies", items: [
     "Nueva app Selfie en el móvil (o tecla P): sonríe, flash y foto con el marco de Urban City, tu nombre, el sitio y la fecha.",
     "Pulsa Guardar para guardarla en tus fotos o mandarla por WhatsApp.",

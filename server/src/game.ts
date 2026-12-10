@@ -4,6 +4,7 @@ import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
 import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS } from "@urban/shared";
+import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TREASURE_RANGE, TREASURE_REWARD, TREASURE_XP, treasureKey, treasureSpots, treasuresFound } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
@@ -263,7 +264,7 @@ export class Game {
     if (p.look.hat && !p.inv[`hat_${p.look.hat}`]) p.look = { head: p.look.head, body: p.look.body };
     this.players.set(p.id, p);
     this.rcAdd("join", `${p.name} entered${p.userId ? "" : " (guest)"}`);
-    p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now() });
+    p.conn.send({ t: "welcome", you: p.state(), serverTime: Date.now(), treasures: treasureSpots(this.map, this.meta) });
     this.cars.seat(p);
     p.conn.send({ t: "wallet", money: p.money, inv: p.inv });
     this.arsenal(p);
@@ -335,6 +336,7 @@ export class Game {
       case "fish": { if (this.econThrottle(p)) return; const op = m.op; return op === "cast" ? this.fishing.cast(p) : op === "reel" ? this.fishing.reel(p) : op === "sell" ? this.fishing.sell(p) : this.fishing.stop(p); }
       case "dance": { const n = Number(m.move); p.dance = Number.isInteger(n) && n >= 0 && n < DANCES.length && !p.deadUntil && !this.cars.role(p) ? n : undefined; return; }
       case "dj": return this.onDjDrop(p);
+      case "treasure": return this.onTreasure(p, m.i);
       case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
@@ -1012,6 +1014,19 @@ export class Game {
 
   private djAt = new Map<string, number>();
   /** at a DJ booth: drop the beat (lights flash and confetti for everybody around), once every DJ_COOLDOWN_MS per booth */
+  /** open a hidden chest: you must be standing on it, each one only once per account */
+  private onTreasure(p: Player, i: unknown) {
+    if (this.econThrottle(p) || !Number.isInteger(i) || p.deadUntil) return;
+    const n = i as number, spot = treasureSpots(this.map, this.meta)[n];
+    if (!spot || p.inv[treasureKey(n)] || Math.hypot(spot.x - p.x, spot.y - p.y) > TREASURE_RANGE) return;
+    p.inv[treasureKey(n)] = 1;
+    const found = treasuresFound(p.inv), all = found >= TREASURE_COUNT;
+    const reward = TREASURE_REWARD + (found % 5 === 0 ? TREASURE_BONUS : 0) + (all ? TREASURE_ALL_REWARD : 0);
+    if (all) p.inv[EXPLORER_MEDAL] = 1;
+    p.money += reward; this.wallet(p, reward); this.addXp(p, TREASURE_XP); this.save(p);
+    p.conn.send({ t: "treasure", i: n, x: spot.x, y: spot.y, found, reward, medal: all || undefined });
+    if (all) this.broadcast({ t: "notice", text: `${p.name} ha encontrado los ${TREASURE_COUNT} tesoros escondidos y gana la medalla de Explorador.` });
+  }
   private onDjDrop(p: Player) {
     const b = boothNear(this.map, p.x, p.y); if (!b || p.deadUntil) return;
     const key = `${b.x},${b.y}`, now = Date.now();
@@ -1035,7 +1050,7 @@ export class Game {
       const registered = target.userId ? await this.store.userById(target.userId) : null;
       if (!this.players.has(viewer.id) || !this.players.has(target.id)) return;
       viewer.conn.send({ t: "profile", profile: {
-        id: target.id, name: target.name, look: target.look, tag: target.tag, online: true, admin: target.admin, title: target.inv.title_manager ? "Manager" : undefined,
+        id: target.id, name: target.name, look: target.look, tag: target.tag, online: true, admin: target.admin, title: target.inv.title_manager ? "Manager" : target.inv[EXPLORER_MEDAL] ? "Explorador" : undefined,
         kills: target.kills, deaths: target.deaths, playSeconds: target.timePlayed(),
         level: levelOfInv(target.inv), joined: registered?.created ?? target.joined, guest: !target.userId, status: target.status, npcKills: target.npcKills,
         hp: target.hp, maxHp: MAX_HP, weapon: target.equipped,
