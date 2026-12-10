@@ -730,3 +730,10 @@
 - Snapshot: van en el mensaje `mobs` con `k:"walker"` y `sit`. Cliente (`MobLayer`): sin nombre ni barra de vida, aparecen con fundido y usan la animación `sit`.
 - Bancos: el destino es un punto libre delante del banco (el banco es sólido) y al levantarse vuelven a ese punto.
 - Probado: 4 tests nuevos (`tests/walkers.test.ts`), typecheck, navegador: plaza y playa (vecinos paseando y sentados en la arena), un vecino sentado en un banco de la calle, sin errores. NO probado: en iPhone, el rendimiento del servidor con muchos jugadores, ni un día completo en tiempo real.
+
+### Trabajo de socorrista (10 dic 2026)
+- `shared/src/lifeguard.ts` (constantes y `lifeguardTower`: el objeto `bch_lifeguard` de la playa) y `server/src/lifeguard.ts` (`Game.lifeguard`).
+- Turno: junto a la torre (90 px) → E → `{t:"lifeguard",op:"start"}`. Solo con la playa abierta (`walkerShare("beach") > 0.08`, es decir, de día). Dura 4 min; termina al pulsar E otra vez en la torre, al morir, al alejarse más de 2600 px de la torre o al cerrar la playa. Cancela la pizza y la recogida de basura; la pizza se rechaza durante el turno.
+- Cada 15–30 s un vecino aparece en el agua (`Walkers.addSwimmer`, `help`) en puntos de mar cerca de la torre, lejos de barcos y boyas (`Lifeguard.sea`). El jugador tiene 45 s para llegar (48 px). Luego el bañista lo sigue (`towedBy`) y, al pisar arena fuera del agua, cobra $90–160 + 12 XP. Si no llega a tiempo, el bañista desaparece y no cobra.
+- Cliente: aviso «E · Trabajar de socorrista» / «Terminar turno», marcador con flotador rojo, HUD «Socorrista · m:ss · rescates N», el bañista grita «¡Socorro!» y se ve nadando (`MobLayer.water`). El mensaje `job` lleva `kind` («pizza» o «rescue») para no confundirlo con la entrega de pizza.
+- Probado: 5 tests nuevos, todos los tests, typecheck; navegador (con la hora adelantada solo para la prueba, ya revertido): torre → turno → llamada → nadar hasta él → volver a la arena → +$97, sin errores. NO probado: en iPhone (nadar con el joystick hasta el bañista) ni con varios socorristas a la vez.

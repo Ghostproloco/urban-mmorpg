@@ -6,7 +6,7 @@ import {
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
-  dayTime, nightFactor,
+  dayTime, nightFactor, lifeguardTower, LIFEGUARD_RANGE,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -107,7 +107,9 @@ export class WorldScene extends Phaser.Scene {
   private money = 0;
   private inv: Record<string, number> = {};
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
-  private job: { x: number; y: number; until: number; reward: number; marker: Phaser.GameObjects.Container } | null = null;
+  private job: { x: number; y: number; until: number; reward: number; kind: "pizza" | "rescue"; label: string; marker: Phaser.GameObjects.Container } | null = null;
+  /** lifeguard shift: end time and rescues so far (null = off duty) */
+  private guard: { until: number; rescues: number } | null = null;
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
@@ -203,6 +205,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onChat = () => { this.hud.setChannel("pm"); this.hud.setChatOpen(true); };
     this.menu.onProfile = () => { if (this.myId) this.net.send({ t: "profile", id: this.myId }); };   // the PROFILE button is gone: phone app or tap yourself
     this.mobLayer = new MobLayer(this, this.chars);
+    this.mobLayer.water = (x, y) => this.world.isWater(x, y);
     this.carLayer = new CarLayer(this);
     this.carLayer.onCrash = (_id, x, y) => this.audio.carCrash(Math.hypot(x - this.player.x, y - this.player.y));
     this.decor = new DecorPanel(this.meta);
@@ -711,7 +714,8 @@ export class WorldScene extends Phaser.Scene {
         if (p) { this.tweens.add({ targets: p.img, y: p.img.y - 24, alpha: 0, duration: 250, onComplete: () => p.img.destroy() }); this.pickups.delete(m.id); }
         break;
       }
-      case "job": if(m.target)this.audio.acceptJob();this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0 } : null); break;
+      case "job": if(m.target)this.audio.acceptJob();this.setJob(m.target ? { x: m.target.x, y: m.target.y, until: m.until ?? 0, reward: m.reward ?? 0, kind: m.kind ?? "pizza", label: m.target.label } : null); break;
+      case "lifeguard": this.guard = m.on ? { until: m.until ?? 0, rescues: m.rescues ?? 0 } : null; if (!m.on) this.hud.setJob(null); break;
       case "look": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
         ch?.setLook(m.look);
@@ -915,7 +919,8 @@ export class WorldScene extends Phaser.Scene {
     // interactions, in priority order: pizza delivery > door > trash > shop counter
     const gate=this.gates.nearest(p.x,p.y);
     const door = this.map.doors.find((d) => pointInRect(p.x, p.y, d.rect));
-    const deliver = this.job && Math.hypot(this.job.x - p.x, this.job.y - p.y) < DELIVERY_RANGE ? this.job : null;
+    const tower = lifeguardTower(this.map), atTower = !!tower && !this.currentRoom && Math.hypot(tower.x - p.x, tower.y - p.y) < LIFEGUARD_RANGE;
+    const deliver = this.job?.kind === "pizza" && Math.hypot(this.job.x - p.x, this.job.y - p.y) < DELIVERY_RANGE ? this.job : null;
     let pick: { data: Pickup } | null = null;
     for (const it of this.pickups.values()) if (Math.hypot(it.data.x - p.x, it.data.y - p.y) < PICKUP_RANGE) { pick = it; break; }
     const shop = this.map.shops?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < SHOP_RANGE) ?? null;
@@ -932,7 +937,7 @@ export class WorldScene extends Phaser.Scene {
     const nearReg = armed && !!shopRoom && shopRoom.title !== BANK_ROOM && this.map.objects.some((o) => REGISTER_TYPES.includes(o.type) && pointInRect(o.x, o.y, shopRoom) && Math.hypot(o.x - p.x, o.y - p.y) < SHOP_ROB_RANGE);
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
-    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
+    const prompt = this.carRole ? null : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : null;
     this.hud.setPrompt(prompt);
     for (const [i, a] of (["ability", "ability2", "ability3", "ability4"] as const).entries()) if (this.controls.consume(a)) this.pressAbility(i);
     if (this.controls.consume("interact") && !this.dead) {
@@ -942,6 +947,7 @@ export class WorldScene extends Phaser.Scene {
       else if (mugId !== null && !door && !shop) this.net.send({ t: "crime", op: "mug", id: mugId });
       else if (atDepot) { this.npcs.find(n=>n.ch.playerName==="Milo")?.ch.say("Hello! Ready to recycle your collection?");this.recycler.open(); }
       else if (deliver) this.net.send({ t: "deliver" });
+      else if (atTower) this.net.send({ t: "lifeguard", op: this.guard ? "stop" : "start" });
       else if(gate)this.net.send({t:"gate",id:gate.id});
       else if (door) {
         if (this.net.online) this.net.send({ t: "door", id: door.id });
@@ -999,29 +1005,33 @@ export class WorldScene extends Phaser.Scene {
     this.pickups.set(it.id, { data: it, img });
   }
 
-  private setJob(j: { x: number; y: number; until: number; reward: number } | null) {
+  private setJob(j: { x: number; y: number; until: number; reward: number; kind: "pizza" | "rescue"; label: string } | null) {
     this.job?.marker.destroy();
     this.job = null;
     this.hud.jobTarget = null;
-    this.player.carry=j?"pizza":undefined;
+    this.player.carry = j?.kind === "pizza" ? "pizza" : undefined;
     if (!j) { this.hud.setJob(null); return; }
-    const ring = this.add.ellipse(0, 0, 54, 20, 0xffd166, 0.25).setStrokeStyle(2, 0xffd166);
-    const pin = this.add.image(0, -70, "item_icon_pizza").setScale(0.9);
+    const rescue = j.kind === "rescue";
+    const ring = this.add.ellipse(0, 0, 54, 20, rescue ? 0xff5b6e : 0xffd166, 0.25).setStrokeStyle(2, rescue ? 0xff5b6e : 0xffd166);
+    const pin = rescue && this.textures.exists("obj_bch_lifebuoy") ? this.add.image(0, -70, "obj_bch_lifebuoy").setScale(0.5) : this.add.image(0, -70, "item_icon_pizza").setScale(0.9);
     const marker = this.add.container(j.x, j.y, [ring, pin]).setDepth(j.y + 1);
     this.tweens.add({ targets: pin, y: -82, yoyo: true, repeat: -1, duration: 500, ease: "Sine.InOut" });
     this.tweens.add({ targets: ring, scale: 1.25, alpha: 0.5, yoyo: true, repeat: -1, duration: 600 });
     this.job = { ...j, marker };
     this.hud.jobTarget = { x: j.x, y: j.y };
-    this.hud.addChat("", `Pizza delivery: take it to the house marked on your minimap. Reward $${j.reward}.`, true);
+    if (!rescue) this.hud.addChat("", `Pizza delivery: take it to the house marked on your minimap. Reward $${j.reward}.`, true);
   }
 
   private updateJobHud() {
-    if (!this.job) return;
+    if (!this.job) {
+      if (this.guard) { const s = Math.max(0, Math.ceil((this.guard.until - (Date.now() + this.serverTimeOffset)) / 1000)); this.hud.setJob(`Socorrista  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  rescates ${this.guard.rescues}`); }
+      return;
+    }
     const left = Math.max(0, this.job.until - (Date.now() + this.serverTimeOffset));
     const s = Math.ceil(left / 1000);
     const dist = Math.round(Math.hypot(this.job.x - this.player.x, this.job.y - this.player.y) / this.map.tile);
-    this.hud.setJob(`Pizza delivery  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  ${dist} m  ·  $${this.job.reward}`);
-    if (left <= 0) { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
+    this.hud.setJob(`${this.job.kind === "rescue" ? this.job.label : "Pizza delivery"}  ·  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}  ·  ${dist} m  ·  $${this.job.reward}`);
+    if (left <= 0 && this.job.kind === "pizza") { this.setJob(null); this.hud.addChat("", "Too late! The pizza got cold.", true); }
   }
 
   // ---------------------------------------------------------------- Eclipse / Riel effects

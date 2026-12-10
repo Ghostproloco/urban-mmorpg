@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-lifeguard", date: "10 Dec 2026", title: "Nuevo trabajo: socorrista", items: [
+    "Ve a la torre de socorrista de la playa y pulsa E para empezar un turno (solo de día, mientras la playa está abierta).",
+    "Cuando un bañista grite «¡Socorro!», nada hasta él, cógelo y tráelo nadando a la arena: cobras por cada rescate.",
+    "Si tardas demasiado, vuelve solo a la orilla y no cobras. Pulsa E en la torre para terminar el turno.",
+  ] },
   { id: "2026-12-10-walkers", date: "10 Dec 2026", title: "Vecinos por la ciudad", items: [
     "Ahora hay vecinos paseando por las aceras y la plaza: de día hay mucha gente y de noche quedan pocos.",
     "Se sientan en los bancos, toman el sol en la playa por el día y de noche se van de fiesta a Nightlife.",

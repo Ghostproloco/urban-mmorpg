@@ -3,11 +3,13 @@ import Phaser from "phaser";
 import { MOB_KINDS, WALKER_KIND, type MobSnap } from "@urban/shared";
 import { Character, type CharMeta } from "./Character";
 
-interface View { sit?: boolean; kind: string; ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
+interface View { sit?: boolean; help?: boolean; shout?: number; kind: string; ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
 
 export class MobLayer {
   private views = new Map<number, View>();
   private stamp = 0;
+  /** set by the scene: is (x, y) open water? (swimmers show the water ripple) */
+  water: (x: number, y: number) => boolean = () => false;
   constructor(private scene: Phaser.Scene, private meta: CharMeta) {}
 
   apply(list: MobSnap[],serverOffset=0) {
@@ -22,7 +24,7 @@ export class MobLayer {
         if (walker) { ch.label.setVisible(false); ch.setAlpha(0); this.scene.tweens.add({ targets: ch, alpha: 1, duration: 600 }); }
         this.views.set(s.id, v);
       }
-      v.sit = s.sit;
+      v.sit = s.sit; v.help = s.help;
       v.ch.burning=(s.burnUntil??0)>Date.now()+serverOffset;
       if (s.atk !== v.atk) { v.atk = s.atk; v.ch.playAttack("punch"); }
       v.tx = s.x; v.ty = s.y; v.hp = s.hp; v.maxHp = s.maxHp; v.mv = s.mv; v.dir = s.dir; v.seen = this.stamp;
@@ -48,6 +50,11 @@ export class MobLayer {
       if (Math.hypot(v.tx - v.ch.x, v.ty - v.ch.y) > 240) v.ch.setPosition(v.tx, v.ty);
       else v.ch.setPosition(v.ch.x + (v.tx - v.ch.x) * k, v.ch.y + (v.ty - v.ch.y) * k);
       v.ch.setState_(v.dir, v.sit ? "sit" : v.mv ? "walk" : "idle");
+      if (v.kind === "walker") {
+        v.ch.setSwimming(this.water(v.ch.x, v.ch.y));
+        const now = this.scene.time.now;
+        if (v.help && now >= (v.shout ?? 0)) { v.shout = now + 2600; v.ch.say("¡Socorro!"); }
+      }
       v.ch.refresh(dtMs);
       if (v.kind === "walker") { v.bar.clear(); continue; }       // neighbours: no health bar
       const w = 34, y = v.ch.label.y + 3, x = v.ch.x - w / 2, f = Math.max(0, v.hp / v.maxHp);

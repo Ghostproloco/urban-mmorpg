@@ -3,6 +3,7 @@ import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
+import { Lifeguard } from "./lifeguard";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
@@ -114,6 +115,7 @@ export class Game {
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
   walkers!: Walkers;
+  lifeguard!: Lifeguard;
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -174,7 +176,7 @@ export class Game {
   readonly social: Social;
 
   constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
-    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this);
+    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this); this.lifeguard = new Lifeguard(this);
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -216,7 +218,7 @@ export class Game {
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll(); this.cars.spawnNpc();
-    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); }, 100));
+    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); this.lifeguard.tick(); }, 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
     // a gang raid every 6-11 minutes while somebody is online
     this.nextRaid = Date.now() + 3 * 60_000;
@@ -269,6 +271,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     this.cancelCollection(p);
+    this.lifeguard.drop(id);
     this.cars.onLeave(p);
     this.players.delete(id);
     this.rcAdd("leave", `${p.name} left`);
@@ -321,6 +324,7 @@ export class Game {
       case "use": return this.onUse(p, m.item);
       case "crime": return p.conn.send({ t: "notice", text: m.op === "heist" ? this.heist.start(p) : m.op === "rob" ? this.heist.robShop(p) : m.op === "surrender" ? this.heist.surrender(p) : this.mobs.mug(p, typeof m.id === "number" ? m.id : undefined) });
       case "job": return this.onJob(p, m.shop);
+      case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
       case "edit": return this.onEdit(p, m.ops);
       case "friend": case "pm": case "gang": case "gchat":
@@ -775,6 +779,11 @@ export class Game {
     this.timers.push(timer);
   }
 
+  /** starting another job (lifeguard): drop the pizza and the trash round */
+  stopOtherJobs(p: Player) {
+    if (p.delivery) { p.delivery = null; p.conn.send({ t: "job", target: null }); }
+    this.cancelCollection(p); p.cleanup = false;
+  }
   private cancelCollection(p:Player){
     if(!p.picking)return;
     this.reservedTrash.delete(p.picking.id);p.picking=null;
@@ -861,6 +870,7 @@ export class Game {
     const shop = this.nearShop(p, shopId);
     if (!shop || shop.kind !== "food" || p.deadUntil) return;
     if (p.delivery && p.delivery.until > Date.now()) return p.conn.send({ t: "notice", text: "Finish your current delivery first." });
+    if (this.lifeguard.shifts.has(p.id)) return p.conn.send({ t: "notice", text: "Termina antes tu turno de socorrista (en la torre de la playa)." });
     const homes = this.map.doors.filter((d) => d.id.startsWith("door_") && (d.label === "House" || d.label === "Apartments"));
     const cands = homes.filter((d) => Math.hypot(d.rect.x - p.x, d.rect.y - p.y) > 600);
     const d = (cands.length ? cands : homes)[Math.floor(Math.random() * (cands.length || homes.length))];

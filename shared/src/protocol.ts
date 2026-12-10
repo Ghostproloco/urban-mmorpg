@@ -43,6 +43,7 @@ export type ClientMsg =
   | { t: "use"; item: string }
   | { t: "crime"; op: "mug" | "heist" | "rob" | "surrender"; id?: number }
   | { t: "job"; shop: string }
+  | { t: "lifeguard"; op: "start" | "stop" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
   | { t: "mapload"; map: MapData }
@@ -114,7 +115,9 @@ export type ServerMsg =
   | { t: "pickups"; items: Pickup[] }
   | { t: "pickup_gone"; id: number; by: string }
   | { t: "pickup_new"; item: Pickup }
-  | { t: "job"; target: { x: number; y: number; label: string } | null; until?: number; reward?: number }
+  | { t: "job"; target: { x: number; y: number; label: string } | null; until?: number; reward?: number; kind?: "pizza" | "rescue" }
+  /** lifeguard shift on/off (until = end of shift, rescues so far) */
+  | { t: "lifeguard"; on: boolean; until?: number; rescues?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
   | { t: "reload"; reason: string }

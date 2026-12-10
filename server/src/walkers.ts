@@ -7,7 +7,9 @@ import type { Game } from "./game";
 interface Spot { x: number; y: number }
 interface Walker {
   id: number; role: WalkerRole; x: number; y: number; dir: Dir; mv: boolean; sit: boolean;
-  tx?: number; ty?: number; bench?: number; waitUntil: number; stuck: number; head: string; body: string;
+  tx?: number; ty?: number; bench?: number;
+  /** lifeguard job: shouting for help in the water / being towed to the beach by this player id */
+  help?: boolean; towedBy?: string; waitUntil: number; stuck: number; head: string; body: string;
 }
 
 const CELL = 384;
@@ -77,7 +79,7 @@ export class Walkers {
     for (const role of Object.keys(WALKERS) as WalkerRole[]) {
       const grid = this.spots[role]; if (!grid.all.length) continue;
       const want = Math.round(WALKERS[role] * walkerShare(role, t));
-      const mine = [...this.list.values()].filter((w) => w.role === role);
+      const mine = [...this.list.values()].filter((w) => w.role === role && !w.help && !w.towedBy);
       if (mine.length < want) {
         for (let k = 0, made = 0; k < 30 && made < Math.min(4, want - mine.length); k++) {
           const s = pickOf(grid.all);
@@ -98,6 +100,17 @@ export class Walkers {
       waitUntil: now + rand(0, 3000), stuck: 0, head: pickOf(look.head), body: pickOf(bodies.length ? bodies : look.body) };
     this.list.set(w.id, w);
   }
+  /** a bather in trouble out in the water (lifeguard job) */
+  addSwimmer(x: number, y: number, now = Date.now()) {
+    this.spawn("beach", { x, y }, now);
+    const w = this.list.get(this.seq - 1)!;
+    w.help = true; w.dir = "north"; return w;
+  }
+  /** back on the beach after a rescue (or giving up): sits down to recover */
+  landSwimmer(w: Walker, now = Date.now()) {
+    w.help = false; w.towedBy = undefined; w.tx = w.ty = undefined; w.sit = true; w.dir = "south"; w.waitUntil = now + rand(8000, 15000);
+  }
+  drop(id: number) { const w = this.list.get(id); if (w) this.remove(w); }
   private remove(w: Walker) { if (w.bench !== undefined) this.benchUsed.delete(w.bench); this.list.delete(w.id); }
 
   private chooseTarget(w: Walker, now: number) {
@@ -122,6 +135,7 @@ export class Walkers {
   tick(dt: number, now = Date.now()) {
     if (now >= this.nextCensus) { this.nextCensus = now + 2000; this.census(now); }
     for (const w of this.list.values()) {
+      if (w.help || w.towedBy) continue;                 // the lifeguard job moves them
       if (now < w.waitUntil) { w.mv = false; continue; }
       if (w.sit) { w.sit = false; if (w.bench !== undefined) { const b = this.benches[w.bench]; w.x = b.ax; w.y = b.ay; this.benchUsed.delete(w.bench); w.bench = undefined; } }
       if (w.tx === undefined || w.ty === undefined) { this.chooseTarget(w, now); if (w.tx === undefined) continue; }
@@ -148,7 +162,7 @@ export class Walkers {
     const out: MobSnap[] = [];
     for (const w of this.list.values()) {
       if (Math.abs(w.x - px) > VIEW_RADIUS || Math.abs(w.y - py) > VIEW_RADIUS) continue;
-      out.push({ id: w.id, k: "walker", x: Math.round(w.x), y: Math.round(w.y), dir: w.dir, hp: 1, maxHp: 1, head: w.head, body: w.body, atk: 0, mv: w.mv, sit: w.sit || undefined });
+      out.push({ id: w.id, k: "walker", x: Math.round(w.x), y: Math.round(w.y), dir: w.dir, hp: 1, maxHp: 1, head: w.head, body: w.body, atk: 0, mv: w.mv, sit: w.sit || undefined, help: w.help || undefined });
     }
     return out;
   }
