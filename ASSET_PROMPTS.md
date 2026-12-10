@@ -569,3 +569,10 @@ STYLE: original modern-city pixel art for a top-down 2D online RPG, drawn on a s
 ```
 
 **Orden recomendado:** 30.1 primero (el suelo cambia el aspecto de todo), después 30.2, 30.3 y 30.4. Súbelas a `raw/` con el nombre indicado y dime «integra la hoja 30.X». Si salen borrosas, añade: `Crisp pixel art only, every art pixel is an exact square block of identical colour.`
+
+---
+# 31 · Escaleras interiores → `raw/stairs_v2.png`
+Ahora son dibujos hechos por código (`tools/make_stairs.py`); con esta hoja se sustituyen.
+```
+[STYLE BLOCK] Transparent background, 4 objects with 32px gaps, top-down 3/4 view for interiors: (1) wooden staircase going UP toward the back wall, 2 tiles wide x 3 tiles tall (96x144 px), steps getting lighter and slightly narrower toward the top, dark wooden side stringers and a banister on the right; (2) the same in white marble with a gold handrail; (3) an opening in the floor with stairs going DOWN into darkness, 2x2 tiles, metal railing on left, right and back sides; (4) the same opening with a wooden railing. No text, nothing copied from existing games.
+```

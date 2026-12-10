@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-stairs", date: "10 Dec 2026", title: "Escaleras: primera planta", items: [
+    "Los Apartamentos, la Tienda de ropa, el Restaurante, el Banco, el Hospital y el Neon Club tienen escaleras: ponte encima y pulsa E para subir a la primera planta.",
+    "Arriba hay dormitorios, más ropa, una terraza, oficinas, habitaciones de hospital y una zona VIP. Para bajar, pulsa E junto a la barandilla.",
+  ] },
   { id: "2026-12-10-playstore", date: "10 Dec 2026", title: "Tu cuenta, tus datos", items: [
     "Ya puedes borrar tu cuenta y todos tus datos desde el teléfono: Cuenta → Borrar mi cuenta (te pedirá tu nombre para confirmar).",
     "Nueva política de privacidad (en Acerca de): no hay anuncios, no se venden datos y no hay compras con dinero real.",

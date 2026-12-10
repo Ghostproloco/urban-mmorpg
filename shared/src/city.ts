@@ -10,6 +10,7 @@ import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
 import { ensureHalls } from "./halls";
 import { ensureJail } from "./jail";
+import { ensureUpperFloors } from "./floors";
 import { refreshHallArt, refreshBaseFronts } from "./hallart";
 
 const T = 48;
@@ -710,5 +711,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   refreshBaseFronts(map, meta); // the outside of the gang bases
   ensureBaseSiege(map, meta);
   ensureJail(map, meta);        // closed cell for players an admin jails or bans
+  ensureUpperFloors(map, meta); // stairs up to a first floor in some buildings
   return map;
 }

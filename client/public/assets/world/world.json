@@ -4042,6 +4042,18 @@
     61,
     10
    ]
+  },
+  "stairs_up": {
+   "file": "objects/stairs_up.png",
+   "w": 96,
+   "h": 132,
+   "kind": "decal"
+  },
+  "stairs_down": {
+   "file": "objects/stairs_down.png",
+   "w": 96,
+   "h": 100,
+   "kind": "decal"
   }
  },
  "building": {

@@ -23,6 +23,7 @@ export * from "./combat";
 export * from "./safehouses";
 export * from "./halls";
 export * from "./jail";
+export * from "./floors";
 export * from "./hallart";
 
 export * from "./siege";

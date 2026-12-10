@@ -4,6 +4,7 @@ import { WEAPONS, plotAt, yardAt, homeAreaAt, yardEntry, houseLayout, houseType,
 import { hashPassword, verifyPassword } from "../server/src/auth";
 import { Game, Player, filterChat } from "../server/src/game";
 import { FileStore } from "../server/src/store";
+import { CollisionWorld } from "../shared/src/collision";
 
 afterEach(()=>vi.useRealTimers());
 
@@ -1705,5 +1706,21 @@ describe("delete my account", () => {
     const p = new Player("g", "Guest1", { head: "default", body: "default" }, c, 500, 500, null); game.join(p);
     await game.deleteAccount(p, "Guest1");
     expect(c.got.some((m) => m.t === "notice" && /invitado/.test(m.text))).toBe(true);
+  });
+});
+
+describe("upper floors", () => {
+  it("six kinds of building have stairs up to a first floor and back down, all landing on free floor", () => {
+    const ups = map.doors.filter((d) => d.id.startsWith("stairs_up_"));
+    expect(ups.length).toBeGreaterThanOrEqual(6);
+    const world = new CollisionWorld(map, meta);
+    const roomAt = (x: number, y: number) => map.rooms!.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+    for (const u of ups) {
+      const down = map.doors.find((d) => d.id === u.id.replace("stairs_up_", "stairs_down_"))!;
+      expect(down).toBeTruthy();
+      expect(roomAt(u.to.x, u.to.y)).toBe(roomAt(down.rect.x + 1, down.rect.y + 1));        // you arrive next to the way back
+      expect(roomAt(down.to.x, down.to.y)).toBe(roomAt(u.rect.x + 1, u.rect.y + 1));
+      expect(world.playerBlocked(u.to.x, u.to.y)).toBe(false); expect(world.playerBlocked(down.to.x, down.to.y)).toBe(false);
+    }
   });
 });
