@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-ride", date: "10 Dec 2026", title: "Monopatín y bici", items: [
+    "Nuevo puesto Wheels & Boards en el Skatepark: monopatín y bici.",
+    "Úsalos desde la mochila para montarte: vas mucho más rápido que corriendo. Vuelve a usarlo para bajarte.",
+    "Dentro de los edificios y en el agua se va a pie.",
+  ] },
   { id: "2026-12-10-treasure", date: "10 Dec 2026", title: "Tesoros escondidos", items: [
     "Hay 20 cofres escondidos por toda la ciudad, junto a árboles, cajas y contenedores. Busca un destello dorado.",
     "Pasa por encima para abrirlo: +$150, y un bonus cada 5 que encuentres.",

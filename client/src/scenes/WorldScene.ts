@@ -2,7 +2,7 @@ import { cameraFlash, framePhoto, showSelfie } from "../ui/Selfie";
 import { logoutFirebase } from "../net/firebaseAuth";
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
-import {
+import { RIDE_BY_ID, inRoom,
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
@@ -43,7 +43,7 @@ interface Remote { ch: Character; tx: number; ty: number; bob?: [number, number,
 /** who stands behind each counter: [head, body] */
 const SHOP_LOOKS: Record<string, [string, string]> = {
   clothes: ["bob_pink", "skater"], cafe: ["glam_blonde", "chef"], food: ["big_beard", "vendor"], hats: ["blue_hair", "skater"], weapons: ["scarred_veteran", "guard"],
-  pharmacy: ["office_woman", "doctor"], pets: ["blue_hair", "vendor"], pk: ["punk", "firefighter"], cars: ["latino_slick", "office"], armory: ["grey_beard", "guard"], bait: ["old_man", "builder"],
+  pharmacy: ["office_woman", "doctor"], pets: ["blue_hair", "vendor"], rides: ["punk", "skater"], pk: ["punk", "firefighter"], cars: ["latino_slick", "office"], armory: ["grey_beard", "guard"], bait: ["old_man", "builder"],
 };
 
 export class WorldScene extends Phaser.Scene {
@@ -885,7 +885,7 @@ export class WorldScene extends Phaser.Scene {
 
   private syncSelf(p: SnapPlayer) {
     this.player.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
-    this.player.carry=p.carry; this.player.setPet(p.pet);
+    this.player.carry=p.carry; this.player.setPet(p.pet); this.player.ride = p.ride;
     this.player.hp = p.hp;
     if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
   }
@@ -902,7 +902,7 @@ export class WorldScene extends Phaser.Scene {
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
-    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance; r.ch.setPet(p.pet);
+    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance; r.ch.setPet(p.pet); r.ch.ride = p.ride;
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     r.ch.setSwimming(this.world.isWater(r.ch.x, r.ch.y));
@@ -969,6 +969,7 @@ export class WorldScene extends Phaser.Scene {
       const k = Math.min(1, dt * 12);
       if (Math.hypot(r.tx - r.ch.x, r.ty - r.ch.y) > 240) r.ch.setPosition(r.tx, r.ty);
       else r.ch.setPosition(r.ch.x + (r.tx - r.ch.x) * k, r.ch.y + (r.ty - r.ch.y) * k);
+      r.ch.rideOn = !inRoom(this.map, r.ch.x, r.ch.y);
       r.ch.refresh(dtMs);
     }
     for (const n of this.npcs) n.ch.refresh(dtMs);
@@ -1003,6 +1004,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.treasures?.update(Date.now());
+    p.rideOn = !this.carRole && !this.currentRoom;
     if (this.net.online && !this.dead) { const ti = this.treasures?.touching(p.x, p.y); if (ti != null) this.net.send({ t: "treasure", i: ti }); }
     const v = this.controls.vector();
     let anim: Anim = "idle";
@@ -1017,12 +1019,14 @@ export class WorldScene extends Phaser.Scene {
         this.sitting = false;
         const run = this.controls.running();
         const swim = !this.carRole && this.world.isWater(p.x, p.y);
-        const speed = (planted ? this.plantF : 1) * (this.carRole === "driver" ? this.carSpeed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1)) * (Date.now() < this.slowUntil ? 0.55 : 1);
+        const ride = !this.carRole && !swim && !this.currentRoom && this.player.ride ? RIDE_BY_ID[this.player.ride] : undefined;
+        if (ride) this.player.dance = undefined;
+        const speed = (planted ? this.plantF : 1) * (this.carRole === "driver" ? this.carSpeed : ride ? RUN_SPEED * ride.speed * runSpeed(this.inv) * this.adminPowers.speed : (run && !swim ? RUN_SPEED : WALK_SPEED) * (swim ? SWIM_SPEED : 1) * runSpeed(this.inv) * this.adminPowers.speed * (this.adminPowers.noclip ? 1.3 : 1)) * (Date.now() < this.slowUntil ? 0.55 : 1);
         const next = this.admin && this.adminPowers.noclip
           ? { x: Phaser.Math.Clamp(p.x + v.x*speed*dt, 1, this.map.width*this.map.tile-1), y: Phaser.Math.Clamp(p.y+v.y*speed*dt,1,this.map.height*this.map.tile-1) }
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
         if (!(this.carRole === "driver" && this.world.isWater(next.x, next.y))) p.setPosition(next.x, next.y);   // cars stay out of the sea
-        anim = run && !swim ? "run" : "walk";
+        anim = ride ? "idle" : run && !swim ? "run" : "walk";                              // on wheels you glide
         // pick the facing from the dominant axis; keep current facing on exact diagonals
         if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
         else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";

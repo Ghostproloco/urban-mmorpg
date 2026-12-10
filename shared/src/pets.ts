@@ -16,15 +16,19 @@ export const PET_FRAME = 48;
 
 /** a stall with a pet seller in Sunset Park (idempotent: generated map and maps saved by admins) */
 export function ensurePetShop(map: MapData, meta: WorldMeta): boolean {
-  if (map.shops?.some((s) => s.id === PET_SHOP_ID)) return false;
-  const park = map.zones.find((z) => z.name === "Sunset Park");
-  if (!park || !meta.objects.market_stall) return false;
+  return placeStall(map, meta, { zone: "Sunset Park", object: "market_stall", id: PET_SHOP_ID, kind: "pets", title: "Pet Corner", label: "PET CORNER" });
+}
+
+/** puts a street stall with a seller as near the middle of a district as fits (stall, seller behind, customers in front) */
+export function placeStall(map: MapData, meta: WorldMeta, o: { zone: string; object: string; id: string; kind: NonNullable<MapData["shops"]>[number]["kind"]; title: string; label: string }): boolean {
+  if (map.shops?.some((s) => s.id === o.id)) return false;
+  const park = map.zones.find((z) => z.name === o.zone);
+  if (!park || !meta.objects[o.object]) return false;
   const world = new CollisionWorld(map, meta), T = map.tile;
   const free = (x: number, y: number) => !world.playerBlocked(x, y);
   const cx = park.x + park.w / 2, cy = park.y + park.h / 2;
   let best: { x: number; y: number } | null = null, bd = Infinity;
   for (let y = park.y + T * 2; y < park.y + park.h - T * 3; y += T / 2) for (let x = park.x + T * 2; x < park.x + park.w - T * 2; x += T / 2) {
-    // stall footprint, the seller behind it and room for customers in front
     let ok = true;
     for (let dx = -72; dx <= 72 && ok; dx += 24) for (let dy = -60; dy <= 70 && ok; dy += 20) ok = free(x + dx, y + dy);
     if (!ok) continue;
@@ -32,9 +36,9 @@ export function ensurePetShop(map: MapData, meta: WorldMeta): boolean {
     if (d < bd) { bd = d; best = { x, y }; }
   }
   if (!best) return false;
-  map.objects.push({ type: "market_stall", x: Math.round(best.x), y: Math.round(best.y) });
+  map.objects.push({ type: o.object, x: Math.round(best.x), y: Math.round(best.y) });
   map.shops ??= [];
-  map.shops.push({ id: PET_SHOP_ID, kind: "pets", x: Math.round(best.x), y: Math.round(best.y + 34), title: "Pet Corner", npc: { x: Math.round(best.x), y: Math.round(best.y - 30) } });
-  map.labels.push({ x: Math.round(best.x), y: Math.round(best.y - 120), text: "PET CORNER" });
+  map.shops.push({ id: o.id, kind: o.kind, x: Math.round(best.x), y: Math.round(best.y + 34), title: o.title, npc: { x: Math.round(best.x), y: Math.round(best.y - 30) } });
+  map.labels.push({ x: Math.round(best.x), y: Math.round(best.y - 120), text: o.label });
   return true;
 }

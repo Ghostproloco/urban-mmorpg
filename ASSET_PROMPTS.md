@@ -606,3 +606,10 @@ Ahora es un dibujo provisional (`tools/make_treasure.py`, 40×36).
 ```
 Original 2D pixel-art game object, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background. A small closed wooden treasure chest with gold bands and a gold lock, slightly dusty, about 40x36 px drawn inside a 128x128 canvas, plus a second frame of the same chest open with gold coins and a soft glow inside. No text, no logos, nothing copied from existing games.
 ```
+
+---
+# 36 · Monopatín y bici → `raw/rides.png`
+Ahora son dibujos provisionales (`tools/make_rides.py`).
+```
+Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) red skateboard with yellow wheels seen from the side, about 60 px long, (2) the same skateboard seen from the front/back (narrow, vertical), (3) blue city bike seen from the side, about 72 px long, wheels touching the bottom of the drawing, saddle and handlebar, no rider, (4) the same bike seen from the front (narrow: front wheel, handlebar, lamp). No text, no logos, nothing copied from existing games.
+```

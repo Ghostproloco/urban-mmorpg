@@ -2,6 +2,7 @@
 // The server is the only one that changes money or inventory; the client only displays.
 import { FISH } from "./fishing";
 import { PETS } from "./pets";
+import { RIDES } from "./ride";
 
 export interface ItemDef {
   id: string;
@@ -24,9 +25,12 @@ export const ITEMS: Record<string, ItemDef> = {
   // pets (shared/src/pets.ts): use from the bag to have it follow you (use again to send it home)
   ...Object.fromEntries(PETS.map((p) => [`pet_${p.id}`, { id: `pet_${p.id}`, name: p.name, icon: `pets/${p.id}_icon.png`, price: p.price,
     desc: "Mascota. Úsala desde la mochila para que te siga; vuelve a usarla para dejarla en casa." }])),
+  // skateboard and bike (shared/src/ride.ts): use from the bag to get on / off
+  ...Object.fromEntries(RIDES.map((r) => [`ride_${r.id}`, { id: `ride_${r.id}`, name: r.name, icon: `rides/${r.id}_icon.png`, price: r.price,
+    desc: `Úsalo desde la mochila para montarte (${Math.round(r.speed * 100 - 100)} % más rápido que correr). No vale dentro de edificios.` }])),
 };
 
-export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk" | "pets";
+export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk" | "pets" | "rides";
 
 export const SHOP_STOCK: Record<ShopKind, string[]> = {
   cafe: ["coffee", "energy"],
@@ -40,6 +44,7 @@ export const SHOP_STOCK: Record<ShopKind, string[]> = {
   hats: [],
   pk: [],
   pets: PETS.map((p) => `pet_${p.id}`),
+  rides: RIDES.map((r) => `ride_${r.id}`),
 };
 
 // ---- hats (drawn over the head; see tools/build_hats.py) ----

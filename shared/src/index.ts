@@ -33,3 +33,4 @@ export * from "./hallart";
 
 export * from "./siege";
 export * from "./treasure";
+export * from "./ride";

@@ -778,3 +778,11 @@
 - Al pisar uno, el cliente manda `{t:"treasure",i}`; el servidor comprueba distancia (44 px) y que no lo tengas: +$150 y 15 XP, bonus +$600 cada 5, y con los 20: +$5000 y medalla **Explorador** (`inv.medal_explorer`, sale como título en el perfil y se anuncia a todos). Guardado en `inv.treasure_<n>` (no ocupa hueco).
 - Cliente `client/src/world/Treasures.ts`: cofre (provisional, `tools/make_treasure.py`, prompt en `ASSET_PROMPTS.md` §35), destello cada 2,6 s que se ve por encima de las hojas, al abrir salto, rayo de luz y monedas.
 - Probado: 3 tests (`tests/treasure.test.ts`), navegador: cofre visible junto a un árbol, al pasar por encima +$150 y mensaje «Tesoro escondido 1/20». NO probado: encontrar los 20 a mano en el navegador (sí en el test), iPhone.
+
+### Monopatín y bici (10 dic 2026)
+- `shared/src/ride.ts`: Monopatín ($800, 1,4× la velocidad de correr) y Bici ($1500, 1,75×). Puesto **Wheels & Boards** en el Skatepark (`ensureRideShop`, que usa `placeStall`, ahora compartido con Pet Corner).
+- Se compran una vez y se usan desde la mochila (montar / bajar), como las mascotas; se recuerda en `inv.ride_out`.
+- Servidor: la velocidad extra solo vale fuera de salas (`inRoom`) y fuera del agua; `validateMove` la comprueba como siempre. Dentro de un edificio no te deja montar.
+- Cliente: `Character.applyRide` dibuja la tabla / la bici (vista lateral o frontal) y levanta al jugador; con bici mirando al sur, la rueda va delante. Te deslizas (anim «idle») y se ve igual en los demás jugadores.
+- Arte provisional por código: `tools/make_rides.py` → `client/public/assets/rides/` (prompt en `ASSET_PROMPTS.md` §36).
+- Probado: 3 tests (`tests/ride.test.ts`: compra, a pie 100 px en 200 ms se corrige, en bici se acepta, al bajar vuelve a corregirse, no en interiores), navegador: tienda con los dos, monopatín y bici dibujados en las 3 vistas. NO probado: comprar y montar de verdad en el navegador con una cuenta con dinero (el invitado tiene $250), iPhone.

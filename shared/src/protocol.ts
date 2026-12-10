@@ -74,6 +74,8 @@ export interface SnapPlayer {
   dance?: number;
   /** pet following them (id in PETS) */
   pet?: string;
+  /** skateboard or bike they have out (id in RIDES); hidden indoors and in the water */
+  ride?: string;
 }
 
 /** Remote Control (admin window): one row per connected player and one line of the activity log */

@@ -63,6 +63,7 @@ export class BootScene extends Phaser.Scene {
     for (let i = 0; i < 6; i++) this.load.image(`car_wheel_${i}`, `assets/cars/wheel_${i}.png`);
     for (const p of PETS) this.load.spritesheet(`pet_${p.id}`, `assets/pets/${p.id}.png`, { frameWidth: PET_FRAME, frameHeight: PET_FRAME });
     this.load.image("treasure_chest", "assets/treasure/chest.png");
+    for (const r of ["skateboard", "bike"]) for (const v of ["side", "front"]) this.load.image(`ride_${r}_${v}`, `assets/rides/${r}_${v}.png`);
     this.load.image("bullet", "assets/weapons/bullet.png");
     this.load.spritesheet("admin_fx", "assets/fx/admin_fx.png", { frameWidth: 96, frameHeight: 96 });   // fireworks, confetti, sparkler (ADD blend)
     for (const id of Object.keys(HATS)) this.load.spritesheet(`hat_${id}`, `assets/hats/${id}.png`, { frameWidth: HAT_FRAME, frameHeight: HAT_FRAME });

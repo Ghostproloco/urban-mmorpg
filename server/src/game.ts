@@ -3,7 +3,7 @@ import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
-import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS } from "@urban/shared";
+import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS, RIDES, RIDE_BY_ID, inRoom } from "@urban/shared";
 import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TREASURE_RANGE, TREASURE_REWARD, TREASURE_XP, treasureKey, treasureSpots, treasuresFound } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
 import { Fishing } from "./fishing";
@@ -86,6 +86,8 @@ export class Player {
   dance: number | undefined = undefined;
   /** pet following this player (id in PETS) */
   pet: string | undefined = undefined;
+  /** skateboard / bike out (RIDES id) */
+  ride: string | undefined = undefined;
   lastCollect = 0;
   picking: {id:number;until:number} | null = null;
   lastEcon = 0;
@@ -94,7 +96,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance, pet: this.pet }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance, pet: this.pet, ride: this.ride }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -257,6 +259,7 @@ export class Game {
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
     { const pet = PETS[(p.inv.pet_out ?? 0) - 1]; if (pet && p.inv[`pet_${pet.id}`]) p.pet = pet.id; }        // your pet comes back with you
+    { const r = RIDES[(p.inv.ride_out ?? 0) - 1]; if (r && p.inv[`ride_${r.id}`]) p.ride = r.id; }             // and your board / bike
     const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
@@ -365,11 +368,13 @@ export class Game {
       p.lastMoveAt = now; return;
     }
     const swimming = !role && this.world.isWater(m.x, m.y);
+    const riding = !role && !swimming && p.ride ? RIDE_BY_ID[p.ride] : undefined;
     if (role === "driver" && this.world.isWater(m.x, m.y)) {        // cars do not go into the sea
       p.lastMoveAt = now; p.conn.send({ t: "correct", x: p.x, y: p.y, seq: m.seq }); return;
     }
     const slow = (planted ? p.plantFactor : 1) * (now < p.curseUntil ? 0.55 : 1);
-    const boost = slow * (swimming ? SWIM_SPEED : role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv));
+    const boost = slow * (swimming ? SWIM_SPEED : role === "driver" ? this.cars.speedOf(p) / RUN_SPEED : (p.admin ? p.adminSpeed * (p.noclip ? 1.3 : 1) : 1) * runSpeed(p.inv)
+      * (riding && !inRoom(this.map, p.x, p.y) ? riding.speed : 1));
     const check = p.admin && p.noclip
       ? { ok: Number.isFinite(m.x) && Number.isFinite(m.y) && m.x >= 0 && m.y >= 0 && m.x < this.map.width * this.map.tile && m.y < this.map.height * this.map.tile && Math.hypot(m.x-p.x,m.y-p.y) <= RUN_SPEED * boost * Math.max(dt,50)/1000*1.5+8 }
       : validateMove(this.world, p.x, p.y, m.x, m.y, dt * boost);
@@ -837,7 +842,7 @@ export class Game {
     const n = qty === undefined ? 1 : Number(qty);
     if (!shop || !def || !SHOP_STOCK[shop.kind].includes(def.id) || !Number.isInteger(n) || n < 1 || n > 5) return;
     const have = p.inv[def.id] ?? 0;
-    if (def.id.startsWith("pet_") && (have || n > 1)) return p.conn.send({ t: "notice", text: `Ya tienes ${def.name}.` });
+    if ((def.id.startsWith("pet_") || def.id.startsWith("ride_")) && (have || n > 1)) return p.conn.send({ t: "notice", text: `Ya tienes ${def.name}.` });
     if (have + n > MAX_STACK) return p.conn.send({ t: "notice", text: `You can carry at most ${MAX_STACK} ${def.name}.` });
     if (!have && invCount(p.inv) >= BAG_SLOTS) return p.conn.send({ t: "notice", text: "Your backpack is full." });
     const cost = def.price * n;
@@ -876,6 +881,12 @@ export class Game {
       const id = def.id.slice(4);
       p.pet = p.pet === id ? undefined : id; if (p.userId) p.inv.pet_out = PETS.findIndex((q) => q.id === p.pet) + 1;
       return p.conn.send({ t: "notice", text: p.pet ? `${def.name} te acompaña.` : `${def.name} se ha ido a casa.` });
+    }
+    if (def && def.id.startsWith("ride_") && p.inv[def.id] > 0) {           // skateboard / bike: get on, get off (not used up)
+      const id = def.id.slice(5);
+      if (p.ride !== id && (inRoom(this.map, p.x, p.y) || this.world.isWater(p.x, p.y))) return p.conn.send({ t: "notice", text: "Aquí no puedes montar: sal a la calle." });
+      p.ride = p.ride === id ? undefined : id; if (p.userId) p.inv.ride_out = RIDES.findIndex((q) => q.id === p.ride) + 1;
+      return p.conn.send({ t: "notice", text: p.ride ? `¡Montado en ${def.name}!` : `Te bajas de ${def.name}.` });
     }
     if (!def || !def.heal || !(p.inv[def.id] > 0) || p.deadUntil) return;
     if (def.heal && p.hp >= MAX_HP) return p.conn.send({ t: "notice", text: "You are already at full health." });

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { Pet } from "./Pet";
 import type { Anim, Appearance, Dir } from "@urban/shared";
-import { DANCE_BEAT_MS, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { DANCE_BEAT_MS, RIDE_BY_ID, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
 import { WorkProps } from "./WorkProps";
 import { Held, type HeldMode } from "./Held";
 
@@ -44,6 +44,10 @@ export class Character extends Phaser.GameObjects.Container {
   private held: Held;
   private heldNorth = false;
   private backImg: Phaser.GameObjects.Image;
+  private rideImg: Phaser.GameObjects.Image;
+  /** skateboard / bike they have out (RIDES id) and whether they can ride here (not indoors) */
+  ride?: string;
+  rideOn = true;
   private backId = "";
   private backNorth = false;
   private skinFx?: Phaser.GameObjects.Sprite;
@@ -78,7 +82,8 @@ export class Character extends Phaser.GameObjects.Container {
     this.hat = scene.add.sprite(0, 0, look.hat ? `hat_${look.hat}` : "__MISSING", 0)
       .setOrigin((meta.head.chin[0] + HAT_PAD) / HAT_FRAME, (meta.head.chin[1] + HAT_PAD) / HAT_FRAME).setVisible(!!look.hat);
     this.backImg = scene.add.image(0, -30, "wp_bat").setVisible(false);
-    this.add([this.shadow, this.backImg, this.body_, this.head, this.hat]);
+    this.rideImg = scene.add.image(0, 0, "__MISSING").setVisible(false);
+    this.add([this.shadow, this.rideImg, this.backImg, this.body_, this.head, this.hat]);
     this.waterFx = scene.add.graphics().setVisible(false);
     this.held = new Held(scene);
     this.add(this.held.objects);
@@ -362,7 +367,20 @@ export class Character extends Phaser.GameObjects.Container {
     if ((this.pet?.id) === (Pet.valid(id) ? id : undefined)) return;
     this.pet?.destroy(); this.pet = Pet.valid(id) ? new Pet(this.scene, id!, this.x - 26, this.y + 6) : undefined;
   }
-  refresh(dtMs: number) {
+  refresh(dtMs: number) { this.refreshPose(dtMs); this.applyRide(); }
+  /** standing on the board / on the bike: draw it under you and lift the rider */
+  private applyRide() {
+    const def = this.ride && this.rideOn && !this.swimming && this.anim !== "dead" && this.anim !== "sit" ? RIDE_BY_ID[this.ride] : undefined;
+    if (!def) { this.rideImg.setVisible(false); return; }
+    const side = this.dir === "east" || this.dir === "west", img = this.rideImg;
+    img.setTexture(`ride_${def.id}_${side ? "side" : "front"}`).setFlipX(this.dir === "west").setVisible(true);
+    if (def.id === "skateboard") img.setOrigin(.5, .5).setPosition(0, 1);
+    else img.setOrigin(.5, 1).setPosition(side ? (this.dir === "west" ? -3 : 3) : 0, 6);
+    if (def.id === "bike" && this.dir === "south") this.moveAbove(img as never, this.hat as never);      // front wheel in front of you
+    else this.moveBelow(img as never, this.backImg as never);
+    for (const o of [this.body_, this.head, this.hat, ...this.held.objects] as unknown as { y: number }[]) o.y -= def.lift;
+  }
+  private refreshPose(dtMs: number) {
     const now = this.scene.time.now;
     this.pet?.update(this.x, this.y, this.dir, dtMs, this.visible && !this.swimming && this.anim !== "dead");
     this.motionFx(now);
