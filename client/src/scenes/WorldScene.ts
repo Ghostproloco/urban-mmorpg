@@ -8,6 +8,7 @@ import { MEDAL_BY_ID, EVENT_NAME, weatherAt, isWet, type Weather, RIDE_BY_ID, in
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
   dayTime, nightFactor, boothNear, DJ_RANGE, PARTY_RADIUS, DANCE_BEAT_MS, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
+  weeklyBoardSpot, WEEKLY_BOARD_RANGE,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -111,6 +112,7 @@ export class WorldScene extends Phaser.Scene {
   private money = 0;
   private inv: Record<string, number> = {};
   private treasures?: Treasures;
+  private boardSpot: { x: number; y: number } | null = null;
   private cityEv?: CityEventLayer;
   private evMusic = 0;
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
@@ -283,6 +285,8 @@ export class WorldScene extends Phaser.Scene {
     this.shopWin = new ShopWindow();
     this.showcases = new Showcases(this, this.map);
     this.treasures = new Treasures(this);
+    this.boardSpot = weeklyBoardSpot(this.map);
+    if (this.boardSpot) this.add.image(this.boardSpot.x, this.boardSpot.y, "records_board").setOrigin(.5, 1).setDepth(this.boardSpot.y);
     this.cityEv = new CityEventLayer(this, (n, v) => this.audio.sample(n, v));
     this.showcases.onPick = (id) => {
       const shop = this.map.shops?.find((s) => s.kind === "armory");
@@ -808,6 +812,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "tourney": this.hud.setTourney(m.on ? m : null); break;
+      case "weekly": this.menu.setWeekly(m); break;
       case "medal": {
         const md = MEDAL_BY_ID[m.id]; if (!md) break;
         this.floatText(this.player.x, this.player.y - 80, `¡Medalla: ${md.name}!`, "#ffd56b");
@@ -1108,10 +1113,11 @@ export class WorldScene extends Phaser.Scene {
     const mugId = this.carRole || !armed ? null : this.mobLayer.nearestCivilian(p.x, p.y, MUG_RANGE);
     const heistLeft = this.heistEnd > Date.now() ? Math.ceil((this.heistEnd - Date.now()) / 1000) : 0;
     const booth = this.carRole ? null : boothNear(this.map, p.x, p.y, DJ_RANGE);
+    const atBoard = !this.carRole && !!this.boardSpot && Math.hypot(this.boardSpot.x - p.x, this.boardSpot.y + 10 - p.y) < WEEKLY_BOARD_RANGE;
     const evNow = this.cityEv?.update(p.x, p.y, Date.now()) ?? { prompt: null, touchGold: false, music: 0 };
     this.evMusic = evNow.music;
     if (evNow.touchGold && this.net.online && !this.dead) this.net.send({ t: "cityevent", op: "gold" });
-    const fishPrompt = evNow.prompt && !this.fishLine ? evNow.prompt : booth && !this.fishLine ? "E · DJ: ¡suelta el ritmo!" : this.fishLine ? (this.fishLine.bite ? "¡PICA! · E" : "Pescando… · E recoge el sedal") : atMarket ? (fishWares ? `E · Fish Market · vender ($${fishWares})` : "E · Fish Market · álbum de pesca") : null;
+    const fishPrompt = evNow.prompt && !this.fishLine ? evNow.prompt : booth && !this.fishLine ? "E · DJ: ¡suelta el ritmo!" : this.fishLine ? (this.fishLine.bite ? "¡PICA! · E" : "Pescando… · E recoge el sedal") : atMarket ? (fishWares ? `E · Fish Market · vender ($${fishWares})` : "E · Fish Market · álbum de pesca") : atBoard ? "E · Récords de la semana" : null;
     const prompt = this.carRole ? null : fishPrompt ? fishPrompt : heistLeft ? `ATRACO · aguanta dentro del banco ${heistLeft}s` : nearVault && armed ? "E · Robar la caja del banco" : nearReg && !shop ? "E · Atracar la caja" : mugId !== null && !door && !shop ? "E · Atracar" : atDepot ? `Talk to Milo · Recycling Depot` : deliver ? "Deliver the pizza" : atTower ? (this.guard ? "E · Terminar turno de socorrista" : "E · Trabajar de socorrista") : gate ? (this.player.tag && this.turfList.find(t=>t.zone===gate.zone)?.owner===this.player.tag ? "Tu puerta · USAR para abrir" : "Rompe la puerta con tu arma") : door ? door.label : pick ? `Trash picker · collect (${this.inv.trash_bag??0}/${TRASH_CAPACITY})` : nearCase ? `Ver vitrina · ${nearCase.name}` : shop ? `Talk to ${npc?.ch.playerName ?? "shopkeeper"}` : nearCar ? (nearCar.owner.startsWith("npc") ? "E · Robar este coche" : `Get in · ${nearCar.name}'s car`) : bench ? this.sitting ? "Stand up" : "Sit on bench" : canFish ? "E · Pescar" : null;
     this.hud.setPrompt(prompt);
     // doors open by themselves: walking into a doorway takes you through (no E needed)
@@ -1128,6 +1134,7 @@ export class WorldScene extends Phaser.Scene {
       else if (booth && !this.fishLine) this.net.send({ t: "dj", op: "drop" });
       else if (this.fishLine) this.net.send({ t: "fish", op: this.fishLine.bite ? "reel" : "stop" });
       else if (atMarket) this.fishAlbum.open();
+      else if (atBoard) this.menu.open("weekly");
       else if (nearVault && armed && !heistLeft) this.net.send({ t: "crime", op: "heist" });
       else if (nearReg && !shop) this.net.send({ t: "crime", op: "rob" });
       else if (mugId !== null && !door && !shop) this.net.send({ t: "crime", op: "mug", id: mugId });

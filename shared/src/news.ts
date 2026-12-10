@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-weekly", date: "10 Dec 2026", title: "Récords de la semana", items: [
+    "Nuevo cartel en Central Plaza (y en Móvil > Récords de la semana): quién pesca más, abre más cofres, rescata más bañistas y gana más carreras esta semana.",
+    "Cada lunes los tres primeros de cada récord ganan $3000, $1500 y $750. Si no estás conectado, lo cobras al entrar.",
+  ] },
   { id: "2026-12-10-medals", date: "10 Dec 2026", title: "Logros y títulos", items: [
     "Nueva app Logros en el móvil: gana medallas pescando, buscando tesoros, rescatando bañistas, bailando, pinchando y corriendo.",
     "Cada medalla es un título: elige uno en Móvil > Logros y todos lo verán en dorado bajo tu nombre.",

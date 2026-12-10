@@ -83,6 +83,7 @@ export class RaceWorld {
       winner.money += prize; this.g.wallet(winner, prize); this.g.save(winner); this.g.addXp(winner, this.kind === "car" ? 120 : 60);
       const ms = Date.now() - this.runStart, rec = this.kind === "wheels" && (!this.best || ms < this.best.ms);
       if (rec) this.best = { name: winner.name, ms };
+      if (n > 1 || this.kind === "wheels") this.g.weekly.add(winner, "races");
       if (this.kind === "wheels") winner.inv.wheel_wins = (winner.inv.wheel_wins ?? 0) + 1;
       this.say(`${winner.name} gana la carrera sobre ruedas en ${(ms / 1000).toFixed(1)} s y se lleva $${prize}.${rec ? " ¡NUEVO RÉCORD!" : ""}`,
         `🏆 ${winner.name} won the street race and $${prize}!`);

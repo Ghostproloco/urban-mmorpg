@@ -103,7 +103,7 @@ export class Lifeguard {
             w.y = p.y + 4;
             s.call = undefined; s.towing = undefined; s.rescues++; s.earned += call.reward;
             p.money += call.reward; this.g.wallet(p, call.reward); this.g.addXp(p, RESCUE_XP);
-            p.inv.rescues_total = (p.inv.rescues_total ?? 0) + 1; this.g.save(p);
+            p.inv.rescues_total = (p.inv.rescues_total ?? 0) + 1; this.g.weekly.add(p, "rescues"); this.g.save(p);
             s.nextCall = now + rand(RESCUE_CALL_MS[0], RESCUE_CALL_MS[1]);
             p.conn.send({ t: "job", target: null });
             p.conn.send({ t: "lifeguard", on: true, until: s.until, rescues: s.rescues });

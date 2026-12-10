@@ -620,3 +620,10 @@ Ahora son dibujos provisionales (`tools/make_events.py`).
 ```
 Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) a shiny golden treasure chest with red bands and sparkles, about 44 px wide, (2) an ice cream cone with a pink and a vanilla scoop and a cherry, about 28x44 px, usable as an item icon and as the sign on top of an ice cream van, (3) a white double music note, about 24 px. No text, no logos, nothing copied from existing games.
 ```
+
+---
+# 38 · Cartel de récords de la plaza → `raw/records_board.png`
+Ahora es un dibujo provisional (`tools/make_records_board.py`, 80×88).
+```
+Original 2D pixel-art game object, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background. A wooden notice board on two legs for a city plaza, with a small wooden roof, dark green felt, a golden trophy at the top and four short rows of blank lines with gold, silver and bronze dots (no readable text), about 80x88 px drawn inside a 128x128 canvas. No text, no logos, nothing copied from existing games.
+```

@@ -41,7 +41,7 @@ export class Fishing {
     this.g.addXp(p, FISH_XP * (f.price >= 90 ? 4 : 1));
     this.g.wallet(p);
     this.g.broadcastNear(p.x, p.y, { t: "fishcaught", id: p.id, fish: f.id, first });
-    this.tourney.caught(p, f);
+    this.tourney.caught(p, f); this.g.weekly.add(p, "fish");
     if (f.rarity === "legendaria") this.g.broadcast({ t: "notice", text: `🎣 ¡${p.name} ha pescado un ${f.name}! Solo los más pacientes lo consiguen.` });
     this.g.save(p);                                                        // (only stored for accounts; also checks medals)
   }

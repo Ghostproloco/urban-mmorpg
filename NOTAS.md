@@ -818,3 +818,10 @@
 - Servidor: `checkMedals(p)` en cada `save()` avisa (`{t:"medal"}`) solo de las nuevas (al entrar se cargan sin aviso). `{t:"wear", medal}` elige título (solo si lo tienes); va en el snapshot como `wear`.
 - Cliente: app y pestaña «Logros» en el móvil con barras de progreso y botón «Usar título»; el título sale en dorado «…» bajo el nombre (solo texto). Confeti y sonido al ganar una.
 - Probado: 2 tests (`tests/medals.test.ts`), navegador: abrir 5 cofres → aviso de medalla, pestaña Logros, título puesto. NO probado: iPhone, otro jugador viendo el título.
+
+### Récords de la semana (10 dic 2026)
+- `shared/src/weekly.ts` + `server/src/weekly.ts` (`Weekly`): cuenta por cuenta registrada los peces, cofres, rescates y carreras ganadas (sobre ruedas siempre; de coches solo con rivales) de la semana (lunes 00:00 UTC). Se guarda en `kv "weekly"`.
+- El lunes, los tres primeros de cada récord ganan $3000 / $1500 / $750; a quien no esté conectado se le guarda y lo cobra al entrar. Aviso a todos con los ganadores.
+- Cartel en Central Plaza (esquina sureste; E · Récords de la semana) y app «Récords de la semana» en el móvil: top 5 de cada récord, cuenta atrás y ganadores de la semana pasada. Nombres solo como texto.
+- Arte provisional por código: `tools/make_records_board.py` (prompt en `ASSET_PROMPTS.md` §38). El cartel es decorativo: no bloquea el paso.
+- Probado: 2 tests (`tests/weekly.test.ts`: semanas desde el lunes, ranking sin invitados, premios, cobro al volver), navegador: cartel, aviso «E · Récords de la semana», pantalla con datos de prueba (un nombre con `<b>` sale como texto). NO probado: el cambio de semana real en producción, iPhone.

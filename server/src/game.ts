@@ -8,6 +8,7 @@ import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS, RIDES, RIDE_BY_ID, inRoom } fr
 import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TREASURE_RANGE, TREASURE_REWARD, TREASURE_XP, treasureKey, treasureSpots, treasuresFound } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
 import { CityEvents } from "./events";
+import { Weekly } from "./weekly";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
@@ -130,6 +131,7 @@ export class Game {
   lifeguard!: Lifeguard;
   fishing!: Fishing;
   events!: CityEvents;
+  readonly weekly = new Weekly(this);
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -225,6 +227,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBase(), 1000));
     this.timers.push(setInterval(() => this.tickJail(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
+    this.timers.push(setInterval(() => this.weekly.tick(), 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => { this.race.tick(); this.wheelRace.tick(); }, 500));
     this.timers.push(setInterval(() => this.heist.tick(), 500));
@@ -252,6 +255,7 @@ export class Game {
     } else if (owner) await this.store.saveBase(null);
     await this.turf.init();
     await this.market.init();
+    await this.weekly.init();
     this.limitedSold = ((await this.store.loadKv("limited")) as Record<string, number> | null) ?? {};
   }
 
@@ -281,6 +285,7 @@ export class Game {
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); p.conn.send(this.wheelRace.message(p, 0)); if (this.fishing.tourney.on) p.conn.send(this.fishing.tourney.message()); this.market.collect(p);
+    p.conn.send(this.weekly.message()); this.weekly.collect(p);
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     if (this.jailOf(p)) this.toJail(p);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
@@ -1059,7 +1064,7 @@ export class Game {
     if (this.econThrottle(p) || !Number.isInteger(i) || p.deadUntil) return;
     const n = i as number, spot = treasureSpots(this.map, this.meta)[n];
     if (!spot || p.inv[treasureKey(n)] || Math.hypot(spot.x - p.x, spot.y - p.y) > TREASURE_RANGE) return;
-    p.inv[treasureKey(n)] = 1;
+    p.inv[treasureKey(n)] = 1; this.weekly.add(p, "chests");
     const found = treasuresFound(p.inv), all = found >= TREASURE_COUNT;
     const reward = TREASURE_REWARD + (found % 5 === 0 ? TREASURE_BONUS : 0) + (all ? TREASURE_ALL_REWARD : 0);
     if (all) p.inv[EXPLORER_MEDAL] = 1;

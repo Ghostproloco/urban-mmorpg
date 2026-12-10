@@ -959,3 +959,12 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 .medal-bar { height:5px; background:#0b1520; border-radius:3px; overflow:hidden; }
 .medal-bar i { display:block; height:100%; background:linear-gradient(90deg,#f6c434,#ffe27a); }
 .medal-wear { font:700 12px Inter,system-ui,sans-serif; padding:6px 10px; border-radius:8px; border:2px solid #d9a93a; background:#3a2e12; color:#ffe7a6; cursor:pointer; }
+
+.week-left { color:#ffd76a; font-weight:700; margin:4px 0 8px; }
+.week-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+.week-box { border:2px solid #2c4256; border-radius:10px; background:#132230; padding:6px 10px; }
+.week-box > b { color:#ffd76a; }
+.week-lb { margin:4px 0 0; padding:0; list-style:none; }
+.week-lb li { display:flex; justify-content:space-between; gap:8px; padding:2px 0; }
+.week-lb li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.week-lb li.place1 span { color:#ffd76a; } .week-lb li.place2 span { color:#dfe4ea; } .week-lb li.place3 span { color:#e3a36a; }

@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -16,7 +16,7 @@ import { LANGS, getLang, setLang, type Lang } from "../i18n";
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean; padSize: number; padOpacity: number; lefty: boolean }
-type Tab = "medals" | "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
+type Tab = "weekly" | "medals" | "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true, padSize: 1, padOpacity: 1, lefty: false };
@@ -45,6 +45,8 @@ export class Menu {
   onDaily: () => void = () => {};
   onSelfie: () => void = () => {};
   onWear: (medal: string | null) => void = () => {};
+  weekly: WeeklyBoard | null = null;
+  setWeekly(b: WeeklyBoard) { this.weekly = b; if (this.isOpen() && this.tab === "weekly") this.show("weekly"); }
   onChat: () => void = () => {};
   isAdmin: () => boolean = () => false;
   onAdmin: () => void = () => {};
@@ -315,6 +317,29 @@ export class Menu {
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
+  /** this week's top five per category (names are text, never HTML) and last week's winners */
+  private renderWeekly() {
+    const b = this.weekly;
+    this.body.replaceChildren(el("p", "muted", `Los tres primeros de cada récord ganan $${WEEKLY_PRIZES.join(", $")} el lunes. Solo cuentan las cuentas registradas.`));
+    if (!b) { this.body.append(el("p", "muted", "Cargando…")); return; }
+    const left = Math.max(0, b.ends - Date.now()), d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24;
+    this.body.append(el("p", "week-left", `Termina en ${d ? `${d} d ` : ""}${h} h`));
+    const list = (rows: { name: string; n: number }[], unit: string) => {
+      const ol = el("ol", "lb week-lb");
+      if (!rows.length) ol.append(el("li", "muted", "Nadie todavía. ¡Sé el primero!"));
+      rows.forEach((r, i) => { const li = el("li", i < 3 ? `place${i + 1}` : ""); li.append(el("span", "", `${i + 1}. ${r.name}`), el("b", "", `${r.n} ${unit}`)); ol.append(li); });
+      return ol;
+    };
+    const grid = el("div", "week-grid");
+    for (const c of WEEKLY_CATS) { const box = el("div", "week-box"); box.append(el("b", "", c.name), list(b.boards[c.id] ?? [], c.unit)); grid.append(box); }
+    this.body.append(grid);
+    if (b.last) {
+      this.body.append(el("p", "big", "Ganadores de la semana pasada"));
+      const g2 = el("div", "week-grid");
+      for (const c of WEEKLY_CATS) { const box = el("div", "week-box"); box.append(el("b", "", c.name), list(b.last[c.id] ?? [], c.unit)); g2.append(box); }
+      this.body.append(g2);
+    }
+  }
   refresh() { if (this.isOpen() && (this.tab === "medals" || this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
   /** social data changed: re-render friends / gang tabs if visible */
   setSocial(s: SocialState) {
@@ -334,8 +359,8 @@ export class Menu {
     this.tab = t;
     this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { medals: "Logros", contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
-    const ticon = { medals: "diamond", contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
+    const title = { weekly: "Récords de la semana", medals: "Logros", contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
+    const ticon = { weekly: "trophy", medals: "diamond", contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -352,6 +377,7 @@ export class Menu {
       app("account", "lock", "Cuenta", () => this.show("account"));
       app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
       app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
+      app("weekly", "trophy", "Récords de la semana", () => this.show("weekly"));
       app("medals", "diamond", `Logros · ${earnedMedals(this.inv()).length}/${MEDALS.length}`, () => this.show("medals"));
       app("selfie", "camera", "Selfie", () => { this.toggle(false); this.onSelfie(); });
       app("daily", "gift", "Recompensa", () => this.onDaily());
@@ -392,6 +418,8 @@ export class Menu {
         const admin = el("button", "ui-btn account-admin", "Administración");
         admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
       }
+    } else if (t === "weekly") {
+      this.renderWeekly();
     } else if (t === "medals") {
       const inv = this.inv(), worn = MEDALS[(inv.title_sel ?? 0) - 1]?.id;
       this.body.replaceChildren(el("p", "muted", "Gana medallas haciendo cosas por la ciudad. Las que tengas puedes llevarlas como título bajo tu nombre."));

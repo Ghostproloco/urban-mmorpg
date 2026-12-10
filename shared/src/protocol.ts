@@ -144,6 +144,7 @@ export type ServerMsg =
   | { t: "treasure"; i: number; x: number; y: number; found: number; reward: number; medal?: boolean }
   | { t: "medal"; id: string }
   | { t: "tourney"; on: boolean; until: number; top: import("./fishing").TourneyEntry[] }
+  | ({ t: "weekly" } & import("./weekly").WeeklyBoard)
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
