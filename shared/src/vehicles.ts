@@ -45,4 +45,5 @@ export interface CarSnap { id: string; owner: string; name: string; model: strin
 
 // ---- street race (server/src/race.ts) ----
 export const RACE_ENTRY = 100, RACE_OPEN_MS = 60_000, RACE_LIMIT_MS = 4 * 60_000, RACE_RADIUS = 110;
-export interface RaceMsg { t: "race"; state: "idle" | "open" | "racing"; start: { x: number; y: number } | null; checkpoints: { x: number; y: number }[]; next: number; until: number; racers: number }
+export const WHEEL_RACE_ENTRY = 50, WHEEL_RACE_BONUS = 200;
+export interface RaceMsg { t: "race"; /** car race or bike/skate race */ kind?: "car" | "wheels"; best?: { name: string; ms: number }; state: "idle" | "open" | "racing"; start: { x: number; y: number } | null; checkpoints: { x: number; y: number }[]; next: number; until: number; racers: number }

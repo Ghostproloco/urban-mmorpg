@@ -145,7 +145,7 @@ export class WorldScene extends Phaser.Scene {
   private gpsLabel = document.createElement("button");
   private projectiles = new Map<number, Phaser.GameObjects.Image>();
   private adminPowers = { noclip: false, speed: 1, scale: 0.72 };
-  private raceMsg: Extract<ServerMsg, { t: "race" }> | null = null;
+  private raceMsgs: Record<string, Extract<ServerMsg, { t: "race" }>> = {};
   private raceGfx: Phaser.GameObjects.GameObject[] = [];
   private turfList: TurfInfo[] = [];
   private gates!:GateLayer;
@@ -673,7 +673,13 @@ export class WorldScene extends Phaser.Scene {
       }
       case "market": this.menu.setMarket(m.listings, m.credit); break;
       case "race": {
-        this.raceMsg = m; this.drawRace();
+        this.raceMsgs[m.kind ?? "car"] = m; this.drawRace();
+        this.menu.destinations = this.menu.destinations.filter((d) => !d.name.startsWith("CARRERA · "));
+        const wr = this.raceMsgs.wheels;
+        if (wr && wr.state !== "idle" && wr.start) {
+          const c = wr.state === "racing" ? wr.checkpoints[wr.next] ?? wr.start : wr.start;
+          this.menu.destinations.unshift({ name: wr.state === "racing" ? `CARRERA · control ${wr.next + 1}/${wr.checkpoints.length}` : "CARRERA · salida (bici o monopatín)", x: c.x, y: c.y });
+        }
         break;
       }
       case "mugged": {
@@ -1493,15 +1499,17 @@ export class WorldScene extends Phaser.Scene {
     for (const o of this.raceGfx) o.destroy();
     this.raceGfx = [];
     document.getElementById("racehud")?.remove();                // no text on screen: only the rings in the world
-    const m = this.raceMsg;
-    if (!m || m.state === "idle" || !m.start) return;
+    for (const m of Object.values(this.raceMsgs)) {
+    if (m.state === "idle" || !m.start) continue;
+    const wheels = m.kind === "wheels";
     const ring = (x: number, y: number, color: number) => {
       const c = this.add.circle(x, y, 110, color, 0.12).setStrokeStyle(4, color, 0.95).setDepth(y - 2);
       this.tweens.add({ targets: c, scale: 1.12, yoyo: true, repeat: -1, duration: 600 });
       this.raceGfx.push(c);
     };
-    if (m.state === "open") ring(m.start.x, m.start.y, 0xffd166);
-    else if (m.checkpoints[m.next]) { const c = m.checkpoints[m.next]; ring(c.x, c.y, 0x70deba); }
+    if (m.state === "open") ring(m.start.x, m.start.y, wheels ? 0xff6fb5 : 0xffd166);
+    else if (m.checkpoints[m.next]) { const c = m.checkpoints[m.next]; ring(c.x, c.y, wheels ? 0x6fd8ff : 0x70deba); }
+    }
   }
   /** World art draws the safe; these are its authoritative owner label and health bar. */
   private drawTurfs() {

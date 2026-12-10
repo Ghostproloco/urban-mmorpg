@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-wheelrace", date: "10 Dec 2026", title: "Carreras de bici y monopatín", items: [
+    "Cada rato se abre una carrera sobre ruedas en el Skatepark. Entra en el círculo rosa montado en tu bici o monopatín.",
+    "Pasa por los controles azules y vuelve a la salida. El primero se lleva el bote.",
+    "Si corres solo es contrarreloj: intenta batir el récord de la ciudad.",
+  ] },
   { id: "2026-12-10-events", date: "10 Dec 2026", title: "Eventos sorpresa", items: [
     "Cada pocos minutos pasa algo en la ciudad, y te avisamos en el chat. Lo encuentras en Móvil > Mapa > EVENTO.",
     "Cofre dorado: el primero que lo pise se lleva entre $1000 y $2500.",

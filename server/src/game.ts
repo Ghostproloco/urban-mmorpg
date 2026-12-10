@@ -135,6 +135,7 @@ export class Game {
   siege = new SiegeWorld(this);
   burning = new BurningWorld(this);
   race = new RaceWorld(this);
+  wheelRace = new RaceWorld(this, "wheels");
   market = new MarketWorld(this);
   baseOwnerId() { return this.baseOwner; }
 
@@ -223,7 +224,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickJail(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
-    this.timers.push(setInterval(() => this.race.tick(), 500));
+    this.timers.push(setInterval(() => { this.race.tick(); this.wheelRace.tick(); }, 500));
     this.timers.push(setInterval(() => this.heist.tick(), 500));
     this.timers.push(setInterval(() => this.expireDeliveries(), 1000));
     this.timers.push(setInterval(() => this.expireTrades(), 1000));
@@ -276,7 +277,7 @@ export class Game {
     this.arsenal(p);
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
-    p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); this.market.collect(p);
+    p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); p.conn.send(this.wheelRace.message(p, 0)); this.market.collect(p);
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     if (this.jailOf(p)) this.toJail(p);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
@@ -484,6 +485,7 @@ export class Game {
         break;
       }
       case "race": say(this.race.open() ? "Street race opened." : "A race is already running."); break;
+      case "carrera": say(this.wheelRace.open() ? "Carrera sobre ruedas abierta." : "Ya hay una carrera sobre ruedas."); break;
       case "raid": { const z = this.mobs.startRaid(args.slice(1).join(" ") || undefined); say(z ? `Raid started in ${z}.` : "A raid is already running, or the zone is invalid."); break; }
       case "mob": { const kind = ["thug", "enforcer", "boss"].includes(a ?? "") ? a! : "thug", n = Math.min(5, Math.max(1, Number(b) || 1)); let ok = 0; for (let i = 0; i < n; i++) if (this.mobs.spawnNear(kind, p.x, p.y + 80)) ok++; say(ok ? `Spawned ${ok} ${kind}.` : "No room here."); break; }
       case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }

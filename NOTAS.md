@@ -801,3 +801,9 @@
 - Admin: `/sorpresa gold|icecream|concert` lo lanza ya (`/event` ya era el del salón de eventos).
 - Arte provisional por código: `tools/make_events.py` → `client/public/assets/events/` (prompt en `ASSET_PROMPTS.md` §37).
 - Probado: 4 tests (`tests/events.test.ts`), navegador con los tres eventos (cofre: +dinero y desaparece; helado en la mochila; propina bailando, música 0,63). NO probado: varios jugadores corriendo a por el cofre a la vez, sonidos escuchados, iPhone.
+
+### Carreras sobre ruedas (10 dic 2026)
+- `server/src/race.ts`: `RaceWorld` ahora tiene modo `kind: "car" | "wheels"`. `Game.wheelRace` es la de bici/monopatín: salida en el Skatepark, 3 controles en distritos a 600–2600 px ordenados en vuelta y regreso a la salida (unos 7300 px).
+- Solo cuentan los que van montados (bici o monopatín, fuera de edificios y del agua). Inscripción $50; el ganador se lleva el bote + $200 si hay rivales, o recupera la inscripción + $100 si corre solo (contrarreloj). Récord de tiempo en memoria (se reinicia con el servidor) y `inv.wheel_wins`.
+- Se abre sola cada 8–14 min (la primera a los 9 min) o con `/carrera` (admin). Círculo rosa de salida y controles azules; aparece en Móvil > Mapa como «CARRERA · …».
+- Probado: 2 tests (`tests/wheelrace.test.ts`), navegador: `/carrera`, aviso, destino en el mapa y círculo de salida. NO probado: una carrera completa conduciendo de verdad en el navegador (sí en el test), varios corredores a la vez.
