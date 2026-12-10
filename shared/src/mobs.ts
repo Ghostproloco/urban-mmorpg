@@ -52,3 +52,6 @@ export const NPC_CAR_MODELS = ["taxi", "van", "pickup", "jeep", "hatch", "sedan"
 export const STEAL_STARS = 1;
 export const CHOP_RATE = 0.12;          // a stolen car sold at the Scrapyard pays this share of its price
 export const CHOP_ZONE = "Scrapyard";
+
+/** police and wanted stars: switched off for now (crimes still pay; nobody comes after you). Tests turn it on per game. */
+export const POLICE_ENABLED = false;

@@ -35,7 +35,7 @@ export class Heist {
     if (now < this.cooldownUntil) return `The vaults are empty. Back in ${Math.ceil((this.cooldownUntil - now) / 60000)} min.`;
     this.by = p.id; this.until = now + HEIST_MS; this.nextCop = now + 3000;
     if (p.wanted < HEIST_STARS) this.g.addWanted(p, HEIST_STARS - p.wanted);
-    this.g.broadcast({ t: "notice", text: `🚨 BANK ROBBERY at ${BANK_ROOM}! Police are on their way.` });
+    this.g.broadcast({ t: "notice", text: `🚨 BANK ROBBERY at ${BANK_ROOM}!${this.g.police ? " Police are on their way." : ""}` });
     p.conn.send({ t: "heist", sec: Math.ceil(HEIST_MS / 1000) });
     return "Hold the vault: stay inside for 45 seconds!";
   }

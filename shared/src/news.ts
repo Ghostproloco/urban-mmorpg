@@ -3,6 +3,9 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-nopolice", date: "10 Dec 2026", title: "Sin policía por ahora", items: [
+    "La policía y las estrellas de búsqueda están desactivadas de momento: los atracos siguen pagando, pero nadie viene a por ti.",
+  ] },
   { id: "2026-12-10-arrest", date: "10 Dec 2026", title: "Roba coches, entrégate a la policía y véndelos", items: [
     "Hay coches aparcados por toda la ciudad: acércate y pulsa E para robarlos (sube 1 estrella). Es tu coche activo mientras lo uses.",
     "Llévalo al Scrapyard y aparca para venderlo (12 % de su precio, menos si está dañado).",

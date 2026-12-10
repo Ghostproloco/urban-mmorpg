@@ -86,6 +86,7 @@ export class MobWorld {
   dropCops(id: string) { for (const [k, m] of [...this.mobs]) if (m.cop === id) this.mobs.delete(k); }
   /** an officer appears out of sight of the wanted player (400-560 px away) and runs at them */
   spawnCop(p: Player) {
+    if (!this.g.police) return false;
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * Math.PI * 2, r = rand(400, 560), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
       if (this.g.world.playerBlocked(x, y) || this.g.world.isWater(x, y) || this.g.inSafeZone(x, y) || homeAreaAt(this.g.map, x, y) >= 0) continue;
@@ -100,6 +101,7 @@ export class MobWorld {
   }
   /** an officer appears at an exact spot (e.g. through the door of a bank being robbed) and goes for `p` */
   spawnCopAt(p: Player, x: number, y: number) {
+    if (!this.g.police) return;
     const look = this.g.looks, def = MOB_KINDS.cop;
     const heavy = p.wanted >= SWAT_STARS;
     const body = (heavy ? look.body.find((b) => /guard|swat/i.test(b)) : null) ?? look.body.find((b) => /police|cop|uniform/i.test(b)) ?? pickOf(look.body);

@@ -664,3 +664,9 @@
 - `CarWorld` (`server/src/cars.ts`): 18 coches aparcados (`npcN`, nombre «Parked») en asfalto de la ciudad. `car enter` junto a uno lo roba: pasa a ser el coche activo del ladrón (`stolen`), +1 estrella; el aparcado vuelve a los 90 s. `car park` de un robado en la zona `Scrapyard` paga 12 % del precio × vida restante; en otro sitio lo abandona. Prompt cliente «E · Robar este coche».
 - Constantes en `shared/src/mobs.ts` (`SURRENDER_*`, `NPC_CARS`, `STEAL_STARS`, `CHOP_*`).
 - Probado: 2 pruebas de servidor nuevas (entregarse, robar+desguazar), 197 tests, typecheck. NO probado en navegador ni iPhone (el cartel WANTED como botón, el prompt de robar coche, ver los coches aparcados con su arte). Pendiente: persecuciones con coches de policía/helicóptero, escondites, mercado negro, misiones con historia, trabajos, propiedades, día/noche.
+
+### Policía desactivada (10 dic 2026)
+- Petición del usuario: quitar policía y estrellas «por ahora». `POLICE_ENABLED = false` en `shared/src/mobs.ts`; `Game.police` lo copia: `addWanted`, `spawnCop` y `spawnCopAt` no hacen nada. Para volver a activarla basta con poner `true`. Los tests de policía/crimen ponen `game.police = true`; hay un test nuevo que comprueba que por defecto no hay estrellas ni agentes.
+- `shared/src/jail.ts` (cárcel de admins, `ensureJail`) está escrito pero AÚN NO se usa: falta engancharlo al mapa, al servidor (/jail, /ban que encarcele) y al cliente.
+- Pedido y rechazado: usar los tilesets de Graal Era (copyright; repo público y producción automática). Propuesto en su lugar el pack CC0 «Zelda-like tilesets and sprites» (opengameart) en una rama aparte.
+- Probado: 198 tests, typecheck. NO probado en el navegador ni en iPhone.

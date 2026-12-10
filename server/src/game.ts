@@ -7,7 +7,7 @@ import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
 import { RaceWorld } from "./race";
 import { MarketWorld } from "./market";
-import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR } from "@urban/shared";
+import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR, POLICE_ENABLED } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
@@ -139,8 +139,10 @@ export class Game {
   }
 
   /** a crime (killing or running over a player, fighting police): stars go up, officers start to come */
+  /** false: no stars, no officers (POLICE_ENABLED) */
+  police = POLICE_ENABLED;
   addWanted(p: Player, n = 1) {
-    if (p.god || p.deadUntil) return;
+    if (!this.police || p.god || p.deadUntil) return;
     p.wanted = Math.min(WANTED_MAX, p.wanted + n); p.wantedUntil = Date.now() + WANTED_DECAY_MS;
     p.conn.send({ t: "wanted", stars: p.wanted });
   }

@@ -990,12 +990,20 @@ describe("gang turf and base hours", () => {
 describe("police and wanted level", () => {
   const mk = () => {
     const game = new Game(map, meta, new FileStore(`/tmp/urban-police-${Date.now()}-${Math.random()}.json`)), c = fakeConn();
+    game.police = true;
     const z = map.zones.find((q) => q.name === "Industrial Zone")!;
     const p = new Player("crook", "Crook", { head: "default", body: "default" }, c, z.x + 5 * map.tile, z.y + 11 * map.tile, null);
     game.join(p); p.money = 1000;
     return { game, p, c };
   };
   const tickPolice = (g: Game) => (g as unknown as { tickPolice(): void }).tickPolice();
+  it("with the police switched off (the default), crimes give no stars and no officers come", () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-nopolice-${Date.now()}.json`)), c = fakeConn();
+    const p = new Player("x", "X", { head: "default", body: "default" }, c, 500, 500, null); game.join(p);
+    expect(game.police).toBe(false);
+    game.addWanted(p, 3); game.mobs.spawnCopAt(p, p.x + 40, p.y);
+    expect(p.wanted).toBe(0); expect(game.mobs.copsOf(p.id)).toBe(0);
+  });
   it("a crime gives a star and officers who come for that player only", () => {
     const { game, p, c } = mk();
     game.addWanted(p);
@@ -1411,6 +1419,7 @@ describe("NOCTURNA: vampire sniper with twin pistols and four buttons", () => {
 describe("street crime: mugging citizens and the bank heist", () => {
   const mk = (where?: { x: number; y: number }) => {
     const game = new Game(map, meta, new FileStore(`/tmp/urban-crime-${Date.now()}-${Math.random()}.json`)), c = fakeConn();
+    game.police = true;
     const z = map.zones.find((q) => q.name === "Eastside")!;
     const p = new Player("thief", "Thief", { head: "default", body: "default" }, c, where?.x ?? z.x + 5 * map.tile, where?.y ?? z.y + 5 * map.tile, null);
     game.join(p);
