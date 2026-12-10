@@ -343,7 +343,7 @@ export class Game {
       case "gate": return this.siege.use(p,m.id);
       case "attack": return this.onAttack(p, m.dir);
       case "car": return this.cars.handle(p, m.op, m.id);
-      case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id);
+      case "market": if (m.op !== "refresh" && this.econThrottle(p)) return; return this.market.handle(p, m.op, m.item, m.price, m.id, m.qty);
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
       case "trade": return this.onTrade(p, m);

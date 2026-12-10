@@ -21,7 +21,7 @@ export type ClientMsg =
   | { t: "move"; seq: number; x: number; y: number; dir: Dir; anim: Anim }
   | { t: "chat"; text: string }
   | { t: "attack"; dir?: Dir }
-  | { t: "market"; op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }
+  | { t: "market"; op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number; qty?: number }
   | { t: "car"; op: "buy" | "take" | "park" | "enter" | "exit"; id?: string }
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload" | "back"; id?: string }

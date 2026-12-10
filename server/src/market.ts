@@ -1,7 +1,7 @@
 // Player market: registered players put a weapon or a car on sale; the item is held by the market until it is sold or
 // taken back. Buyers pay the price, the seller gets it minus a 5 % fee as credit (collected when online or later).
 // Everything runs on the server: nobody can sell what they do not own or buy without the money.
-import { MARKET_FEE, MARKET_MAX_LISTINGS, MARKET_MAX_PRICE, WEAPONS, carModel, type MarketListing } from "@urban/shared";
+import { BAG_SLOTS, ITEMS, MARKET_FEE, MARKET_MAX_LISTINGS, MARKET_MAX_PRICE, MAX_STACK, WEAPONS, carModel, invCount, marketSellable, type MarketListing } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 interface Saved { seq: number; listings: (MarketListing & { sellerId: string })[]; credit: Record<string, number> }
@@ -33,7 +33,7 @@ export class MarketWorld {
     this.say(p, `Market sales: +$${c.toLocaleString("en-US")}`);
   }
 
-  handle(p: Player, op: string, item?: string, price?: number, id?: number) {
+  handle(p: Player, op: string, item?: string, price?: number, id?: number, qty?: number) {
     if (!p.userId) return this.say(p, "Register an account to use the market.");
     if (p.deadUntil || p.carOf) return;
     if (op === "refresh") { this.collect(p); return this.push(p); }
@@ -56,6 +56,12 @@ export class MarketWorld {
         if (this.g.cars.cars.has(p.id)) return this.say(p, "Park your car in the garage first.");
         delete p.inv[`car_${m.id}`];
         this.listings.push({ id: this.seq++, sellerId: p.userId, seller: p.name, kind: "car", key: m.id, name: m.name, price: cost, mine: false });
+      } else if (kind === "i") {
+        const n = Math.floor(Number(qty ?? 1)), have = p.inv[key] ?? 0;
+        if (!marketSellable(key)) return this.say(p, "Eso no se puede vender en el mercado.");
+        if (!Number.isFinite(n) || n < 1 || n > have) return this.say(p, "No tienes tantos.");
+        if (have - n > 0) p.inv[key] = have - n; else delete p.inv[key];
+        this.listings.push({ id: this.seq++, sellerId: p.userId, seller: p.name, kind: "item", key, name: ITEMS[key].name, price: cost, mine: false, qty: n });
       } else return;
       this.g.wallet(p); this.g.save(p); this.save();
       this.say(p, "Your offer is on the market."); return this.broadcastRefresh();
@@ -64,13 +70,15 @@ export class MarketWorld {
     if (!l) { this.say(p, "That offer is gone."); return this.push(p); }
     if (op === "cancel") {
       if (l.sellerId !== p.userId) return;
+      if (!this.fits(p, l)) return this.say(p, "Haz sitio en la mochila primero.");
       this.listings = this.listings.filter((x) => x !== l); this.give(p, l); this.save();
       this.say(p, `${l.name} is back with you.`); return this.broadcastRefresh();
     }
     if (op === "buy") {
       if (l.sellerId === p.userId) return this.say(p, "That's your own offer.");
       if (p.money < l.price) return this.say(p, `You need $${l.price.toLocaleString("en-US")}.`);
-      if (l.kind === "weapon" ? p.weapons.includes(l.key) : !!p.inv[`car_${l.key}`]) return this.say(p, "You already own one of those.");
+      if (l.kind === "item" ? !this.fits(p, l) : l.kind === "weapon" ? p.weapons.includes(l.key) : !!p.inv[`car_${l.key}`])
+        return this.say(p, l.kind === "item" ? "No te cabe en la mochila." : "You already own one of those.");
       p.money -= l.price; this.listings = this.listings.filter((x) => x !== l); this.give(p, l);
       const net = Math.floor(l.price * (1 - MARKET_FEE));
       this.credit[l.sellerId] = (this.credit[l.sellerId] ?? 0) + net; this.save();
@@ -79,8 +87,16 @@ export class MarketWorld {
       this.say(p, `You bought ${l.name} for $${l.price.toLocaleString("en-US")}.`); return this.broadcastRefresh();
     }
   }
+  /** room in the bag for a listed stack */
+  private fits(p: Player, l: MarketListing) {
+    if (l.kind !== "item") return true;
+    const have = p.inv[l.key] ?? 0;
+    return have + (l.qty ?? 1) <= MAX_STACK && (have > 0 || invCount(p.inv) < BAG_SLOTS);
+  }
   private give(p: Player, l: MarketListing) {
-    if (l.kind === "weapon") { p.weapons.push(l.key); this.g.arsenal(p); } else p.inv[`car_${l.key}`] = 1;
+    if (l.kind === "weapon") { p.weapons.push(l.key); this.g.arsenal(p); }
+    else if (l.kind === "item") p.inv[l.key] = (p.inv[l.key] ?? 0) + (l.qty ?? 1);
+    else p.inv[`car_${l.key}`] = 1;
     this.g.wallet(p); this.g.save(p);
   }
   private broadcastRefresh() { for (const q of this.g.players.values()) if (q.userId) this.push(q); }

@@ -978,3 +978,6 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 .paint-row { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 2px; }
 .paint-swatch { width:34px; height:34px; border-radius:50%; border:3px solid #0b1520; box-shadow:0 0 0 2px #2c4256; cursor:pointer; }
 .paint-swatch.on { box-shadow:0 0 0 3px #ffd76a; }
+
+.gang-create .market-qty { flex:0 0 64px; width:64px; min-width:0; }
+.market-pic { width:36px; height:36px; object-fit:contain; image-rendering:pixelated; flex:none; }

@@ -842,3 +842,9 @@
 - Arte: `tools/make_rides.py` ahora saca una copia de cada vista por color (`<ride>_<vista>_<color>.png`).
 - Admin: `/ruedas` da monopatín y bici (para probar).
 - Probado: 2 tests (`tests/ridetricks.test.ts`: pintar solo en la tienda y pagando, trucos solo en el Skatepark montado, puntos de la cadena, tope por hora), navegador: 3 trucos → «Combo de 3 trucos: 140 puntos · +$14», pintar de verde en la tienda (textura `ride_skateboard_front_green`). NO probado: sonido escuchado, iPhone (el botón E del móvil sirve para el truco), la bici pintada en vista lateral.
+
+### Mercado: peces y objetos de la mochila (10 dic 2026)
+- `server/src/market.ts`: nuevo tipo de oferta `item` (`item: "i:<id>"`, `qty`). Se pueden vender peces, café, bebida energética, pizza, botiquín, helado y comida de mascota (`marketSellable`). Se retiran de la mochila al ponerlos a la venta; comprar o recuperarlos exige sitio en la mochila (máx. 20 por pila y huecos libres). Mismo 5 % de comisión y cobro diferido que armas y coches. Solo cuentas registradas.
+- Móvil > Mercado: en el desplegable salen tus objetos con «(tienes N)» y una casilla de cantidad; las ofertas de objetos muestran su icono y «×N».
+- Probado: 2 tests (`tests/marketitems.test.ts`), navegador con una cuenta local de prueba: poner 2 comidas de mascota a $60 (quedan 1 en la mochila, la oferta sale con icono). NO probado: comprar desde otra cuenta en el navegador (sí en el test), iPhone.
+- Nota: `tests/server.test.ts` falló una vez con la máquina cargada y pasó 5 veces seguidas; parece un test sensible al tiempo (no lo he tocado).

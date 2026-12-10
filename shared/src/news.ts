@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-marketitems", date: "10 Dec 2026", title: "Vende peces y comida en el mercado", items: [
+    "En Móvil > Mercado ahora puedes vender peces, comida, bebidas, botiquines y comida de mascota a otros jugadores, al precio que tú pongas.",
+    "Elige cuántos vendes. Si no estás conectado cuando alguien compra, cobras al volver.",
+  ] },
   { id: "2026-12-10-skate", date: "10 Dec 2026", title: "Trucos y colores sobre ruedas", items: [
     "Montado en el Skatepark, pulsa E para hacer trucos: ollie, kickflip y 360. Encadénalos para multiplicar los puntos; un combo de 3 o más da dinero.",
     "Pinta tu bici o monopatín de 8 colores en Wheels & Boards ($150). Míralo en Móvil > Bici y monopatín.",

@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { RIDES, RIDE_COLORS, RIDE_PAINT_PRICE, rideColorOf, PET_BY_ID, PET_TRICKS, PET_TRICK_NAMES, PET_HAPPY_MS, petHappy, WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { marketSellable, RIDES, RIDE_COLORS, RIDE_PAINT_PRICE, rideColorOf, PET_BY_ID, PET_TRICKS, PET_TRICK_NAMES, PET_HAPPY_MS, petHappy, WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -58,31 +58,37 @@ export class Menu {
   onCar: (op: "take" | "park" | "exit", id?: string) => void = () => {};
   carState: () => { active: string | null; role: "driver" | "passenger" | null } = () => ({ active: null, role: null });
   /** player market: messages to the server and the last list it sent */
-  onMarket: (m: { op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number }) => void = () => {};
+  onMarket: (m: { op: "refresh" | "collect" | "list" | "buy" | "cancel"; item?: string; price?: number; id?: number; qty?: number }) => void = () => {};
   market: { listings: MarketListing[]; credit: number } = { listings: [], credit: 0 };
   setMarket(listings: MarketListing[], credit: number) { this.market = { listings, credit }; if (this.isOpen() && this.tab === "market") this.show("market"); }
   ownedWeapons: () => string[] = () => [];
   private renderMarket() {
     this.body.replaceChildren();
     if (!this.social?.account) this.body.append(el("p", "muted", "Register an account to buy and sell. Guests can only look."));
-    this.body.append(el("p", "muted", "Sell your weapons and cars to other players. The market keeps 5% of each sale."));
+    this.body.append(el("p", "muted", "Vende armas, coches, peces y comida a otros jugadores al precio que quieras. El mercado se queda el 5 % de cada venta."));
     if (this.market.credit > 0) { const c = el("button", "ui-btn yellow", `Collect $${this.market.credit.toLocaleString("en-US")}`); c.onclick = () => this.onMarket({ op: "collect" }); this.body.append(c); }
-    const inv = this.inv(), mine: { item: string; name: string }[] = [];
+    const inv = this.inv(), mine: { item: string; name: string; max?: number }[] = [];
     for (const id of this.ownedWeapons().filter((w) => w !== "fists" && w !== "knife")) mine.push({ item: `w:${id}`, name: WEAPONS[id]?.name ?? id });
     for (const m of CAR_MODELS) if ((inv[`car_${m.id}`] ?? 0) > 0) mine.push({ item: `c:${m.id}`, name: m.name });
+    for (const [id, n] of Object.entries(inv)) if (n > 0 && marketSellable(id)) mine.push({ item: `i:${id}`, name: `${ITEMS[id].name} (tienes ${n})`, max: n });
     if (mine.length) {
-      const f = el("form", "gang-create"), sel = el("select") as HTMLSelectElement, price = el("input") as HTMLInputElement, go = el("button", "ui-btn small yellow", "Sell");
+      const f = el("form", "gang-create"), sel = el("select") as HTMLSelectElement, price = el("input") as HTMLInputElement, go = el("button", "ui-btn small yellow", "Vender");
+      const qty = el("input", "market-qty") as HTMLInputElement;
       for (const o of mine) { const op = el("option", "", o.name) as HTMLOptionElement; op.value = o.item; sel.append(op); }
-      price.type = "number"; price.min = "10"; price.placeholder = "Price $"; price.inputMode = "numeric";
-      f.append(sel, price, go);
-      f.addEventListener("submit", (e) => { e.preventDefault(); const v = Number(price.value); if (v >= 10) { this.onMarket({ op: "list", item: sel.value, price: v }); price.value = ""; } });
+      price.type = "number"; price.min = "10"; price.placeholder = "Precio $"; price.inputMode = "numeric";
+      qty.type = "number"; qty.min = "1"; qty.value = "1"; qty.inputMode = "numeric"; qty.setAttribute("aria-label", "Cantidad");
+      const syncQty = () => { const o = mine.find((x) => x.item === sel.value); qty.hidden = !o?.max; qty.max = String(o?.max ?? 1); if (Number(qty.value) > (o?.max ?? 1)) qty.value = String(o?.max ?? 1); };
+      sel.onchange = syncQty; syncQty();
+      f.append(sel, qty, price, go);
+      f.addEventListener("submit", (e) => { e.preventDefault(); const v = Number(price.value); if (v >= 10) { this.onMarket({ op: "list", item: sel.value, price: v, qty: qty.hidden ? undefined : Math.max(1, Math.floor(Number(qty.value) || 1)) }); price.value = ""; } });
       this.body.append(el("p", "big", "Put something on sale"), f);
     }
     this.body.append(el("p", "big", "On sale now"));
     if (!this.market.listings.length) this.body.append(el("p", "muted", "Nothing yet. Be the first!"));
     for (const l of this.market.listings) {
       const row = el("div", "shop-row"), info = el("div", "shop-info");
-      info.append(el("b", "", `${l.kind === "car" ? "🚗" : "🔫"} ${l.name}`), el("span", "muted", `by ${l.seller}`));
+      if (l.kind === "item" && ITEMS[l.key]) { const pic = el("img", "market-pic") as HTMLImageElement; pic.src = `assets/${ITEMS[l.key].icon}`; pic.alt = ""; row.append(pic); }
+      info.append(el("b", "", l.kind === "item" ? `${l.name} ×${l.qty ?? 1}` : `${l.kind === "car" ? "🚗" : "🔫"} ${l.name}`), el("span", "muted", `de ${l.seller}`));
       const b = el("button", "ui-btn small " + (l.mine ? "" : "yellow"), l.mine ? "Take back" : "$" + l.price.toLocaleString("en-US"));
       b.onclick = () => this.onMarket({ op: l.mine ? "cancel" : "buy", id: l.id }); row.append(info, b); this.body.append(row);
     }

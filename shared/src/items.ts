@@ -85,4 +85,6 @@ export function invCount(inv: Record<string, number>): number {
 
 // ---- player market (server/src/market.ts) ----
 export const MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 5, MARKET_MAX_PRICE = 1_000_000;
-export interface MarketListing { id: number; seller: string; kind: "weapon" | "car"; key: string; name: string; price: number; mine: boolean }
+export interface MarketListing { id: number; seller: string; kind: "weapon" | "car" | "item"; key: string; name: string; price: number; mine: boolean; /** items: how many */ qty?: number }
+/** bag items players can sell to each other on the market (fish, food, drinks, first aid, pet food) */
+export const marketSellable = (id: string) => !!ITEMS[id] && (id.startsWith("fish_") || ["coffee", "energy", "pizza", "medkit", "icecream", "petfood"].includes(id));
