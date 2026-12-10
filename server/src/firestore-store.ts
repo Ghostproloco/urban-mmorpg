@@ -194,6 +194,22 @@ export class FirestoreStore implements Store {
       for (const uid of Object.keys(g.members)) tx.delete(this.ref("memberships", uid));
     });
   }
+  async deleteUser(id: string) {
+    const u = await this.userById(id); if (!u) return;
+    const g = await this.gangOf(id);
+    if (g) { if (Object.keys(g.members).length <= 1) await this.deleteGang(g.id); else await this.setRank(g.id, id, null); }
+    const docs = (await Promise.all([
+      this.db.collection("sessions").where("user", "==", id).get(),
+      this.db.collection("friends").where("a", "==", id).get(), this.db.collection("friends").where("b", "==", id).get(),
+      this.db.collection("blocks").where("by", "==", id).get(), this.db.collection("blocks").where("who", "==", id).get(),
+    ])).flatMap((q) => q.docs.map((d) => d.ref));
+    for (let i = 0; i < docs.length; i += 400) { const b = this.db.batch(); for (const r of docs.slice(i, i + 400)) b.delete(r); await b.commit(); }
+    const b = this.db.batch();
+    b.delete(this.ref("users", id)); b.delete(this.ref("usernames", key(u.name.toLowerCase())));
+    if (u.firebaseUid) b.delete(this.ref("identities", key(u.firebaseUid)));
+    await b.commit();
+    if (u.firebaseUid) { try { await firebaseAdmin().auth.deleteUser(u.firebaseUid); } catch (e) { console.error("firebase deleteUser", e); } }
+  }
   async topGangs(n: number) { return (await this.db.collection("gangs").get()).docs.map(d => d.data() as GangRow).map(g => ({ name: g.name, tag: g.tag, members: Object.keys(g.members).length })).sort((a,b) => b.members-a.members).slice(0,n); }
   async loadBase() { return await this.loadKv("city_base") as BaseOwner | null; }
   async saveBase(owner: BaseOwner | null) { await this.saveKv("city_base", owner); }

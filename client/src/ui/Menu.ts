@@ -40,6 +40,7 @@ export class Menu {
   onSettings: (s: Settings) => void = () => {};
   onOpenChange: (open: boolean) => void = () => {};
   onLogout: () => void = () => {};
+  onDeleteAccount: (confirm: string) => void = () => {};
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
   onChat: () => void = () => {};
@@ -372,6 +373,17 @@ export class Menu {
       const logout = el("button", "ui-btn", "Cerrar sesión");
       logout.onclick = () => { if (confirm("¿Cerrar la sesión en este dispositivo?")) { this.toggle(false); this.onLogout(); } };
       this.body.append(logout);
+      if (this.social?.account) {
+        const del = el("button", "ui-btn red account-delete", "Borrar mi cuenta");
+        del.onclick = () => {
+          const name = this.selfName?.() ?? "";
+          const typed = prompt(`Esto borra tu cuenta y TODO tu progreso (dinero, armas, casa, amigos, banda). No se puede deshacer.\n\nEscribe tu nombre (${name}) para confirmar:`);
+          if (typed === null) return;
+          if (typed.trim().toLowerCase() !== name.toLowerCase()) { alert("El nombre no coincide. No se ha borrado nada."); return; }
+          this.toggle(false); this.onDeleteAccount(typed.trim());
+        };
+        this.body.append(del);
+      }
       if (this.isAdmin()) {
         const admin = el("button", "ui-btn account-admin", "Administración");
         admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
@@ -529,7 +541,7 @@ export class Menu {
           <tr><td>Menu</td><td><kbd>I</kbd> / <kbd>Tab</kbd> · phone</td></tr>
           <tr><td>Private msg</td><td><kbd>@name message</kbd> in the Private tab</td></tr>
         </table></details>
-        <p class="muted ver">Urban City · build ${__BUILD__}</p>
+        <p class="muted ver">Urban City · build ${__BUILD__} · <a href="privacy.html" target="_blank" rel="noopener">Privacidad</a> · <a href="borrar-cuenta.html" target="_blank" rel="noopener">Borrar cuenta</a></p>
         <button class="ui-btn yellow howto">${ic("missions")}How to play</button>
         <button class="ui-btn red logout">${ic("logout")}Log out</button>`;
       this.body.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((c) => c.addEventListener("change", () => {

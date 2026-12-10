@@ -1,13 +1,24 @@
 {
+  "id": "/",
   "name": "Urban City Online",
   "short_name": "Urban City",
+  "description": "Juego de rol online en 2D: una ciudad viva con amigos, bandas, coches, trabajos, casas y combates.",
+  "lang": "es",
+  "dir": "ltr",
   "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",
+  "categories": ["games"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/plaza.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "La plaza central" },
+    { "src": "screenshots/beach.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "La playa" }
   ]
 }

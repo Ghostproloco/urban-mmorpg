@@ -43,6 +43,8 @@ export interface Store {
   createGang(name: string, tag: string, leader: string): Promise<GangRow>;
   setRank(gangId: string, uid: string, rank: Rank | null): Promise<void>;
   deleteGang(id: string): Promise<void>;
+  /** erase an account and everything tied to it (sessions, friends, blocks, gang membership); for the in-game "delete my account" */
+  deleteUser(id: string): Promise<void>;
   topGangs(n: number): Promise<{ name: string; tag: string; members: number }[]>;
   loadBase(): Promise<BaseOwner | null>;
   saveBase(owner: BaseOwner | null): Promise<void>;
@@ -124,6 +126,16 @@ export class FileStore implements Store {
     this.flush();
   }
   async deleteGang(id: string) { this.data.gangs = this.data.gangs.filter((g) => g.id !== id); this.flush(); }
+  async deleteUser(id: string) {
+    const d = this.data;
+    d.users = d.users.filter((u) => u.id !== id);
+    for (const [t, s] of Object.entries(d.sessions)) if (s.user === id) delete d.sessions[t];
+    d.friends = d.friends.filter((f) => f.a !== id && f.b !== id);
+    d.blocks = d.blocks.filter((b) => b.by !== id && b.who !== id);
+    for (const g of d.gangs) delete g.members[id];
+    d.gangs = d.gangs.filter((g) => Object.keys(g.members).length > 0);
+    this.flush();
+  }
   async topGangs(n: number) {
     return this.data.gangs.map((g) => ({ name: g.name, tag: g.tag, members: Object.keys(g.members).length }))
       .sort((a, b) => b.members - a.members).slice(0, n);
@@ -255,6 +267,10 @@ export class PgStore implements Store {
     else await this.pool.query("DELETE FROM gang_members WHERE gang_id=$1 AND user_id=$2", [gangId, uid]);
   }
   async deleteGang(id: string) { await this.pool.query("DELETE FROM gangs WHERE id=$1", [id]); }
+  async deleteUser(id: string) {
+    await this.pool.query("DELETE FROM users WHERE id=$1", [id]);
+    await this.pool.query("DELETE FROM gangs g WHERE NOT EXISTS (SELECT 1 FROM gang_members m WHERE m.gang_id = g.id)");
+  }
   async topGangs(n: number) {
     const r = await this.pool.query("SELECT g.name, g.tag, count(m.user_id)::int AS members FROM gangs g LEFT JOIN gang_members m ON m.gang_id=g.id GROUP BY g.id ORDER BY members DESC LIMIT $1", [n]);
     return r.rows.map((x) => ({ name: x.name as string, tag: x.tag as string, members: Number(x.members) }));

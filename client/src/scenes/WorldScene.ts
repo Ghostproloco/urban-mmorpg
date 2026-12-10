@@ -308,6 +308,7 @@ export class WorldScene extends Phaser.Scene {
       this.net.close();
       void logoutFirebase().finally(() => location.reload());
     };
+    this.menu.onDeleteAccount = (confirm) => this.net.send({ t: "account", op: "delete", confirm });
     this.applySettings(this.menu.settings);
     this.hud.onEmote = (e) => {
       if (this.net.online) this.net.send({ t: "emote", e });
@@ -770,6 +771,11 @@ export class WorldScene extends Phaser.Scene {
       case "error":
         this.hud.addChat("", m.text, true);
         if (m.code === "auth") { try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ } this.net.close(); setTimeout(() => location.reload(), 1200); break; }
+        if (m.code === "deleted") {                  // the account is gone: forget the session and go back to the title screen
+          alert(m.text);
+          try { localStorage.removeItem("urban.token"); localStorage.removeItem("urban.name"); } catch { /* ignore */ }
+          this.net.close(); void logoutFirebase().finally(() => location.reload()); break;
+        }
         if (m.code === "kicked") { this.net.close(); this.hud.addChat("", "Disconnected. Reload the page to come back.", true); }   // do not reconnect in a loop
         break;
     }

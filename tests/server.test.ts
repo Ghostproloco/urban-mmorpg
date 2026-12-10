@@ -1678,3 +1678,32 @@ describe("admin powers", () => {
     expect(cb.got.filter((m) => m.t === "power" && m.kind === "tp").length).toBe(2);
   });
 });
+
+describe("delete my account", () => {
+  it("needs the exact name, then erases the account, its session and friendships and nothing is saved again", async () => {
+    const store = new FileStore(`/tmp/urban-del-${Date.now()}.json`); await store.init();
+    const game = new Game(map, meta, store);
+    const u = await store.createUser("Leaver", "hash", { head: "default", body: "default" });
+    const other = await store.createUser("Pal", "hash", { head: "default", body: "default" });
+    await store.createSession("tok1", u.id); await store.setFriend(u.id, other.id, true);
+    let closed = false; const got: ServerMsg[] = [];
+    const conn = { got, send: (m: ServerMsg) => got.push(m), close: () => { closed = true; } };
+    const s = map.spawns[0];
+    const p = new Player("pl", "Leaver", { head: "default", body: "default" }, conn, s.x, s.y, u.id); game.join(p);
+    await game.deleteAccount(p, "wrong");
+    expect(await store.userById(u.id)).not.toBeNull(); expect(closed).toBe(false);
+    await game.deleteAccount(p, "leaver");
+    expect(await store.userById(u.id)).toBeNull();
+    expect(await store.sessionUser("tok1")).toBeNull();
+    expect((await store.friendRows(other.id)).length).toBe(0);
+    expect(closed).toBe(true); expect(got.some((m) => m.t === "error" && m.code === "deleted")).toBe(true);
+    expect(game.players.has(p.id)).toBe(false);
+    game.saveAll(); expect(await store.userByName("Leaver")).toBeNull();
+  });
+  it("guests have nothing to delete", async () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-del2-${Date.now()}.json`)), c = fakeConn();
+    const p = new Player("g", "Guest1", { head: "default", body: "default" }, c, 500, 500, null); game.join(p);
+    await game.deleteAccount(p, "Guest1");
+    expect(c.got.some((m) => m.t === "notice" && /invitado/.test(m.text))).toBe(true);
+  });
+});

@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-playstore", date: "10 Dec 2026", title: "Tu cuenta, tus datos", items: [
+    "Ya puedes borrar tu cuenta y todos tus datos desde el teléfono: Cuenta → Borrar mi cuenta (te pedirá tu nombre para confirmar).",
+    "Nueva política de privacidad (en Acerca de): no hay anuncios, no se venden datos y no hay compras con dinero real.",
+  ] },
   { id: "2026-12-10-powers", date: "10 Dec 2026", title: "Poderes de admin y protección al revivir", items: [
     "Al levantarte tras caer tienes 3 segundos de protección (una burbuja brillante): nadie puede hacerte daño.",
     "Los admins tienen poderes nuevos con efectos: fuegos artificiales, confeti, rayo del cielo, curación con brillo y teletransporte con humo y destellos.",

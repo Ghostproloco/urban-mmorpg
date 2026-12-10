@@ -51,6 +51,7 @@ export type ClientMsg =
   | { t: "gang"; op: "create"; name: string; tag: string }
   | { t: "gang"; op: "invite" | "kick" | "promote" | "demote"; name: string }
   | { t: "gang"; op: "accept" | "decline" | "leave" | "disband" }
+  | { t: "account"; op: "delete"; confirm: string }
   | { t: "gchat"; text: string }
   | { t: "ping"; c: number };
 

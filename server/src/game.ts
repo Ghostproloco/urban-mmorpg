@@ -307,6 +307,7 @@ export class Game {
       case "decor": return this.onDecor(p, m);
       case "emote": return this.onEmote(p, m.e);
       case "door": return this.onDoor(p, m.id);
+      case "account": return void this.deleteAccount(p, m.confirm).catch((e) => { console.error("delete account", e); p.conn.send({ t: "notice", text: "No se pudo borrar la cuenta. Inténtalo más tarde." }); });
       case "collect": return this.onCollect(p, m.id);
       case "buy": return this.onBuy(p, m.shop, m.item, m.qty);
       case "outfit": return this.onOutfit(p, m.shop, m.look);
@@ -1474,6 +1475,19 @@ export class Game {
   }
   /** an admin power's visual effect for everybody nearby */
   power(kind: string, x: number, y: number, n?: number) { this.broadcastNear(x, y, { t: "power", kind, x: Math.round(x), y: Math.round(y), ...(n ? { n } : {}) }); }
+  /** the player erases their own account (required by app stores): leave the gang, drop the player, delete the data */
+  async deleteAccount(p: Player, confirm: string) {
+    const uid = p.userId;
+    if (!uid) return p.conn.send({ t: "notice", text: "Las cuentas de invitado no guardan datos: no hay nada que borrar." });
+    if (String(confirm ?? "").trim().toLowerCase() !== p.name.toLowerCase()) return p.conn.send({ t: "notice", text: "Escribe tu nombre exacto para confirmar el borrado." });
+    if (p.gangId) await this.social.handle(p, { t: "gang", op: "leave" });
+    p.userId = null;                                  // nothing is saved for this player from now on
+    this.rcAdd("leave", `${p.name} deleted their account`);
+    p.conn.send({ t: "error", code: "deleted", text: "Tu cuenta y tus datos se han borrado. ¡Gracias por jugar!" });
+    this.leave(p.id);
+    p.conn.close(4006, "account deleted");
+    await this.store.deleteUser(uid);
+  }
   private banned = new Map<string, number>();
   /** players in the jail cell: lower-case name -> release time and reason (guests too); accounts also keep inv.jail_until */
   private jailed = new Map<string, { until: number; reason: string }>();
