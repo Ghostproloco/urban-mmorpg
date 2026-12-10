@@ -974,3 +974,7 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 .pet-ok { color:#8fe3a0; margin:2px 0 0; } .pet-hungry { color:#ffb36b; margin:2px 0 0; }
 .pet-tricks { display:flex; gap:8px; flex-wrap:wrap; }
 .pet-btn { min-width:120px; }
+
+.paint-row { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 2px; }
+.paint-swatch { width:34px; height:34px; border-radius:50%; border:3px solid #0b1520; box-shadow:0 0 0 2px #2c4256; cursor:pointer; }
+.paint-swatch.on { box-shadow:0 0 0 3px #ffd76a; }

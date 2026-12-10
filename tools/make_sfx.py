@@ -44,6 +44,7 @@ PROMPTS = {
     "fish_bite": ("fishing bobber suddenly pulled under water: a sharp little splash and a tug on the line, game alert sound, no music, no voice", 0.6),
     "icecream_jingle": ("cheerful ice cream truck music box jingle, short tinkly melody, about three seconds, no voice", 3.0),
     "thunder": ("distant rolling thunder over a city in heavy rain, deep long rumble, no music, no voice", 4.0),
+    "skate_trick": ("skateboard trick: wooden deck pop off the ground and a clean landing clack on concrete, single short sound, no music, no voice", 0.8),
     "camera_shutter": ("modern phone camera shutter click, single crisp mechanical shutter sound, no music, no voice", 0.5),
     "fish_catch": ("fish pulled out of the sea: fast fishing reel spinning, a big splash and a happy short bright chime, no music, no voice", 1.3),
     "teleport": ("short magical teleport whoosh with a soft shimmering sparkle, game sound effect, no music, no voice", 0.8),

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
-import { CAR_MODELS, FISH, FRONTS, HAT_FRAME, HATS, PETS, PET_FRAME, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
+import { CAR_MODELS, FISH, FRONTS, HAT_FRAME, HATS, PETS, PET_FRAME, RIDE_COLORS, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
 import type { CharMeta } from "../char/Character";
 import { session } from "../session";
 
@@ -66,7 +66,10 @@ export class BootScene extends Phaser.Scene {
     for (const e of ["gold_chest", "icecream", "note"]) this.load.image(`event_${e}`, `assets/events/${e}.png`);
     this.load.image("records_board", "assets/events/records_board.png");
     this.load.image("pet_heart", "assets/pets/heart.png");
-    for (const r of ["skateboard", "bike"]) for (const v of ["side", "front"]) this.load.image(`ride_${r}_${v}`, `assets/rides/${r}_${v}.png`);
+    for (const r of ["skateboard", "bike"]) for (const v of ["side", "front"]) {
+      this.load.image(`ride_${r}_${v}`, `assets/rides/${r}_${v}.png`);
+      for (const c of RIDE_COLORS) this.load.image(`ride_${r}_${v}_${c.id}`, `assets/rides/${r}_${v}_${c.id}.png`);
+    }
     this.load.image("bullet", "assets/weapons/bullet.png");
     this.load.spritesheet("admin_fx", "assets/fx/admin_fx.png", { frameWidth: 96, frameHeight: 96 });   // fireworks, confetti, sparkler (ADD blend)
     for (const id of Object.keys(HATS)) this.load.spritesheet(`hat_${id}`, `assets/hats/${id}.png`, { frameWidth: HAT_FRAME, frameHeight: HAT_FRAME });

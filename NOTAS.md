@@ -833,3 +833,12 @@
 - Admin: `/mascota` da un husky y 3 comidas (para probar).
 - Arte provisional por código: `tools/make_petfood.py` (prompt §39).
 - Probado: 2 tests (`tests/petcare.test.ts`), navegador: `/mascota`, app Mascota, dar de comer (comida 3→2, «Contento · 12 h»), salto visible. NO probado: encontrar monedas paseando en el navegador (sí en el test), iPhone.
+
+### Trucos y colores sobre ruedas (10 dic 2026)
+- `server/src/ridetricks.ts` (`RideTricks`):
+  - **Pintar**: `{t:"ride", op:"paint", ride, color}` junto a Wheels & Boards, $150; guarda `inv.ridecol_<ride>`; el snapshot lleva `rideCol` y todos ven el color.
+  - **Trucos**: `{t:"ride", op:"trick", trick}` montado dentro del Skatepark (ollie 10, kickflip 20, 360 30 puntos; ×nº en la cadena hasta ×5; 1 cada 1,1 s; la cadena se corta a los 3 s). Un combo de 3+ trucos paga puntos/10 dólares, como mucho $300 por hora. Récord personal `inv.skate_best`; medalla nueva «Skater» (combo de 300).
+- Cliente: aviso «E · Truco (…)» en el Skatepark (va rotando ollie → kickflip → 360); salto, tabla que gira o voltea, texto con los puntos y sonido `skate_trick` (ElevenLabs). App «Bici y monopatín» en el móvil con 8 colores y tu mejor combo.
+- Arte: `tools/make_rides.py` ahora saca una copia de cada vista por color (`<ride>_<vista>_<color>.png`).
+- Admin: `/ruedas` da monopatín y bici (para probar).
+- Probado: 2 tests (`tests/ridetricks.test.ts`: pintar solo en la tienda y pagando, trucos solo en el Skatepark montado, puntos de la cadena, tope por hora), navegador: 3 trucos → «Combo de 3 trucos: 140 puntos · +$14», pintar de verde en la tienda (textura `ride_skateboard_front_green`). NO probado: sonido escuchado, iPhone (el botón E del móvil sirve para el truco), la bici pintada en vista lateral.

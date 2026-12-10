@@ -51,6 +51,8 @@ export type ClientMsg =
   | { t: "treasure"; i: number }
   | { t: "wear"; medal: string | null }
   | { t: "pet"; op: "trick"; trick: string }
+  | { t: "ride"; op: "paint"; ride: string; color: number }
+  | { t: "ride"; op: "trick"; trick: string }
   | { t: "cityevent"; op: "gold" | "icecream" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
@@ -79,6 +81,8 @@ export interface SnapPlayer {
   pet?: string;
   /** skateboard or bike they have out (id in RIDES); hidden indoors and in the water */
   ride?: string;
+  /** paint colour of the ride (index in RIDE_COLORS) */
+  rideCol?: number;
   /** medal title they wear under their name (medals.ts) */
   wear?: string;
 }
@@ -148,6 +152,8 @@ export type ServerMsg =
   | ({ t: "weekly" } & import("./weekly").WeeklyBoard)
   /** a pet does something (everybody near sees it): a trick, eating, or finding a coin */
   | { t: "pettrick"; id: string; trick: string; amount?: number }
+  /** a board / bike trick in the Skatepark: combo = tricks chained so far, pts = combo points */
+  | { t: "ridetrick"; id: string; trick: string; combo: number; pts: number }
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }

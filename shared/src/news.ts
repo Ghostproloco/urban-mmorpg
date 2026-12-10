@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-skate", date: "10 Dec 2026", title: "Trucos y colores sobre ruedas", items: [
+    "Montado en el Skatepark, pulsa E para hacer trucos: ollie, kickflip y 360. Encadénalos para multiplicar los puntos; un combo de 3 o más da dinero.",
+    "Pinta tu bici o monopatín de 8 colores en Wheels & Boards ($150). Míralo en Móvil > Bici y monopatín.",
+    "Nueva medalla: Skater (combo de 300 puntos).",
+  ] },
   { id: "2026-12-10-petcare", date: "10 Dec 2026", title: "Cuida a tu mascota", items: [
     "Nueva app Mascota en el móvil: dale de comer y pídele trucos (sentado, salta, da una vuelta). Todos lo ven.",
     "Con comida (Pet Corner, $25) está contenta 12 horas y, mientras paseáis, encuentra monedas cada pocos minutos.",

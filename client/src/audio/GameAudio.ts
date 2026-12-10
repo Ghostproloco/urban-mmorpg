@@ -4,7 +4,7 @@ import type { EngineVoice } from "@urban/shared";
 interface Engine { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; filter: BiquadFilterNode; gain: GainNode; wave: string }
 
 /** recorded effects (tools/make_sfx.py); every one is optional: a missing file just means the synthesised sound is used */
-const SAMPLES = ["player_death", "firework", "confetti_pop", "teleport", "heal_chime", "fish_cast", "fish_bite", "fish_catch", "camera_shutter", "thunder", "icecream_jingle", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
+const SAMPLES = ["skate_trick", "player_death", "firework", "confetti_pop", "teleport", "heal_chime", "fish_cast", "fish_bite", "fish_catch", "camera_shutter", "thunder", "icecream_jingle", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
   "shot_drum", "shot_hunter", "shot_plasma", "shot_laser", "shot_launcher", "shot_flamer", "shot_acid", "shot_tesla", "shot_grenadier", "shot_cryo",
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",

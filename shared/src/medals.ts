@@ -21,6 +21,7 @@ export const MEDALS: MedalDef[] = [
   { id: "dj", name: "DJ", title: "DJ", text: "Suelta el ritmo 5 veces en una cabina", icon: "sound", goal: 5, progress: n("dj_drops") },
   { id: "racer", name: "Corredor", title: "Corredor", text: "Gana una carrera sobre ruedas", icon: "skateboard", goal: 1, progress: n("wheel_wins") },
   { id: "speed", name: "Rey del asfalto", title: "Rey del asfalto", text: "Gana 10 carreras sobre ruedas", icon: "skateboard", goal: 10, progress: n("wheel_wins") },
+  { id: "skater", name: "Skater", title: "Skater", text: "Haz un combo de 300 puntos en el Skatepark", icon: "skateboard", goal: 300, progress: n("skate_best") },
   { id: "petlover", name: "Amigo de los animales", title: "Amigo de los animales", text: "Ten una mascota", icon: "friends", goal: 1, progress: (inv) => PETS.filter((p) => inv[`pet_${p.id}`]).length },
 ];
 export const MEDAL_BY_ID: Record<string, MedalDef> = Object.fromEntries(MEDALS.map((m) => [m.id, m]));

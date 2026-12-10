@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { Pet } from "./Pet";
 import type { Anim, Appearance, Dir } from "@urban/shared";
-import { DANCE_BEAT_MS, RIDE_BY_ID, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
+import { DANCE_BEAT_MS, RIDE_COLORS, RIDE_BY_ID, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
 import { WorkProps } from "./WorkProps";
 import { Held, type HeldMode } from "./Held";
 
@@ -48,6 +48,11 @@ export class Character extends Phaser.GameObjects.Container {
   /** skateboard / bike they have out (RIDES id) and whether they can ride here (not indoors) */
   ride?: string;
   rideOn = true;
+  /** paint colour (index in RIDE_COLORS) */
+  rideCol?: number;
+  /** board / bike trick being shown (Skatepark) */
+  private rideTrick: { kind: string; at: number } | null = null;
+  doRideTrick(kind: string) { this.rideTrick = { kind, at: this.scene.time.now }; }
   private backId = "";
   private backNorth = false;
   private skinFx?: Phaser.GameObjects.Sprite;
@@ -382,12 +387,22 @@ export class Character extends Phaser.GameObjects.Container {
     const def = this.ride && this.rideOn && !this.swimming && this.anim !== "dead" && this.anim !== "sit" ? RIDE_BY_ID[this.ride] : undefined;
     if (!def) { this.rideImg.setVisible(false); return; }
     const side = this.dir === "east" || this.dir === "west", img = this.rideImg;
-    img.setTexture(`ride_${def.id}_${side ? "side" : "front"}`).setFlipX(this.dir === "west").setVisible(true);
+    const col = RIDE_COLORS[this.rideCol ?? -1], tex = `ride_${def.id}_${side ? "side" : "front"}${col ? `_${col.id}` : ""}`;
+    img.setTexture(this.scene.textures.exists(tex) ? tex : `ride_${def.id}_${side ? "side" : "front"}`).setFlipX(this.dir === "west").setVisible(true).setAngle(0).setScale(1);
     if (def.id === "skateboard") img.setOrigin(.5, .5).setPosition(0, 1);
     else img.setOrigin(.5, 1).setPosition(side ? (this.dir === "west" ? -3 : 3) : 0, 6);
     if (def.id === "bike" && this.dir === "south") this.moveAbove(img as never, this.hat as never);      // front wheel in front of you
     else this.moveBelow(img as never, this.backImg as never);
-    for (const o of [this.body_, this.head, this.hat, ...this.held.objects] as unknown as { y: number }[]) o.y -= def.lift;
+    let hop = 0;
+    const tr = this.rideTrick, at = tr ? this.scene.time.now - tr.at : 0;
+    if (tr && at > 650) this.rideTrick = null;
+    else if (tr) {
+      const k = at / 650; hop = Math.sin(k * Math.PI) * 18;                      // everybody jumps
+      if (tr.kind === "kickflip") img.setScale(1, Math.cos(k * Math.PI * 4));     // the board flips under your feet
+      if (tr.kind === "spin") img.setAngle(k * 360);
+      img.y -= hop * .8;
+    }
+    for (const o of [this.body_, this.head, this.hat, ...this.held.objects] as unknown as { y: number }[]) o.y -= def.lift + hop;
   }
   private refreshPose(dtMs: number) {
     const now = this.scene.time.now;
