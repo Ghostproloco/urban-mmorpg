@@ -450,7 +450,7 @@ export class Game {
         break;
       }
       case "spawn": { const s = this.spawnPoint(); tp(s.x, s.y); break; }
-      case "event": { if (this.events.ev) this.events.end(); if (!["gold", "icecream", "concert"].includes(a) || !this.events.start(a as "gold")) say("Uso: /event gold | icecream | concert"); break; }
+      case "sorpresa": { if (this.events.ev) this.events.end(); if (!["gold", "icecream", "concert"].includes(a) || !this.events.start(a as "gold")) say("Uso: /sorpresa gold | icecream | concert"); break; }
       case "tpto": { const o = byName(a); if (!o) return say("Player not found."); const f = free(o.x, o.y + 30); if (f) tp(f.x, f.y); break; }
       case "bring": {
         const o = byName(a); if (!o || o === p) return say("Player not found.");

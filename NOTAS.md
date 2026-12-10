@@ -798,6 +798,6 @@
   - **Cofre dorado** (5 min): en un escondite al azar (`hidingSpots`), con columna de luz. El primero que lo pisa gana $1000–2500 y 30 XP.
   - **Camión de helados** (3 min): furgoneta en una zona animada; E = un helado gratis por persona (objeto `icecream`, cura 30). Suena una melodía (`icecream_jingle`, ElevenLabs).
   - **Concierto en Central Plaza** (3 min): escenario con focos y notas; suena la música del club; quien baile cerca recibe $15 y 2 XP cada 10 s.
-- Admin: `/event gold|icecream|concert` lo lanza ya.
+- Admin: `/sorpresa gold|icecream|concert` lo lanza ya (`/event` ya era el del salón de eventos).
 - Arte provisional por código: `tools/make_events.py` → `client/public/assets/events/` (prompt en `ASSET_PROMPTS.md` §37).
 - Probado: 4 tests (`tests/events.test.ts`), navegador con los tres eventos (cofre: +dinero y desaparece; helado en la mochila; propina bailando, música 0,63). NO probado: varios jugadores corriendo a por el cofre a la vez, sonidos escuchados, iPhone.
