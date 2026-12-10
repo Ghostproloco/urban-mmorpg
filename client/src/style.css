@@ -981,3 +981,5 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 
 .gang-create .market-qty { flex:0 0 64px; width:64px; min-width:0; }
 .market-pic { width:36px; height:36px; object-fit:contain; image-rendering:pixelated; flex:none; }
+
+.party-box { border:2px solid #b46bff; border-radius:10px; background:#1c1530; padding:6px 10px; margin-bottom:10px; }

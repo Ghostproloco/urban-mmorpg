@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { marketSellable, RIDES, RIDE_COLORS, RIDE_PAINT_PRICE, rideColorOf, PET_BY_ID, PET_TRICKS, PET_TRICK_NAMES, PET_HAPPY_MS, petHappy, WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { type HomeParty, marketSellable, RIDES, RIDE_COLORS, RIDE_PAINT_PRICE, rideColorOf, PET_BY_ID, PET_TRICKS, PET_TRICK_NAMES, PET_HAPPY_MS, petHappy, WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -50,6 +50,28 @@ export class Menu {
   petOut: () => string | undefined = () => undefined;
   onPet: (op: "feed" | "trick", trick?: string) => void = () => {};
   onPaint: (ride: string, color: number) => void = () => {};
+  parties: HomeParty[] = [];
+  setParties(list: HomeParty[]) { this.parties = list; if (this.isOpen() && this.tab === "house") this.show("house"); }
+  /** house parties: throw one, or go to somebody's (names are text, never HTML) */
+  private partyBlock() {
+    const ctx = this.homeCtx(), box = el("div", "party-box"), mine = this.parties.find((q) => q.plot === ctx.home?.plot);
+    box.append(el("h4", "house-h", "Fiestas"));
+    if (ctx.account && ctx.home) {
+      if (mine) box.append(el("p", "pet-ok", `Tu fiesta: quedan ${Math.max(1, Math.ceil((mine.until - Date.now()) / 60_000))} min · ${mine.guests} invitado${mine.guests === 1 ? "" : "s"}`));
+      else { const b = el("button", "ui-btn yellow", "Montar una fiesta en casa (15 min)"); b.onclick = () => { ctx.send({ t: "home", op: "party" }); this.toggle(false); }; box.append(b); }
+    }
+    const others = this.parties.filter((q) => q !== mine);
+    if (!others.length && !mine) box.append(el("p", "muted", "Ahora no hay ninguna fiesta. Cuando alguien monte una, saldrá aquí y en el chat."));
+    for (const q of others) {
+      const row = el("div", "shop-row"), info = el("div", "shop-info");
+      info.append(el("b", "", `Fiesta de ${q.host}`), el("span", "muted", `${q.guests} invitado${q.guests === 1 ? "" : "s"} · quedan ${Math.max(1, Math.ceil((q.until - Date.now()) / 60_000))} min`));
+      const go = el("button", "ui-btn small yellow", "Ir") as HTMLButtonElement;
+      go.disabled = !ctx.account; go.onclick = () => { ctx.send({ t: "home", op: "visit", name: q.host }); this.toggle(false); };
+      row.append(info, go); box.append(row);
+    }
+    if (others.length && !ctx.account) box.append(el("p", "muted", "Crea una cuenta para ir a las fiestas."));
+    return box;
+  }
   setWeekly(b: WeeklyBoard) { this.weekly = b; if (this.isOpen() && this.tab === "weekly") this.show("weekly"); }
   onChat: () => void = () => {};
   isAdmin: () => boolean = () => false;
@@ -523,6 +545,7 @@ export class Menu {
       }
     } else if (t === "house") {
       renderHome(this.body, this.homeCtx());
+      this.body.prepend(this.partyBlock());
     } else if(t === "contracts") {
       this.body.replaceChildren(el("p","muted","Progress is saved on your account. Resets daily at 00:00 UTC."));
       if(!this.social?.account){this.body.append(el("p","muted","Register an account to earn and keep contract rewards."));return;}

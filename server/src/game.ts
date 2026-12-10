@@ -11,6 +11,7 @@ import { CityEvents } from "./events";
 import { Weekly } from "./weekly";
 import { PetCare } from "./petcare";
 import { RideTricks } from "./ridetricks";
+import { HomeParties } from "./homeparty";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
@@ -136,6 +137,7 @@ export class Game {
   readonly weekly = new Weekly(this);
   readonly petCare = new PetCare(this);
   readonly rideTricks = new RideTricks(this);
+  readonly parties = new HomeParties(this);
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -231,7 +233,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBase(), 1000));
     this.timers.push(setInterval(() => this.tickJail(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
-    this.timers.push(setInterval(() => { this.weekly.tick(); this.petCare.tick(); this.rideTricks.tick(); }, 1000));
+    this.timers.push(setInterval(() => { this.weekly.tick(); this.petCare.tick(); this.rideTricks.tick(); this.parties.tick(); }, 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => { this.race.tick(); this.wheelRace.tick(); }, 500));
     this.timers.push(setInterval(() => this.heist.tick(), 500));
@@ -289,7 +291,7 @@ export class Game {
     p.conn.send({ t: "home", home: p.home });
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); p.conn.send(this.wheelRace.message(p, 0)); if (this.fishing.tourney.on) p.conn.send(this.fishing.tourney.message()); this.market.collect(p);
-    p.conn.send(this.weekly.message()); this.weekly.collect(p);
+    p.conn.send(this.weekly.message()); this.weekly.collect(p); p.conn.send(this.parties.message());
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
     if (this.jailOf(p)) this.toJail(p);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
@@ -686,6 +688,8 @@ export class Game {
     const t = houseType(h.type)!, s = interiorStyle(h.style)!;
     this.applyMapOps(buildHomeOps(this.map, this.meta, h.plot, t, s), "home");
   }
+  /** take a player into their own house (used when they start a party) */
+  enterHomeOf(p: Player) { this.enterHome(p); }
   private enterHome(p: Player, h: HomeInfo | null = p.home, where: "inside" | "yard" = "inside") {
     const t = h && houseType(h.type); if (!h || !t || !this.map.housing) return;
     if (!this.homeBuilt(h)) this.buildHome(h);
@@ -712,6 +716,7 @@ export class Game {
       return p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
     }
     if (m.op === "visit") return void this.visitHome(p, m.name).catch((e) => console.error("visit", e));
+    if (m.op === "party") return this.parties.start(p);
     if (m.op === "create") {
       if (p.home) return say("You already have a home.");
       if (!type || !style) return;
@@ -748,10 +753,11 @@ export class Game {
     if (!uid) return say("No player with that name.");
     if (uid === p.userId) return this.enterHome(p);
     if (!home) return say(`${shown} has no home yet.`);
-    if (!p.admin && !(await this.store.friendRows(p.userId)).some((f) => f.ok && (f.a === uid || f.b === uid))) return say(`You can only visit your friends' homes. Add ${shown} as a friend first.`);
+    const party = this.parties.open(home.plot);                                // a party: everybody is welcome
+    if (!p.admin && !party && !(await this.store.friendRows(p.userId)).some((f) => f.ok && (f.a === uid || f.b === uid))) return say(`You can only visit your friends' homes. Add ${shown} as a friend first.`);
     if (p.deadUntil || !this.players.has(p.id)) return;
-    this.enterHome(p, home, "yard");
-    say(`Welcome to ${shown}'s home. Use the door to leave.`);
+    this.enterHome(p, home, party ? "inside" : "yard");
+    say(party ? `¡Bienvenido a la fiesta de ${shown}! Baila (botón de emociones, abajo los bailes) para ganar XP.` : `Welcome to ${shown}'s home. Use the door to leave.`);
   }
 
   private onDecor(p: Player, m: Extract<ClientMsg, { t: "decor" }>) {

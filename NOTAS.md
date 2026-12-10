@@ -848,3 +848,10 @@
 - Móvil > Mercado: en el desplegable salen tus objetos con «(tienes N)» y una casilla de cantidad; las ofertas de objetos muestran su icono y «×N».
 - Probado: 2 tests (`tests/marketitems.test.ts`), navegador con una cuenta local de prueba: poner 2 comidas de mascota a $60 (quedan 1 en la mochila, la oferta sale con icono). NO probado: comprar desde otra cuenta en el navegador (sí en el test), iPhone.
 - Nota: `tests/server.test.ts` falló una vez con la máquina cargada y pasó 5 veces seguidas; parece un test sensible al tiempo (no lo he tocado).
+
+### Fiestas en casa (10 dic 2026)
+- `shared/src/homeparty.ts` + `server/src/homeparty.ts` (`HomeParties`): `{t:"home", op:"party"}` abre tu casa 15 min (luego 30 min de descanso). Aviso a toda la ciudad y lista `{t:"parties"}` para todos.
+- Durante la fiesta cualquiera con cuenta puede entrar (Móvil > Vivienda > Fiestas > Ir) aunque no sea amigo; entra directamente al salón. Los invitados que bailan ganan 2 XP cada 15 s. El anfitrión guarda su récord de invitados (`inv.party_guests_best`); medalla nueva «Anfitrión» (3 a la vez).
+- Cliente: bloque «Fiestas» arriba en Vivienda; dentro de una casa en fiesta suenan la música del club y salen las luces de colores (las mismas del Neon Club, recortadas al suelo de la casa).
+- Ojo: `shared/src/party.ts` es el de los bailes y el DJ; lo de las casas va en `homeparty.ts`.
+- Probado: 1 test (`tests/homeparty.test.ts`: sin fiesta un desconocido no entra, con fiesta sí, XP bailando, récord de invitados, fin y descanso), navegador con dos cuentas locales: anfitrión monta la fiesta, el otro la ve en Vivienda, pulsa Ir, entra con luces y música (volumen 0,5). NO probado: varias fiestas a la vez, iPhone, música escuchada.

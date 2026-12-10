@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-homeparty", date: "10 Dec 2026", title: "Fiestas en casa", items: [
+    "En Móvil > Vivienda pulsa «Montar una fiesta en casa»: durante 15 minutos tu casa tiene luces y música, y toda la ciudad está invitada.",
+    "Para ir a una fiesta: Móvil > Vivienda > Fiestas > Ir. Si bailas allí ganas XP.",
+    "Nueva medalla: Anfitrión (3 invitados a la vez en tu fiesta).",
+  ] },
   { id: "2026-12-10-marketitems", date: "10 Dec 2026", title: "Vende peces y comida en el mercado", items: [
     "En Móvil > Mercado ahora puedes vender peces, comida, bebidas, botiquines y comida de mascota a otros jugadores, al precio que tú pongas.",
     "Elige cuántos vendes. Si no estás conectado cuando alguien compra, cobras al volver.",

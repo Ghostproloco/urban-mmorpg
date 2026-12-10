@@ -30,7 +30,7 @@ export type ClientMsg =
   | { t: "ability"; n?: number }                                                                          // press button n (0 = first) of the weapon in the hand
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
-  | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit" | "leave"; type?: string; style?: string; name?: string }
+  | { t: "home"; op: "create" | "change" | "style" | "enter" | "visit" | "leave" | "party"; type?: string; style?: string; name?: string }
   | { t: "decor"; op: "add"; type: string; tx: number; ty: number }
   | { t: "decor"; op: "remove"; type: string; x: number; y: number }
   | { t: "door"; id: string }
@@ -154,6 +154,8 @@ export type ServerMsg =
   | { t: "pettrick"; id: string; trick: string; amount?: number }
   /** a board / bike trick in the Skatepark: combo = tricks chained so far, pts = combo points */
   | { t: "ridetrick"; id: string; trick: string; combo: number; pts: number }
+  /** house parties going on right now */
+  | { t: "parties"; list: import("./homeparty").HomeParty[] }
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }

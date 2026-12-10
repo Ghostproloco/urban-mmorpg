@@ -8,7 +8,7 @@ import { MEDAL_BY_ID, EVENT_NAME, weatherAt, isWet, type Weather, RIDE_BY_ID, in
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
   dayTime, nightFactor, boothNear, DJ_RANGE, PARTY_RADIUS, DANCE_BEAT_MS, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
-  weeklyBoardSpot, WEEKLY_BOARD_RANGE, PET_BY_ID, RIDE_TRICKS, RIDE_COMBO_MAX_MULT, RIDE_TRICK_ZONE,
+  weeklyBoardSpot, WEEKLY_BOARD_RANGE, type HomeParty, PET_BY_ID, RIDE_TRICKS, RIDE_COMBO_MAX_MULT, RIDE_TRICK_ZONE,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -115,6 +115,8 @@ export class WorldScene extends Phaser.Scene {
   private boardSpot: { x: number; y: number } | null = null;
   /** next board trick to try (cycles ollie → kickflip → 360) */
   private trickIdx = 0;
+  /** house parties going on (lights and music inside those houses) */
+  private homeParties: HomeParty[] = [];
   private cityEv?: CityEventLayer;
   private evMusic = 0;
   private pickups = new Map<number, { data: Pickup; img: Phaser.GameObjects.Image }>();
@@ -818,6 +820,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case "tourney": this.hud.setTourney(m.on ? m : null); break;
       case "weekly": this.menu.setWeekly(m); break;
+      case "parties": this.homeParties = m.list; this.menu.setParties(m.list); break;
       case "ridetrick": {
         const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch; if (!ch) break;
         ch.doRideTrick(m.trick);
@@ -985,10 +988,11 @@ export class WorldScene extends Phaser.Scene {
   private drawParty() {
     const g = this.partyG.clear(), p = this.player;
     if (p.anim !== "idle" && this.player.dance !== undefined) this.player.dance = undefined;     // walking stops your dance
-    const b = this.currentRoom ? boothNear(this.map, p.x, p.y, PARTY_RADIUS) : null;
-    this.audio.musicTo(Math.max(this.currentRoom ? 0 : this.evMusic, b ? 0.55 * (1 - Math.hypot(b.x - p.x, b.y - p.y) / PARTY_RADIUS * 0.5) : 0));   // club or plaza concert
+    const plot = plotAt(this.map, p.x, p.y), hp = plot >= 0 ? this.homeParties.find((q) => q.plot === plot) : undefined;   // a house party
+    const b = hp ? { x: hp.x + hp.w / 2, y: hp.y + 30 } : this.currentRoom ? boothNear(this.map, p.x, p.y, PARTY_RADIUS) : null;
+    this.audio.musicTo(hp ? 0.5 : Math.max(this.currentRoom ? 0 : this.evMusic, b ? 0.55 * (1 - Math.hypot(b.x - p.x, b.y - p.y) / PARTY_RADIUS * 0.5) : 0));   // club, house party or plaza concert
     if (!b) return;
-    const room = this.currentRoom!;
+    const room = hp ?? this.currentRoom!;
     this.partyMask.clear().fillStyle(0xffffff).fillRect(room.x, room.y, room.w, room.h);           // the lights stay inside the room
     const beat = (Date.now() + this.serverTimeOffset) / DANCE_BEAT_MS, k = Math.floor(beat), pulse = 1 - (beat - k);
     const drop = Date.now() < this.dropUntil, cols = [0xff3fa4, 0x3fd8ff, 0xb46bff, 0xffd23f];
