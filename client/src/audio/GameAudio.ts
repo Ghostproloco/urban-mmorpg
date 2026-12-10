@@ -4,7 +4,7 @@ import type { EngineVoice } from "@urban/shared";
 interface Engine { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; filter: BiquadFilterNode; gain: GainNode; wave: string }
 
 /** recorded effects (tools/make_sfx.py); every one is optional: a missing file just means the synthesised sound is used */
-const SAMPLES = ["player_death", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
+const SAMPLES = ["player_death", "firework", "confetti_pop", "teleport", "heal_chime", "shot_pistol", "shot_revolver", "shot_smg", "shot_tactical", "shot_carbine", "shot_rifle", "shot_battle", "shot_shotgun", "shot_pump",
   "shot_drum", "shot_hunter", "shot_plasma", "shot_laser", "shot_launcher", "shot_flamer", "shot_acid", "shot_tesla", "shot_grenadier", "shot_cryo",
   "reload_gun", "reload_heavy", "dry_fire", "explosion", "melee_fist", "melee_blade", "melee_blunt", "hit_body", "car_door", "car_crash", "car_horn",
   "car_skid", "car_start", "engine_idle", "engine_rev", "engine_bike", "engine_truck", "siren", "cash", "level_up", "footstep_run",
@@ -304,6 +304,13 @@ export class GameAudio {
     if (this.play("player_death", .75 * v)) return;
     if (v < .05) return;
     for (const [i, f] of [660, 523, 392, 262].entries()) this.tone(f, .1, .08 * v, "square", i * .09);
+  }
+  /** admin powers */
+  power(kind: "firework" | "confetti" | "tp" | "heal" | "smite", distance = 0) {
+    const v = Math.max(0, 1 - distance / 900);
+    const name = { firework: "firework", confetti: "confetti_pop", tp: "teleport", heal: "heal_chime", smite: "tempest_thunder" }[kind];
+    if (this.play(name, (kind === "smite" ? .9 : .6) * v, kind === "firework" ? .9 + Math.random() * .2 : 1)) return;
+    if (v > .05) this.tone(kind === "smite" ? 90 : 700, .15, .08 * v, kind === "smite" ? "sawtooth" : "triangle");
   }
   hit() { if (this.play("hit_body", .55, .95 + Math.random() * .1)) return; this.tone(120, .12, .18, "triangle"); this.burst(.05, .13, 1100); }
   pickup() { this.tone(620, .07, .08, "triangle"); this.tone(840, .07, .07, "triangle", .05); }

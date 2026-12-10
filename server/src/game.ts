@@ -7,6 +7,7 @@ import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
 import { RaceWorld } from "./race";
 import { MarketWorld } from "./market";
+const SPAWN_SHIELD_MS = 3000;
 import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR, POLICE_ENABLED, JAIL_MAX_MIN, JAIL_ROOM, jailSpot } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
@@ -65,7 +66,12 @@ export class Player {
   sawMobs = false;
   sawCars = false;
   home: HomeInfo | null = null; homeReturn: { x: number; y: number; dir: Dir } | null = null;
-  noclip = false; adminSpeed = 1; adminScale = 0.72; god = false; invisible = false; infAmmo = false;
+  noclip = false; adminSpeed = 1; adminScale = 0.72; godMode = false; invisible = false; infAmmo = false;
+  /** a few seconds of protection after getting back up, so nobody can kill you again right away */
+  shieldUntil = 0;
+  /** untouchable: admin god mode or the respawn shield (every damage path checks this) */
+  get god() { return this.godMode || Date.now() < this.shieldUntil; }
+  set god(v: boolean) { this.godMode = v; }
   inv: Record<string, number> = {};
   tag?: string;
   gangId?: string;
@@ -389,11 +395,12 @@ export class Game {
     const [cmd, a, b] = args;
     if (cmd !== "players" && cmd !== "rc") this.rcAdd("cmd", `${p.name}: /${args.join(" ")}`);
     const tp = (x: number, y: number) => {
+      if (!p.invisible) { this.power("tp", p.x, p.y); this.power("tp", x, y); }
       p.x = x; p.y = y; p.lastMoveAt = Date.now();
       p.conn.send({ t: "teleport", x, y, dir: p.dir });
     };
     const byName = (n?: string) => { const q = (n ?? "").toLowerCase(); return q ? [...this.players.values()].find((o) => o.name.toLowerCase() === q) : undefined; };
-    const state = () => p.conn.send({ t: "adminstate", noclip: p.noclip, speed: p.adminSpeed, scale: p.adminScale, god: p.god, invisible: p.invisible, infAmmo: p.infAmmo });
+    const state = () => p.conn.send({ t: "adminstate", noclip: p.noclip, speed: p.adminSpeed, scale: p.adminScale, god: p.godMode, invisible: p.invisible, infAmmo: p.infAmmo });
     const say = (text: string) => p.conn.send({ t: "notice", text });
     const free = (x: number, y: number) => { for (let r = 0; r < 120; r += 12) for (let k = 0; k < 12; k++) { const px = x + Math.cos(k / 12 * Math.PI * 2) * r, py = y + Math.sin(k / 12 * Math.PI * 2) * r; if (!this.world.playerBlocked(px, py)) return { x: px, y: py }; } return null; };
     switch (cmd) {
@@ -426,13 +433,13 @@ export class Game {
         state();
         break;
       }
-      case "god": p.god = !p.god; state(); say(p.god ? "God mode ON" : "God mode OFF"); break;
+      case "god": p.godMode = !p.godMode; state(); say(p.godMode ? "God mode ON" : "God mode OFF"); break;
       case "invis": p.invisible = !p.invisible; state(); say(p.invisible ? "You are invisible to other players" : "You are visible again"); break;
       case "ammo": p.infAmmo = !p.infAmmo; if (p.infAmmo) { p.ammo = {}; p.reloadUntil = 0; this.arsenal(p); } state(); say(p.infAmmo ? "Infinite ammo ON" : "Infinite ammo OFF"); break;
       case "arms": p.weapons = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].hidden); this.arsenal(p); this.save(p); say("You now own every weapon."); break;
       case "where": say(`x=${Math.round(p.x)} y=${Math.round(p.y)}`); break;
       case "givecar": { const id = a ?? "hatch"; if (!carModel(id)) return say("Models: " + CAR_MODELS.map((c) => c.id).join(", ")); const o = byName(b) ?? p; o.inv[`car_${id}`] = 1; this.wallet(o); this.save(o); this.cars.seat(o); say(`${o.name} owns the ${id} now.`); break; }
-      case "heal": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); if (o !== p) say(`Healed ${o.name}.`); break; }
+      case "heal": case "curar": { const o = a ? byName(a) : p; if (!o || o.deadUntil) return say("Player not found."); o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); this.power("heal", o.x, o.y); if (o !== p) say(`Healed ${o.name}.`); break; }
       case "revive": { const o = byName(a) ?? p; if (!o.deadUntil) return say("Not knocked out."); o.deadUntil = 0; o.hp = MAX_HP; const s = this.spawnPoint(); o.x = s.x; o.y = s.y; this.broadcastNear(o.x, o.y, { t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); break; }
       case "bringall": { let n = 0; for (const o of this.players.values()) { if (o === p || o.deadUntil) continue; const f = free(p.x + (Math.random() - .5) * 120, p.y + 40 + Math.random() * 60); if (!f) continue; o.x = f.x; o.y = f.y; o.lastMoveAt = Date.now(); o.conn.send({ t: "teleport", x: f.x, y: f.y, dir: o.dir }); n++; } say(`Brought ${n} players.`); break; }
       case "mobs": {
@@ -446,7 +453,19 @@ export class Game {
       case "mob": { const kind = ["thug", "enforcer", "boss"].includes(a ?? "") ? a! : "thug", n = Math.min(5, Math.max(1, Number(b) || 1)); let ok = 0; for (let i = 0; i < n; i++) if (this.mobs.spawnNear(kind, p.x, p.y + 80)) ok++; say(ok ? `Spawned ${ok} ${kind}.` : "No room here."); break; }
       case "npckills": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.npcKills = n; this.save(p); say(`NPC kills set to ${n}.`); } break; }
       case "setmoney": { const n = Number(a); if (Number.isInteger(n) && n >= 0 && n <= 1e9) { p.money = n; this.wallet(p); } break; }
-      case "healall": for (const o of this.players.values()) if (!o.deadUntil) { o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); } say("Healed everyone."); break;
+      case "healall": for (const o of this.players.values()) if (!o.deadUntil) { o.hp = MAX_HP; o.conn.send({ t: "hp", hp: o.hp }); this.power("heal", o.x, o.y); } say("Healed everyone."); break;
+      case "fireworks": case "fuegos": { const n = Math.min(12, Math.max(1, Math.floor(Number(a) || 6))); this.power("fireworks", p.x, p.y, n); break; }
+      case "confetti": case "confeti": this.power("confetti", p.x, p.y); break;
+      case "smite": case "rayo": {           // /smite <player> : a lightning bolt from the sky knocks them out
+        const o = byName(a); if (!o || o.admin || o.deadUntil) return say("Usage: /smite <player>  (not admins)");
+        this.power("smite", o.x, o.y);
+        setTimeout(() => {                    // the bolt lands, then they drop
+          if (!this.players.has(o.id) || o.deadUntil || this.jailOf(o)) return;
+          o.hp = 0; this.broadcastNear(o.x, o.y, { t: "hit", target: o.id, from: p.id, dmg: 100, hp: 0 }); this.kill(o);
+        }, 260);
+        say(`⚡ ${o.name}`); break;
+      }
+      case "zap": { const o = byName(a) ?? p; this.power("smite", o.x, o.y); break; }      // the bolt alone, harmless (shows)
       case "xp": { const n = Number(a); if (Number.isInteger(n) && n > 0 && n <= 1e6) this.addXp(p, n); break; }
       case "money": { const n = Number(a); if (Number.isInteger(n) && Math.abs(n) <= 1_000_000) { p.money = Math.max(0, p.money + n); this.wallet(p); } break; }
       case "give": {
@@ -1417,9 +1436,9 @@ export class Game {
       if (!q) return;
       // you get back up where you fell (only a spot you can't stand on sends you to a spawn point)
       const s = this.world.playerBlocked(q.x, q.y) ? this.spawnPoint() : { x: q.x, y: q.y };
-      q.x = s.x; q.y = s.y; q.hp = MAX_HP; q.anim = "idle"; q.deadUntil = 0;
-      this.broadcastNear(q.x, q.y, { t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp });
-      q.conn.send({ t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp });
+      q.x = s.x; q.y = s.y; q.hp = MAX_HP; q.anim = "idle"; q.deadUntil = 0; q.shieldUntil = Date.now() + SPAWN_SHIELD_MS;
+      this.broadcastNear(q.x, q.y, { t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp, shield: SPAWN_SHIELD_MS });
+      q.conn.send({ t: "respawn", id: q.id, x: q.x, y: q.y, hp: q.hp, shield: SPAWN_SHIELD_MS });
     }, RESPAWN_MS);
   }
 
@@ -1453,6 +1472,8 @@ export class Game {
     void this.store.saveBase(gang ? { gangId: gang.id, tag: gang.tag } : null).catch((e) => console.error("save base", e));
     this.broadcast(this.baseMessage());
   }
+  /** an admin power's visual effect for everybody nearby */
+  power(kind: string, x: number, y: number, n?: number) { this.broadcastNear(x, y, { t: "power", kind, x: Math.round(x), y: Math.round(y), ...(n ? { n } : {}) }); }
   private banned = new Map<string, number>();
   /** players in the jail cell: lower-case name -> release time and reason (guests too); accounts also keep inv.jail_until */
   private jailed = new Map<string, { until: number; reason: string }>();
@@ -1473,7 +1494,7 @@ export class Game {
     if (o.carOf) this.cars.leaveCar(o);
     if (o.deadUntil) { o.deadUntil = 0; o.hp = MAX_HP; o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); }
     o.wanted = 0; o.wantedUntil = 0;
-    this.broadcastNear(o.x, o.y, { t: "power", kind: "jail", x: Math.round(o.x), y: Math.round(o.y) });
+    this.power("jail", o.x, o.y);
     this.toJail(o);
     this.broadcast({ t: "notice", text: `⛓ ${o.name} ha ido a la cárcel (${min} min)${reason ? `: ${reason}` : ""}.` });
     return true;

@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-powers", date: "10 Dec 2026", title: "Poderes de admin y protección al revivir", items: [
+    "Al levantarte tras caer tienes 3 segundos de protección (una burbuja brillante): nadie puede hacerte daño.",
+    "Los admins tienen poderes nuevos con efectos: fuegos artificiales, confeti, rayo del cielo, curación con brillo y teletransporte con humo y destellos.",
+  ] },
   { id: "2026-12-10-death", date: "10 Dec 2026", title: "Reapareces donde caes", items: [
     "Cuando te noquean ya no vas al hospital: te levantas en el mismo sitio donde caíste.",
     "Nuevo sonido al caer: un quejido y una melodía retro descendente (se oye también cuando cae alguien cerca).",

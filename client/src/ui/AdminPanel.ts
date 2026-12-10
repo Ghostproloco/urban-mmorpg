@@ -158,6 +158,9 @@ export class AdminPanel {
         this.section("City", [
           this.tile("💚", "Heal everyone", "/healall"), this.tile("🗑️", "+10 trash", "/trash 10"), this.tile("🗑️", "+30 trash", "/trash 30"),
           this.tile("🛠️", "Map editor", () => { this.toggle(false); document.querySelector<HTMLElement>(".editor-btn")?.click(); })], "admin-tiles"),
+        this.section("Poderes", [
+          this.tile("🎆", "Fuegos artificiales", "/fireworks 8"), this.tile("🎊", "Confeti", "/confetti"), this.tile("✨", "Curarme", "/heal")], "admin-tiles"),
+        this.section("Rayo", [this.input("name", "⚡ Rayo (noquea)", (v) => `/smite ${v}`)], "admin-col"),
         this.section("Time of day (your screen)", [this.tile("🌗", "Auto", () => this.onTime("auto")), this.tile("☀️", "Always day", () => this.onTime("day")), this.tile("🌙", "Always night", () => this.onTime("night"))], "admin-tiles"));
     }
     this.body.replaceChildren(...out);
@@ -175,7 +178,7 @@ export class AdminPanel {
       const n = p.name;
       acts.append(this.chip("Go to", `/tpto ${n}`), this.chip("Bring", `/bring ${n}`), this.chip("Heal", `/heal ${n}`), this.chip("+$1000", `/give ${n} 1000`),
         this.chip("Manager", `/title ${n} manager`), this.chip("Freeze 15s", `/freeze ${n} 15`), this.chip("Mute 10m", `/mute ${n} 10`),
-        this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"), this.chip("Cárcel 1h", `/jail ${n} 60`, false, "danger"), this.chip("Liberar", `/unjail ${n}`));
+        this.chip("⚡ Rayo", `/smite ${n}`, false, "danger"), this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"), this.chip("Cárcel 1h", `/jail ${n} 60`, false, "danger"), this.chip("Liberar", `/unjail ${n}`));
       const head = document.createElement("div"); head.className = "admin-phead"; head.append(name, info); row.append(head, acts); list.append(row);
     }
   }

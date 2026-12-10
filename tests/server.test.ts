@@ -1633,10 +1633,48 @@ describe("respawn", () => {
       const p = new Player("r", "Rider", { head: "default", body: "default" }, c, s.x, s.y, null); game.join(p);
       p.x = s.x + 96; p.y = s.y;
       game.kill(p);
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(5100);                    // RESPAWN_MS (5 s)
       expect(p.deadUntil).toBe(0);
       expect(p.x).toBe(s.x + 96); expect(p.y).toBe(s.y);
-      expect(c.got.some((m) => m.t === "respawn" && m.x === s.x + 96)).toBe(true);
+      expect(c.got.some((m) => m.t === "respawn" && m.x === s.x + 96 && m.shield === 3000)).toBe(true);
+      expect(p.god).toBe(true);                       // a few seconds of protection after getting up
+      vi.advanceTimersByTime(3100);
+      expect(p.god).toBe(false);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("admin powers", () => {
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-powers-${Date.now()}-${Math.random()}.json`));
+    const ca = fakeConn(), cb = fakeConn(), s = map.spawns[0];
+    const admin = new Player("adm", "Boss", { head: "default", body: "default" }, ca, s.x, s.y, null); admin.admin = true;
+    const v = new Player("v", "Vic", { head: "default", body: "default" }, cb, s.x + 60, s.y, null);
+    game.join(admin); game.join(v);
+    const cmd = (who: Player, t: string) => { who.lastChat = 0; who.tokens = 40; game.handle(who, { t: "chat", text: t }); };
+    return { game, admin, v, ca, cb, cmd };
+  };
+  it("fireworks, confetti and heal send their effect to players nearby", () => {
+    const { admin, cb, cmd } = mk();
+    cmd(admin, "/fireworks 5"); cmd(admin, "/confetti"); cmd(admin, "/heal Vic");
+    const kinds = cb.got.filter((m) => m.t === "power").map((m) => (m as { kind: string; n?: number }).kind);
+    expect(kinds).toEqual(["fireworks", "confetti", "heal"]);
+    expect(cb.got.some((m) => m.t === "power" && m.kind === "fireworks" && m.n === 5)).toBe(true);
+  });
+  it("/smite throws a bolt and knocks the player out; admins can't be smitten and players can't use it", () => {
+    vi.useFakeTimers();
+    try {
+      const { admin, v, cb, cmd } = mk();
+      cmd(v, "/smite Boss"); expect(admin.deadUntil).toBe(0);
+      cmd(admin, "/smite Vic");
+      expect(cb.got.some((m) => m.t === "power" && m.kind === "smite")).toBe(true);
+      vi.advanceTimersByTime(300);
+      expect(v.deadUntil).toBeGreaterThan(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("an admin teleport leaves a puff where they left and where they land", () => {
+    const { admin, cb, cmd } = mk();
+    cmd(admin, `/tp ${Math.round(admin.x + 40)} ${Math.round(admin.y)}`);
+    expect(cb.got.filter((m) => m.t === "power" && m.kind === "tp").length).toBe(2);
   });
 });

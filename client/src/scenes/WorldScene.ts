@@ -625,7 +625,16 @@ export class WorldScene extends Phaser.Scene {
       }
       case "heist": { this.heistEnd = m.sec > 0 ? Date.now() + m.sec * 1000 : 0; break; }
       case "jail": { this.showJail(m.until, m.reason); break; }
-      case "power": { if (m.kind === "jail") this.jailFx(m.x, m.y); break; }
+      case "power": {
+        const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
+        if (m.kind === "jail") this.jailFx(m.x, m.y);
+        else if (m.kind === "fireworks") this.fireworksFx(m.x, m.y, m.n ?? 6, d);
+        else if (m.kind === "confetti") this.confettiFx(m.x, m.y, d);
+        else if (m.kind === "smite") this.smiteFx(m.x, m.y, d);
+        else if (m.kind === "tp") this.tpFx(m.x, m.y, d);
+        else if (m.kind === "heal") this.healFx(m.x, m.y, d);
+        break;
+      }
       case "wanted": {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
@@ -743,7 +752,11 @@ export class WorldScene extends Phaser.Scene {
         this.audio.death(who ? Math.hypot(who.x - this.player.x, who.y - this.player.y) : 0);
       }
       if (m.id === this.myId) { this.dead = true; this.player.setState_(this.player.dir, "dead"); this.hud.addChat("", "You were knocked out. Respawning...", true); } break;
-      case "respawn": if (m.id === this.myId) {
+      case "respawn": {
+        const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch;
+        if (ch && m.shield) this.shieldFx(ch, m.shield);
+      }
+      if (m.id === this.myId) {
         this.dead = false; this.player.hp = m.hp; this.player.setPosition(m.x, m.y); this.player.setState_("south", "idle");
         this.hud.setHp(m.hp, this.player.maxHp);
       } break;
@@ -1417,5 +1430,145 @@ export class WorldScene extends Phaser.Scene {
       }
       this.audio.carDoor();
     });
+  }
+
+  /** respawn protection: a soft shimmering bubble that follows the character and fades out */
+  private shieldFx(ch: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject, ms: number) {
+    const g = this.add.graphics(), t0 = this.time.now;
+    const upd = () => {
+      const t = this.time.now - t0, left = ms - t;
+      if (left <= 0 || !ch.active) { this.events.off("update", upd); g.destroy(); return; }
+      const blink = left < 800 ? (Math.floor(t / 90) % 2 ? 0.25 : 1) : 1, pulse = 0.5 + 0.5 * Math.sin(t / 140);
+      const cx = ch.x, cy = ch.y - 26, r = 30 + pulse * 2;
+      g.clear().setDepth(ch.y + 2).setAlpha(blink);
+      g.fillStyle(0x7fe8ff, 0.10 + pulse * 0.05).fillCircle(cx, cy, r);
+      g.lineStyle(2, 0xbff6ff, 0.55 + pulse * 0.3).strokeCircle(cx, cy, r);
+      g.lineStyle(1, 0xffffff, 0.5).beginPath().arc(cx, cy, r - 5, -2.4 + t / 400, -1.6 + t / 400).strokePath();
+      for (let i = 0; i < 3; i++) {
+        const a = t / 350 + (i * Math.PI * 2) / 3;
+        g.fillStyle(0xffffff, 0.8).fillCircle(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.9, 2);
+      }
+    };
+    this.events.on("update", upd);
+  }
+
+  // ---------------------------------------------------------------- admin powers (visual only; the server decides)
+  private fxFrame(row: string) { return { fw_red: 0, fw_gold: 1, fw_purple: 2, fw_blue: 3, fw_green: 4, fw_pink: 5, confetti: 6, sparkler: 7 }[row] ?? 0; }
+  /** play one row of the admin_fx sheet as a glowing (ADD) sprite */
+  private fxBurst(row: string, x: number, y: number, scale: number, frames = 6, frameMs = 70, depth = 1e6) {
+    const r = this.fxFrame(row), img = this.add.image(x, y, "admin_fx", r * 6).setBlendMode(Phaser.BlendModes.ADD).setScale(scale).setDepth(depth);
+    let f = 0;
+    const ev = this.time.addEvent({ delay: frameMs, repeat: frames - 1, callback: () => { f++; if (f < frames) img.setFrame(r * 6 + f); } });
+    this.tweens.add({ targets: img, alpha: 0, scale: scale * 1.15, delay: frames * frameMs, duration: 650, ease: "Quad.easeIn", onComplete: () => { ev.remove(); img.destroy(); } });
+    return img;
+  }
+  /** rockets fly up from the admin, leave a sparkling trail and burst in colour */
+  private fireworksFx(x: number, y: number, n: number, dist: number) {
+    const colours = ["fw_red", "fw_gold", "fw_purple", "fw_blue", "fw_green", "fw_pink"];
+    const tint: Record<string, number> = { fw_red: 0xff5a5a, fw_gold: 0xffc94a, fw_purple: 0xc77dff, fw_blue: 0x5ab0ff, fw_green: 0x6dff8a, fw_pink: 0xff6fd0 };
+    for (let i = 0; i < n; i++) {
+      this.time.delayedCall(i * 380 + Math.random() * 200, () => {
+        const c = colours[Math.floor(Math.random() * colours.length)];
+        const tx = x + (Math.random() - 0.5) * 420, ty = y - 170 - Math.random() * 160;
+        const rocket = this.add.circle(x + (Math.random() - 0.5) * 30, y - 10, 3, 0xfff3c4).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e6);
+        const trail = this.time.addEvent({ delay: 30, loop: true, callback: () => {
+          const s = this.add.circle(rocket.x + (Math.random() - .5) * 3, rocket.y + 4, 2 + Math.random() * 1.5, tint[c]).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e6 - 1);
+          this.tweens.add({ targets: s, alpha: 0, y: s.y + 14, scale: .2, duration: 380, onComplete: () => s.destroy() });
+        } });
+        this.audio.power("firework", dist);
+        this.tweens.add({ targets: rocket, x: tx, y: ty, duration: 650, ease: "Sine.easeOut", onComplete: () => {
+          trail.remove(); rocket.destroy();
+          this.fxBurst(c, tx, ty, 2.6 + Math.random() * 0.8);
+          const flash = this.add.circle(tx, ty, 70, tint[c], 0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e6 - 2);
+          this.tweens.add({ targets: flash, alpha: 0, scale: 2.2, duration: 420, onComplete: () => flash.destroy() });
+          for (let k = 0; k < 14; k++) {      // falling glitter after the burst
+            const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 70;
+            const g = this.add.circle(tx + Math.cos(a) * r, ty + Math.sin(a) * r, 1.6, tint[c]).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e6);
+            this.tweens.add({ targets: g, y: g.y + 60 + Math.random() * 60, alpha: 0, delay: 350, duration: 900 + Math.random() * 500, ease: "Quad.easeIn", onComplete: () => g.destroy() });
+          }
+        } });
+      });
+    }
+  }
+  /** a confetti cannon: the burst sprite plus paper pieces that flutter down */
+  private confettiFx(x: number, y: number, dist: number) {
+    this.audio.power("confetti", dist);
+    this.fxBurst("confetti", x, y - 90, 3, 5, 90).setAlpha(.9);
+    const cols = [0xff4d6d, 0xffd23f, 0x3ec1ff, 0x7dff6a, 0xc77dff, 0xff9f1c, 0xffffff];
+    for (let i = 0; i < 70; i++) {
+      const p = this.add.rectangle(x, y - 30, 5, 3, cols[i % cols.length]).setDepth(1e6).setAngle(Math.random() * 360);
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 120 + Math.random() * 180;
+      const tx = x + Math.cos(a) * v, ty = y - 30 + Math.sin(a) * v;
+      this.tweens.add({ targets: p, x: tx, y: ty, angle: p.angle + 360, duration: 450, ease: "Cubic.easeOut", onComplete: () => {
+        this.tweens.add({ targets: p, y: ty + 140 + Math.random() * 80, x: tx + (Math.random() - .5) * 60, angle: p.angle + 720, scaleX: { from: 1, to: -1 }, yoyo: false,
+          alpha: 0, duration: 1600 + Math.random() * 900, ease: "Sine.easeIn", onComplete: () => p.destroy() });
+      } });
+    }
+  }
+  /** lightning from the sky: a jagged bolt that flickers, a white flash, sparks and a scorch mark */
+  private smiteFx(x: number, y: number, dist: number) {
+    const cam = this.cameras.main, top = cam.worldView.y - 40;
+    const g = this.add.graphics().setDepth(1e6).setBlendMode(Phaser.BlendModes.ADD);
+    const bolt = () => {
+      const pts: [number, number][] = [[x + (Math.random() - .5) * 80, top]];
+      const steps = 12;
+      for (let i = 1; i < steps; i++) { const k = i / steps; pts.push([x + (Math.random() - .5) * 46 * (1 - k * .7), top + (y - 30 - top) * k]); }
+      pts.push([x, y - 20]);
+      return pts;
+    };
+    const draw = (pts: [number, number][], a: number) => {
+      g.clear();
+      for (const [w, col, al] of [[14, 0x3f7dff, .25], [7, 0x9fd0ff, .6], [3, 0xffffff, 1]] as const) {
+        g.lineStyle(w, col, al * a).beginPath().moveTo(pts[0][0], pts[0][1]);
+        for (const p of pts) g.lineTo(p[0], p[1]);
+        g.strokePath();
+      }
+      // a side branch
+      const k = 4 + Math.floor(Math.random() * 5), [bx, by] = pts[k];
+      g.lineStyle(2, 0xcfe8ff, .8 * a).beginPath().moveTo(bx, by).lineTo(bx + (Math.random() - .5) * 70, by + 40).lineTo(bx + (Math.random() - .5) * 90, by + 75).strokePath();
+    };
+    let n = 0;
+    const flick = this.time.addEvent({ delay: 70, repeat: 4, callback: () => { n++; draw(bolt(), n % 2 ? 1 : .55); } });
+    draw(bolt(), 1);
+    this.time.delayedCall(420, () => { flick.remove(); this.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() }); });
+    this.audio.power("smite", dist);
+    if (dist < 700) { cam.flash(120, 220, 235, 255, true); cam.shake(260, 0.012); }
+    const scorch = this.add.ellipse(x, y, 70, 26, 0x000000, 0.55).setDepth(-40);
+    this.tweens.add({ targets: scorch, alpha: 0, delay: 3500, duration: 2500, onComplete: () => scorch.destroy() });
+    const ring = this.add.ellipse(x, y, 20, 8).setStrokeStyle(3, 0xbfe4ff, 1).setDepth(1e6).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: ring, scaleX: 7, scaleY: 7, alpha: 0, duration: 500, ease: "Cubic.easeOut", onComplete: () => ring.destroy() });
+    for (let i = 0; i < 26; i++) {
+      const a = -Math.PI * Math.random(), v = 30 + Math.random() * 90;
+      const s = this.add.rectangle(x, y - 8, 3, 3, i % 3 ? 0xbfe4ff : 0xffffff).setDepth(1e6).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: s, x: x + Math.cos(a) * v, y: y - 8 + Math.sin(a) * v * .6, alpha: 0, duration: 450 + Math.random() * 300, ease: "Cubic.easeOut", onComplete: () => s.destroy() });
+    }
+  }
+  /** teleport: a ring of light that collapses, a soft smoke puff and rising sparkles */
+  private tpFx(x: number, y: number, dist: number) {
+    this.audio.power("tp", dist);
+    const cy = y - 24;
+    const ring = this.add.ellipse(x, y - 2, 64, 22).setStrokeStyle(3, 0xc79bff, 1).setDepth(y + 1).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: ring, scaleX: .1, scaleY: .1, alpha: .2, duration: 380, ease: "Back.easeIn", onComplete: () => ring.destroy() });
+    const col = this.add.rectangle(x, cy, 30, 70, 0xb48cff, .35).setDepth(y + 2).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: col, scaleX: 0, alpha: 0, duration: 420, ease: "Quad.easeIn", onComplete: () => col.destroy() });
+    for (let i = 0; i < 9; i++) {
+      const p = this.add.circle(x + (Math.random() - .5) * 30, y - 6, 10 + Math.random() * 8, 0xd9d4e8, .55).setDepth(y + 3);
+      this.tweens.add({ targets: p, x: p.x + (Math.random() - .5) * 60, y: p.y - 10 - Math.random() * 20, scale: 1.8, alpha: 0, duration: 600 + Math.random() * 300, ease: "Cubic.easeOut", onComplete: () => p.destroy() });
+    }
+    for (let i = 0; i < 12; i++) {
+      const s = this.add.star(x + (Math.random() - .5) * 40, cy + 20, 4, 1.5, 4, 0xffffff).setDepth(y + 4).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: s, y: cy - 40 - Math.random() * 30, angle: 180, alpha: 0, delay: Math.random() * 150, duration: 700, onComplete: () => s.destroy() });
+    }
+  }
+  /** healing: a green glow at the feet and little crosses floating up */
+  private healFx(x: number, y: number, dist: number) {
+    this.audio.power("heal", dist);
+    const glow = this.add.ellipse(x, y - 2, 70, 24, 0x5dff9a, .45).setDepth(y - 1).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0, scaleX: 1.4, scaleY: 1.4, duration: 900, onComplete: () => glow.destroy() });
+    for (let i = 0; i < 10; i++) {
+      const c = this.add.text(x + (Math.random() - .5) * 46, y - 10 - Math.random() * 20, "+", { fontFamily: "Inter, sans-serif", fontSize: `${14 + Math.random() * 8}px`, fontStyle: "900", color: "#7dffae", stroke: "#0b5a2c", strokeThickness: 3 })
+        .setOrigin(.5).setDepth(y + 5);
+      this.tweens.add({ targets: c, y: c.y - 50 - Math.random() * 30, alpha: 0, delay: i * 60, duration: 900, ease: "Sine.easeOut", onComplete: () => c.destroy() });
+    }
   }
 }

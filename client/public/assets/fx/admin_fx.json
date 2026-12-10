@@ -1,0 +1,37 @@
+{
+ "cell": 96,
+ "rows": {
+  "fw_red": {
+   "row": 0,
+   "frames": 6
+  },
+  "fw_gold": {
+   "row": 1,
+   "frames": 6
+  },
+  "fw_purple": {
+   "row": 2,
+   "frames": 6
+  },
+  "fw_blue": {
+   "row": 3,
+   "frames": 6
+  },
+  "fw_green": {
+   "row": 4,
+   "frames": 6
+  },
+  "fw_pink": {
+   "row": 5,
+   "frames": 6
+  },
+  "confetti": {
+   "row": 6,
+   "frames": 5
+  },
+  "sparkler": {
+   "row": 7,
+   "frames": 5
+  }
+ }
+}
