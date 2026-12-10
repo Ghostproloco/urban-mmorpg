@@ -1,3 +1,4 @@
+import { cameraFlash, framePhoto, showSelfie } from "../ui/Selfie";
 import { logoutFirebase } from "../net/firebaseAuth";
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
@@ -258,6 +259,7 @@ export class WorldScene extends Phaser.Scene {
     };
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
+    this.menu.onSelfie = () => this.takeSelfie();
     this.menu.homeCtx = () => ({
       home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
       friends: (this.menu.social?.friends ?? []).filter((f) => f.status === "friend"),
@@ -340,6 +342,7 @@ export class WorldScene extends Phaser.Scene {
     // keys 1-8 = emotes
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => {
       if (ev.key.toLowerCase() === "r" && this.controls.enabled && !this.panel.isOpen()) this.net.send({ t: "weapon", op: "reload" });
+      if (ev.key.toLowerCase() === "p" && this.controls.enabled && !this.panel.isOpen() && !document.querySelector(".selfie")) this.takeSelfie();   // P: selfie
       if (ev.key.toLowerCase() === "b" && this.controls.enabled && !this.panel.isOpen()) this.hud.onDance(((this.player.dance ?? -1) + 1) % 4);   // B: dance (again = next move)
       if (!this.controls.enabled) return;
       const n = Number(ev.key);
@@ -405,6 +408,27 @@ export class WorldScene extends Phaser.Scene {
   private zoomBy(d: number) {
     this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel + d * 0.5, 0.5, 3);
     this.cameras.main.zoomTo(this.zoomLevel, 150, "Linear", false, (_c: unknown, p: number) => { if (p >= 1) this.applyCameraBounds(); });
+  }
+
+  /** where you are, for the selfie caption: the room you are in, else the smallest district around you */
+  private placeName() {
+    if (this.currentRoom?.title) return this.currentRoom.title;
+    const p = this.player, z = this.map.zones.filter((z) => p.x >= z.x && p.x < z.x + z.w && p.y >= z.y && p.y < z.y + z.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    return z?.name ?? "Urban City";
+  }
+  private takeSelfie() {
+    if (document.querySelector(".selfie")) return;
+    this.hud.onEmote(1);                                       // a smile for the camera (others see it too)
+    const name = this.player.playerName, place = this.placeName();
+    this.time.delayedCall(350, () => {
+      this.audio.shutter(); cameraFlash();
+      this.game.renderer.snapshot((shot) => {
+        const wasOn = this.controls.enabled; this.controls.enabled = false;
+        const cam = this.cameras.main, v = cam.worldView;
+        const fx = (this.player.x - v.x) / v.width, fy = (this.player.y - 30 - v.y) / v.height;
+        showSelfie(framePhoto(shot as HTMLImageElement, { name, place, fx, fy }), () => { this.controls.enabled = wasOn; });
+      });
+    });
   }
 
   private nearestBench(x: number, y: number, range: number) {

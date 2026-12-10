@@ -764,3 +764,10 @@
 - Cliente: `client/src/char/Pet.ts` la dibuja detrás de ti (anda, corre si se queda lejos, se sienta al pararte 1,2 s, aparece a tu lado tras puertas o teletransporte).
 - Arte provisional hecho por código: `tools/make_pets.py` → `client/public/assets/pets/`. Prompt para el arte bueno: `ASSET_PROMPTS.md` §33.
 - Probado: 3 tests (`tests/pets.test.ts`), todos los tests, navegador: tienda Pet Corner con las 4 mascotas, husky siguiendo y sentándose, gato andando. NO probado: comprar con dinero real de una cuenta en el navegador (el invitado tiene $250; la compra está cubierta por el test), iPhone, ver la mascota de otro jugador con dos navegadores.
+
+### Selfies (10 dic 2026)
+- App **Selfie** en el móvil del juego (y tecla P): tu personaje sonríe (emote visible para todos), suena el obturador (`camera_shutter`, ElevenLabs), destello blanco y foto.
+- `client/src/ui/Selfie.ts`: captura del canvas (`renderer.snapshot`, sin la interfaz), recorte cercano centrado en ti, marco claro con «URBAN CITY ONLINE», tu nombre, el sitio (sala o distrito) y la fecha.
+- «Guardar»: en iPhone abre el menú de compartir (Guardar imagen, WhatsApp…); en ordenador descarga el PNG.
+- Icono provisional por código: `tools/make_camera_icon.py` (prompt en `ASSET_PROMPTS.md` §34).
+- Probado: navegador (app del móvil y tecla P, foto con marco, descarga del PNG, cerrar devuelve los controles). NO probado: compartir en iPhone real ni el sonido escuchado.

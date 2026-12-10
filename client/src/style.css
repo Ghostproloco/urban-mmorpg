@@ -937,3 +937,13 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 /* dance buttons under the emotes */
 .emote-picker .dance-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-top: 4px; }
 .emote-picker .dance-row button { width: auto; height: 30px; border-radius: 6px; background: #3a2050; border: 1px solid #c07bff; color: #f3e6ff; font: 700 12px Inter, system-ui, sans-serif; }
+/* selfie (ui/Selfie.ts) */
+.selfie { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; background:rgba(8,12,20,.72); padding:10px; box-sizing:border-box; }
+.selfie-card { display:flex; flex-direction:column; align-items:center; gap:8px; max-width:100%; max-height:100%; animation:selfiein .35s ease-out; }
+.selfie-card img { max-width:min(760px,100%); max-height:calc(100vh - 80px); border-radius:4px; box-shadow:0 8px 30px rgba(0,0,0,.6); transform:rotate(-1.2deg); }
+.selfie-btns { display:flex; gap:10px; }
+.selfie-btns button { font:800 15px Inter,system-ui,sans-serif; padding:9px 18px; border-radius:10px; border:2px solid #3b5368; background:#14212d; color:#fff; cursor:pointer; }
+.selfie-btns .selfie-save { background:#e0463a; border-color:#ff8b7f; }
+.selfie-flash { position:fixed; inset:0; z-index:80; background:#fff; pointer-events:none; animation:selfieflash .45s ease-out forwards; }
+@keyframes selfieflash { from { opacity:.95 } to { opacity:0 } }
+@keyframes selfiein { from { transform:scale(.85); opacity:0 } to { transform:none; opacity:1 } }

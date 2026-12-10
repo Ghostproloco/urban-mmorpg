@@ -43,6 +43,7 @@ export class Menu {
   onDeleteAccount: (confirm: string) => void = () => {};
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
+  onSelfie: () => void = () => {};
   onChat: () => void = () => {};
   isAdmin: () => boolean = () => false;
   onAdmin: () => void = () => {};
@@ -350,6 +351,7 @@ export class Menu {
       app("account", "lock", "Cuenta", () => this.show("account"));
       app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
       app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
+      app("selfie", "camera", "Selfie", () => { this.toggle(false); this.onSelfie(); });
       app("daily", "gift", "Recompensa", () => this.onDaily());
       app("bag", "bag", "Inventario", () => this.show("bag"));
       app("guide", "cap", "Guía", () => { this.toggle(false); showHelp(); });

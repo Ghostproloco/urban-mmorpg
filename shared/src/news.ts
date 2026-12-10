@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-selfie", date: "10 Dec 2026", title: "Selfies", items: [
+    "Nueva app Selfie en el móvil (o tecla P): sonríe, flash y foto con el marco de Urban City, tu nombre, el sitio y la fecha.",
+    "Pulsa Guardar para guardarla en tus fotos o mandarla por WhatsApp.",
+  ] },
   { id: "2026-12-10-pets", date: "10 Dec 2026", title: "Mascotas", items: [
     "Nuevo puesto Pet Corner en Sunset Park: perro canela, husky, gato naranja y gato negro.",
     "Úsala desde la mochila y te seguirá por toda la ciudad; cuando te paras, se sienta. Úsala otra vez para dejarla en casa.",
