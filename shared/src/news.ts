@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-medals", date: "10 Dec 2026", title: "Logros y títulos", items: [
+    "Nueva app Logros en el móvil: gana medallas pescando, buscando tesoros, rescatando bañistas, bailando, pinchando y corriendo.",
+    "Cada medalla es un título: elige uno en Móvil > Logros y todos lo verán en dorado bajo tu nombre.",
+  ] },
   { id: "2026-12-10-tourney", date: "10 Dec 2026", title: "Torneo de pesca", items: [
     "De vez en cuando empieza un torneo de pesca de 10 minutos. Gana quien saque el pez más caro.",
     "Premios: $1500, $800 y $400 para los tres primeros. Arriba verás quién va ganando.",

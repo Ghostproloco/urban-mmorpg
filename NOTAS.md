@@ -812,3 +812,9 @@
 - `FishTourney` en `server/src/fishing.ts`: uno cada 30–45 min (el primero a los 12–20 min de arrancar) o con `/torneo` (admin). Dura 10 min; cuenta la mejor pieza (por precio) de cada jugador. Al acabar: $1500 / $800 / $400 a los tres primeros (si siguen conectados), XP y `inv.tourney_wins` al ganador. Aviso cuando alguien pasa a liderar.
 - Mensaje `{t:"tourney", on, until, top}`; el cliente muestra un cartel arriba con la cuenta atrás y el top 3 (`Hud.setTourney`, solo texto: los nombres no se meten como HTML).
 - Probado: 2 tests (`tests/tourney.test.ts`), navegador: `/torneo`, aviso y cartel con la cuenta atrás. NO probado: pescar de verdad durante un torneo en el navegador (el reparto sí en el test).
+
+### Logros y títulos (10 dic 2026)
+- `shared/src/medals.ts`: 11 medallas (pescador 25 peces, maestro pescador 12 especies, campeón de torneo, buscatesoros 5 cofres, explorador 20, socorrista 10 rescates, bailarín 10 propinas de concierto, DJ 5 temas, corredor 1 carrera sobre ruedas, velocista 10, amigo de los animales con mascota). Se calculan desde `inv` (contadores nuevos: `rescues_total`, `concert_tips`, `dj_drops`; ya había `wheel_wins`, `tourney_wins`, tesoros).
+- Servidor: `checkMedals(p)` en cada `save()` avisa (`{t:"medal"}`) solo de las nuevas (al entrar se cargan sin aviso). `{t:"wear", medal}` elige título (solo si lo tienes); va en el snapshot como `wear`.
+- Cliente: app y pestaña «Logros» en el móvil con barras de progreso y botón «Usar título»; el título sale en dorado «…» bajo el nombre (solo texto). Confeti y sonido al ganar una.
+- Probado: 2 tests (`tests/medals.test.ts`), navegador: abrir 5 cofres → aviso de medalla, pestaña Logros, título puesto. NO probado: iPhone, otro jugador viendo el título.

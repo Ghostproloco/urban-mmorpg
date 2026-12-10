@@ -49,6 +49,7 @@ export type ClientMsg =
   | { t: "dance"; move: number }
   | { t: "dj"; op: "drop" }
   | { t: "treasure"; i: number }
+  | { t: "wear"; medal: string | null }
   | { t: "cityevent"; op: "gold" | "icecream" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
@@ -77,6 +78,8 @@ export interface SnapPlayer {
   pet?: string;
   /** skateboard or bike they have out (id in RIDES); hidden indoors and in the water */
   ride?: string;
+  /** medal title they wear under their name (medals.ts) */
+  wear?: string;
 }
 
 /** Remote Control (admin window): one row per connected player and one line of the activity log */
@@ -139,6 +142,7 @@ export type ServerMsg =
   /** a DJ dropped the beat at the booth (x, y) */
   | { t: "djdrop"; x: number; y: number; by: string }
   | { t: "treasure"; i: number; x: number; y: number; found: number; reward: number; medal?: boolean }
+  | { t: "medal"; id: string }
   | { t: "tourney"; on: boolean; until: number; top: import("./fishing").TourneyEntry[] }
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }

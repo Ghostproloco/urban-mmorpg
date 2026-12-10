@@ -2,7 +2,7 @@ import { cameraFlash, framePhoto, showSelfie } from "../ui/Selfie";
 import { logoutFirebase } from "../net/firebaseAuth";
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
-import { EVENT_NAME, weatherAt, isWet, type Weather, RIDE_BY_ID, inRoom,
+import { MEDAL_BY_ID, EVENT_NAME, weatherAt, isWet, type Weather, RIDE_BY_ID, inRoom,
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
@@ -265,6 +265,7 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.onSelfie = () => this.takeSelfie();
+    this.menu.onWear = (id) => this.net.send({ t: "wear", medal: id });
     this.menu.homeCtx = () => ({
       home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
       friends: (this.menu.social?.friends ?? []).filter((f) => f.status === "friend"),
@@ -807,6 +808,12 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "tourney": this.hud.setTourney(m.on ? m : null); break;
+      case "medal": {
+        const md = MEDAL_BY_ID[m.id]; if (!md) break;
+        this.floatText(this.player.x, this.player.y - 80, `¡Medalla: ${md.name}!`, "#ffd56b");
+        this.confettiFx(this.player.x, this.player.y - 40, 0); this.audio.reward();
+        break;
+      }
       case "cityevent": {
         const old = this.cityEv?.ev;
         if (m.fx === "gold" && old) { this.cityEv!.goldBurst(old.x, old.y); this.audio.reward(); this.floatText(old.x, old.y - 60, `${m.by} · +$${m.amount}`, "#ffd84a"); }
@@ -906,7 +913,7 @@ export class WorldScene extends Phaser.Scene {
 
   private syncSelf(p: SnapPlayer) {
     this.player.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
-    this.player.carry=p.carry; this.player.setPet(p.pet); this.player.ride = p.ride;
+    this.player.carry=p.carry; this.player.setPet(p.pet); this.player.ride = p.ride; this.player.setWear(p.wear);
     this.player.hp = p.hp;
     if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
   }
@@ -923,7 +930,7 @@ export class WorldScene extends Phaser.Scene {
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
-    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance; r.ch.setPet(p.pet); r.ch.ride = p.ride;
+    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance; r.ch.setPet(p.pet); r.ch.ride = p.ride; r.ch.setWear(p.wear);
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     r.ch.setSwimming(this.world.isWater(r.ch.x, r.ch.y));

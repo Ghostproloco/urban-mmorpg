@@ -36,3 +36,4 @@ export * from "./treasure";
 export * from "./ride";
 export * from "./weather";
 export * from "./events";
+export * from "./medals";

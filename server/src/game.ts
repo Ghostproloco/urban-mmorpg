@@ -3,6 +3,7 @@ import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
+import { MEDALS, MEDAL_BY_ID, earnedMedals, medalEarned, wornTitle } from "@urban/shared";
 import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS, RIDES, RIDE_BY_ID, inRoom } from "@urban/shared";
 import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TREASURE_RANGE, TREASURE_REWARD, TREASURE_XP, treasureKey, treasureSpots, treasuresFound } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
@@ -89,6 +90,7 @@ export class Player {
   pet: string | undefined = undefined;
   /** skateboard / bike out (RIDES id) */
   ride: string | undefined = undefined;
+  medalsKnown?: Set<string>;
   lastCollect = 0;
   picking: {id:number;until:number} | null = null;
   lastEcon = 0;
@@ -97,7 +99,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance, pet: this.pet, ride: this.ride }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance, pet: this.pet, ride: this.ride, wear: wornTitle(this.inv) }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -262,6 +264,7 @@ export class Game {
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
     { const pet = PETS[(p.inv.pet_out ?? 0) - 1]; if (pet && p.inv[`pet_${pet.id}`]) p.pet = pet.id; }        // your pet comes back with you
+    this.checkMedals(p);                                                            // what they already have (no notices)
     { const r = RIDES[(p.inv.ride_out ?? 0) - 1]; if (r && p.inv[`ride_${r.id}`]) p.ride = r.id; }             // and your board / bike
     const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
@@ -298,8 +301,19 @@ export class Game {
   }
 
   save(p: Player) {
+    this.checkMedals(p);
     if (p.userId) this.store.saveProgress(p.userId, { x: p.x, y: p.y, hp: Math.max(1, p.hp), money: p.money, inv: p.inv, look: p.look,
       kills: p.kills, deaths: p.deaths, playSeconds: p.timePlayed(), weapons: p.weapons, equipped: p.equipped, status: p.status, npcKills: p.npcKills }).catch(() => {});
+  }
+  /** tell the player about medals they just earned (checked whenever their progress is saved) */
+  checkMedals(p: Player) {
+    const now = earnedMedals(p.inv);
+    if (!p.medalsKnown) { p.medalsKnown = new Set(now); return; }
+    for (const id of now) if (!p.medalsKnown.has(id)) {
+      p.medalsKnown.add(id);
+      p.conn.send({ t: "medal", id });
+      p.conn.send({ t: "notice", text: `¡Nueva medalla: ${MEDAL_BY_ID[id].name}! Puedes llevarla como título en Móvil > Logros.` });
+    }
   }
   saveAll() { for (const p of this.players.values()) this.save(p); }
 
@@ -344,6 +358,13 @@ export class Game {
       case "dance": { const n = Number(m.move); p.dance = Number.isInteger(n) && n >= 0 && n < DANCES.length && !p.deadUntil && !this.cars.role(p) ? n : undefined; return; }
       case "dj": return this.onDjDrop(p);
       case "treasure": return this.onTreasure(p, m.i);
+      case "wear": {                                                       // wear an earned medal as your title (null = none)
+        const i = MEDALS.findIndex((q) => q.id === m.medal);
+        if (m.medal === null) delete p.inv.title_sel;
+        else if (i >= 0 && medalEarned(MEDALS[i], p.inv)) p.inv.title_sel = i + 1;
+        else return;
+        this.wallet(p); this.save(p); return;
+      }
       case "cityevent": if (!this.econThrottle(p)) this.events.handle(p, m.op); return;
       case "lifeguard": return m.op === "start" ? this.lifeguard.start(p) : this.lifeguard.stop(p);
       case "deliver": return this.onDeliver(p);
@@ -1051,6 +1072,7 @@ export class Game {
     const key = `${b.x},${b.y}`, now = Date.now();
     if (now < (this.djAt.get(key) ?? 0)) return p.conn.send({ t: "notice", text: `La pista necesita respirar: espera ${Math.ceil(((this.djAt.get(key) ?? 0) - now) / 1000)} s.` });
     this.djAt.set(key, now + DJ_COOLDOWN_MS);
+    p.inv.dj_drops = (p.inv.dj_drops ?? 0) + 1; this.save(p);
     this.broadcastNear(b.x, b.y, { t: "djdrop", x: b.x, y: b.y, by: p.name });
   }
   private onEmote(p: Player, e: unknown) {

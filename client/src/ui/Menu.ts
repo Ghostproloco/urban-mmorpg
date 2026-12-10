@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -16,7 +16,7 @@ import { LANGS, getLang, setLang, type Lang } from "../i18n";
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean; padSize: number; padOpacity: number; lefty: boolean }
-type Tab = "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
+type Tab = "medals" | "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true, padSize: 1, padOpacity: 1, lefty: false };
@@ -44,6 +44,7 @@ export class Menu {
   onProfile: () => void = () => {};
   onDaily: () => void = () => {};
   onSelfie: () => void = () => {};
+  onWear: (medal: string | null) => void = () => {};
   onChat: () => void = () => {};
   isAdmin: () => boolean = () => false;
   onAdmin: () => void = () => {};
@@ -314,7 +315,7 @@ export class Menu {
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
-  refresh() { if (this.isOpen() && (this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
+  refresh() { if (this.isOpen() && (this.tab === "medals" || this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
   /** social data changed: re-render friends / gang tabs if visible */
   setSocial(s: SocialState) {
     this.social = s;
@@ -333,8 +334,8 @@ export class Menu {
     this.tab = t;
     this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
-    const ticon = { contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
+    const title = { medals: "Logros", contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
+    const ticon = { medals: "diamond", contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -351,6 +352,7 @@ export class Menu {
       app("account", "lock", "Cuenta", () => this.show("account"));
       app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
       app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
+      app("medals", "diamond", `Logros · ${earnedMedals(this.inv()).length}/${MEDALS.length}`, () => this.show("medals"));
       app("selfie", "camera", "Selfie", () => { this.toggle(false); this.onSelfie(); });
       app("daily", "gift", "Recompensa", () => this.onDaily());
       app("bag", "bag", "Inventario", () => this.show("bag"));
@@ -389,6 +391,24 @@ export class Menu {
       if (this.isAdmin()) {
         const admin = el("button", "ui-btn account-admin", "Administración");
         admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
+      }
+    } else if (t === "medals") {
+      const inv = this.inv(), worn = MEDALS[(inv.title_sel ?? 0) - 1]?.id;
+      this.body.replaceChildren(el("p", "muted", "Gana medallas haciendo cosas por la ciudad. Las que tengas puedes llevarlas como título bajo tu nombre."));
+      for (const md of MEDALS) {
+        const have = medalEarned(md, inv), prog = Math.min(md.goal, md.progress(inv));
+        const row = el("div", "medal-row" + (have ? " have" : ""));
+        const icon = el("span", "medal-icon"); icon.innerHTML = ic(md.icon);
+        const info = el("div", "medal-info");
+        info.append(el("b", "", md.name), el("small", "muted", `${md.text} · ${prog}/${md.goal}`));
+        const bar = el("div", "medal-bar"), fill = el("i"); fill.style.width = `${Math.round(prog / md.goal * 100)}%`; bar.append(fill); info.append(bar);
+        row.append(icon, info);
+        if (have) {
+          const b = el("button", "medal-wear", worn === md.id ? "Quitar título" : "Usar título") as HTMLButtonElement;
+          b.onclick = () => { this.onWear(worn === md.id ? null : md.id); };
+          row.append(b);
+        }
+        this.body.append(row);
       }
     } else if (t === "skills") {
       this.renderSkills();

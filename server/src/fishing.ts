@@ -43,7 +43,7 @@ export class Fishing {
     this.g.broadcastNear(p.x, p.y, { t: "fishcaught", id: p.id, fish: f.id, first });
     this.tourney.caught(p, f);
     if (f.rarity === "legendaria") this.g.broadcast({ t: "notice", text: `🎣 ¡${p.name} ha pescado un ${f.name}! Solo los más pacientes lo consiguen.` });
-    if (p.userId) this.g.save(p);
+    this.g.save(p);                                                        // (only stored for accounts; also checks medals)
   }
 
   /** sell every fish in the bag at the Fish Market */

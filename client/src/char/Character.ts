@@ -118,6 +118,15 @@ export class Character extends Phaser.GameObjects.Container {
     g.lineStyle(1.5, 0xffffff, 0.3).strokeEllipse(0, -6, 64 + Math.sin(t + 1.3) * 6, 31 + Math.sin(t + 1.3) * 3);
   }
 
+  /** medal title under the name (medals.ts) */
+  private wearLabel?: Phaser.GameObjects.Text;
+  setWear(title?: string) {
+    if ((this.wearLabel?.text ?? "") === (title ?? "")) return;
+    if (!title) { this.wearLabel?.destroy(); this.wearLabel = undefined; return; }
+    this.wearLabel ??= this.scene.add.text(this.x, this.y, "", { fontFamily: "Inter, system-ui, sans-serif", fontSize: "9px", fontStyle: "bold", color: "#ffd56b",
+      stroke: "#000000", strokeThickness: 3, resolution: 3 }).setOrigin(0.5, 1).setDepth(1_000_010);
+    this.wearLabel.setText(`« ${title} »`);
+  }
   setDisplayName(name: string, tag?: string) {
     this.playerName = name; this.tag = tag ?? "";
     this.label.setText(this.tag ? `[${this.tag}] ${name}` : name);
@@ -489,7 +498,8 @@ export class Character extends Phaser.GameObjects.Container {
     // body bob is already in the frames; keep shadow fixed
     this.setDepth(this.y);
     const top = this.y + (ny - 38 - (this.hat.visible ? 9 : 0)) * this.scaleY;
-    this.label.setPosition(this.x, top);
+    if (this.wearLabel) { this.wearLabel.setPosition(this.x, top).setVisible(this.label.visible && this.visible); this.label.setPosition(this.x, top - 10); }
+    else this.label.setPosition(this.x, top);
     if (this.bubble) {
       if (now > this.bubbleUntil) { this.bubble.destroy(); this.bubble = undefined; }
       else this.bubble.setPosition(this.x - 8, top - 12);
@@ -502,7 +512,7 @@ export class Character extends Phaser.GameObjects.Container {
 
   destroy(fromScene?: boolean) {
     this.dizzy?.forEach((st) => st.destroy()); this.dizzy = null;
-    this.label.destroy();
+    this.label.destroy(); this.wearLabel?.destroy();
     this.bubble?.destroy();
     this.emote?.destroy();
     this.pet?.destroy(); this.pet = undefined;

@@ -64,6 +64,7 @@ export class CityEvents {
       for (const p of this.g.players.values()) {
         if (p.dance === undefined || p.deadUntil || Math.hypot(p.x - this.ev.x, p.y - this.ev.y) > CONCERT_RADIUS) continue;
         p.money += CONCERT_TIP; this.g.wallet(p, CONCERT_TIP); this.g.addXp(p, 2);
+        p.inv.concert_tips = (p.inv.concert_tips ?? 0) + 1; this.g.save(p);
         p.conn.send({ t: "cityevent", ev: this.ev, fx: "tip", amount: CONCERT_TIP });
       }
     }
