@@ -42,3 +42,15 @@ export function placeStall(map: MapData, meta: WorldMeta, o: { zone: string; obj
   map.labels.push({ x: Math.round(best.x), y: Math.round(best.y - 120), text: o.label });
   return true;
 }
+
+// ---- pet care: feed it (Pet Corner sells food) and it is happy for PET_HAPPY_MS; a happy pet out on a walk finds coins
+// now and then, and it does tricks when you ask (everybody around sees them).
+export const PET_FOOD = "petfood";
+export const PET_FOOD_PRICE = 25;
+export const PET_HAPPY_MS = 12 * 3600_000;
+export const PET_COIN = { min: 5, max: 25, everyMin: 120_000, everyMax: 180_000 } as const;
+export const PET_TRICKS = ["sit", "jump", "spin"] as const;
+export type PetTrick = (typeof PET_TRICKS)[number];
+export const PET_TRICK_NAMES: Record<PetTrick, string> = { sit: "Sentado", jump: "Salta", spin: "Da una vuelta" };
+/** inv.pet_fed = minute (since 1970) of the last meal */
+export const petHappy = (inv: Record<string, number>, now = Date.now()) => !!inv.pet_fed && now - inv.pet_fed * 60_000 < PET_HAPPY_MS;

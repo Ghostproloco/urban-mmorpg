@@ -1,5 +1,5 @@
 import { showHelp } from "./Help";
-import { WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
+import { PET_BY_ID, PET_TRICKS, PET_TRICK_NAMES, PET_HAPPY_MS, petHappy, WEEKLY_CATS, WEEKLY_PRIZES, type WeeklyBoard, MEDALS, earnedMedals, medalEarned, CAR_MODELS, LATEST_NEWS, LEVEL_MAX, NEWS, SKILLS, SKILL_MAX, levelOfInv, skillLevel, skillPoints, xpForLevel, xpOf, holdText, type MarketListing, type GangRank, type TurfInfo, CONTRACTS, contractStatus, WEAPONS, BAG_SLOTS, GANG_PRICE, ITEMS, type ServerMsg } from "@urban/shared";
 type SocialState = Extract<ServerMsg, { t: "social" }>;
 
 /** small DOM helper: never inject user-provided names as HTML */
@@ -16,7 +16,7 @@ import { LANGS, getLang, setLang, type Lang } from "../i18n";
 // Game menu window (skinned with raw/ui_windows.png): bag, controls, players, leaderboard, settings.
 
 export interface Settings { names: boolean; minimap: boolean; chat: boolean; night: boolean; sound: boolean; padSize: number; padOpacity: number; lefty: boolean }
-type Tab = "weekly" | "medals" | "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
+type Tab = "pet" | "weekly" | "medals" | "contracts" | "gps" | "garage" | "market" | "house" | "home" | "bag" | "fight" | "people" | "trophy" | "gear" | "news" | "account" | "about" | "nearby" | "skills";
 
 const KEY = "urban.settings";
 const DEFAULTS: Settings = { names: true, minimap: true, chat: true, night: true, sound: true, padSize: 1, padOpacity: 1, lefty: false };
@@ -46,6 +46,9 @@ export class Menu {
   onSelfie: () => void = () => {};
   onWear: (medal: string | null) => void = () => {};
   weekly: WeeklyBoard | null = null;
+  /** the pet you have out (PETS id) */
+  petOut: () => string | undefined = () => undefined;
+  onPet: (op: "feed" | "trick", trick?: string) => void = () => {};
   setWeekly(b: WeeklyBoard) { this.weekly = b; if (this.isOpen() && this.tab === "weekly") this.show("weekly"); }
   onChat: () => void = () => {};
   isAdmin: () => boolean = () => false;
@@ -317,6 +320,23 @@ export class Menu {
   }
   selfName?: () => string;
   /** re-render the current tab (e.g. after the inventory changed) */
+  private renderPet() {
+    const inv = this.inv(), pet = PET_BY_ID[this.petOut() ?? ""], happy = petHappy(inv);
+    this.body.replaceChildren();
+    if (!pet) { this.body.append(el("p", "muted", "Saca a tu mascota: úsala desde la mochila y te seguirá.")); return; }
+    const left = happy ? Math.max(1, Math.round((inv.pet_fed * 60_000 + PET_HAPPY_MS - Date.now()) / 3_600_000)) : 0;
+    const head = el("div", "pet-head"), pic = el("img", "pet-pic") as HTMLImageElement; pic.src = `assets/pets/${pet.id}_icon.png`; pic.alt = "";
+    const info = el("div"); info.append(el("b", "", pet.name), el("p", happy ? "pet-ok" : "pet-hungry", happy ? `Contento · ${left} h más. Paseando encuentra monedas.` : "Tiene hambre. Dale de comer para que esté contento y busque monedas."));
+    head.append(pic, info); this.body.append(head);
+    const feed = el("button", "ui-btn pet-btn", `Dar de comer (${inv.petfood ?? 0})`) as HTMLButtonElement;
+    feed.disabled = !(inv.petfood > 0); feed.onclick = () => this.onPet("feed");
+    this.body.append(feed);
+    if (!(inv.petfood > 0)) this.body.append(el("p", "muted", "Compra comida en el Pet Corner (Sunset Park) por $25."));
+    this.body.append(el("p", "big", "Trucos"));
+    const row = el("div", "pet-tricks");
+    for (const tr of PET_TRICKS) { const b = el("button", "ui-btn pet-btn", PET_TRICK_NAMES[tr]) as HTMLButtonElement; b.onclick = () => this.onPet("trick", tr); row.append(b); }
+    this.body.append(row);
+  }
   /** this week's top five per category (names are text, never HTML) and last week's winners */
   private renderWeekly() {
     const b = this.weekly;
@@ -340,7 +360,7 @@ export class Menu {
       this.body.append(g2);
     }
   }
-  refresh() { if (this.isOpen() && (this.tab === "medals" || this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
+  refresh() { if (this.isOpen() && (this.tab === "pet" || this.tab === "medals" || this.tab === "bag" || this.tab === "contracts" || this.tab === "skills" || this.tab === "home")) this.show(this.tab); }
   /** social data changed: re-render friends / gang tabs if visible */
   setSocial(s: SocialState) {
     this.social = s;
@@ -359,8 +379,8 @@ export class Menu {
     this.tab = t;
     this.root.dataset.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>(".menu-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    const title = { weekly: "Récords de la semana", medals: "Logros", contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
-    const ticon = { weekly: "trophy", medals: "diamond", contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
+    const title = { pet: "Mascota", weekly: "Récords de la semana", medals: "Logros", contracts: "Misiones", gps: "Mapa", garage: "Garaje", market: "Mercado", house: "Vivienda", home: "URBAN / CENTRAL", bag: "Inventario", fight: "Pandillas", people: "Amigos", trophy: "Récords", gear: "Configuración", news: "Noticias", account: "Cuenta", about: "Acerca de", nearby: "Ciudadanos", skills: "Nivel y habilidades" }[t];
+    const ticon = { pet: "paw", weekly: "trophy", medals: "diamond", contracts: "missions", gps: "map", garage: "key", market: "shop", house: "house", home: "city", bag: "bag", fight: "gang", people: "friends", trophy: "trophy", gear: "gear", news: "bell", account: "lock", about: "city", nearby: "user", skills: "star" }[t];
     const ic = (n: string) => `<img class="ic" src="assets/ui/icon_${n}.png" alt="" />`;
     this.root.querySelector(".menu-title")!.innerHTML = `${ic(ticon)}<span>${title}</span>`;
     if (t === "home") {
@@ -377,6 +397,7 @@ export class Menu {
       app("account", "lock", "Cuenta", () => this.show("account"));
       app("news", "bell", this.newsSeen() === LATEST_NEWS ? "Noticias" : "Noticias · NUEVO", () => this.show("news"));
       app("market", "shop", "Mercado", () => { this.onMarket({ op: "refresh" }); this.show("market"); });
+      if (Object.keys(this.inv()).some((k) => k.startsWith("pet_") && PET_BY_ID[k.slice(4)])) app("pet", "paw", "Mascota", () => this.show("pet"));
       app("weekly", "trophy", "Récords de la semana", () => this.show("weekly"));
       app("medals", "diamond", `Logros · ${earnedMedals(this.inv()).length}/${MEDALS.length}`, () => this.show("medals"));
       app("selfie", "camera", "Selfie", () => { this.toggle(false); this.onSelfie(); });
@@ -418,6 +439,8 @@ export class Menu {
         const admin = el("button", "ui-btn account-admin", "Administración");
         admin.onclick = () => { this.toggle(false); this.onAdmin(); }; this.body.append(admin);
       }
+    } else if (t === "pet") {
+      this.renderPet();
     } else if (t === "weekly") {
       this.renderWeekly();
     } else if (t === "medals") {

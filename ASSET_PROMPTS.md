@@ -627,3 +627,10 @@ Ahora es un dibujo provisional (`tools/make_records_board.py`, 80×88).
 ```
 Original 2D pixel-art game object, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background. A wooden notice board on two legs for a city plaza, with a small wooden roof, dark green felt, a golden trophy at the top and four short rows of blank lines with gold, silver and bronze dots (no readable text), about 80x88 px drawn inside a 128x128 canvas. No text, no logos, nothing copied from existing games.
 ```
+
+---
+# 39 · Comida de mascota, corazón e icono de huella → `raw/petcare.png`
+Ahora son dibujos provisionales (`tools/make_petfood.py`).
+```
+Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) a red pet bowl full of brown kibble, about 48x36 px, usable as an item icon, (2) a small pink pixel heart, about 18x16 px, (3) an orange paw print app icon, about 64x64 px. No text, no logos, nothing copied from existing games.
+```

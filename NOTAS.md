@@ -825,3 +825,11 @@
 - Cartel en Central Plaza (esquina sureste; E · Récords de la semana) y app «Récords de la semana» en el móvil: top 5 de cada récord, cuenta atrás y ganadores de la semana pasada. Nombres solo como texto.
 - Arte provisional por código: `tools/make_records_board.py` (prompt en `ASSET_PROMPTS.md` §38). El cartel es decorativo: no bloquea el paso.
 - Probado: 2 tests (`tests/weekly.test.ts`: semanas desde el lunes, ranking sin invitados, premios, cobro al volver), navegador: cartel, aviso «E · Récords de la semana», pantalla con datos de prueba (un nombre con `<b>` sale como texto). NO probado: el cambio de semana real en producción, iPhone.
+
+### Cuidar a la mascota (10 dic 2026)
+- Objeto `petfood` (Comida para mascota, $25) en el Pet Corner. Usarla con la mascota fuera la deja contenta 12 h (`inv.pet_fed` = minuto de la última comida; `petHappy`).
+- `server/src/petcare.ts` (`PetCare`): una mascota contenta que pasea contigo (te has movido en los últimos 10 s) encuentra $5–25 cada 2–3 min. Trucos `{t:"pet", op:"trick", trick}` (sentado / salta / vuelta, 1 cada 1,5 s) que ven todos los de alrededor (`{t:"pettrick"}`).
+- Cliente: app «Mascota» en el móvil (solo si tienes una): estado, «Dar de comer», trucos. `Pet.trick` anima sentarse, saltar, girar y comer (corazones); moneda con brillo y «+$».
+- Admin: `/mascota` da un husky y 3 comidas (para probar).
+- Arte provisional por código: `tools/make_petfood.py` (prompt §39).
+- Probado: 2 tests (`tests/petcare.test.ts`), navegador: `/mascota`, app Mascota, dar de comer (comida 3→2, «Contento · 12 h»), salto visible. NO probado: encontrar monedas paseando en el navegador (sí en el test), iPhone.

@@ -968,3 +968,9 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 .week-lb li { display:flex; justify-content:space-between; gap:8px; padding:2px 0; }
 .week-lb li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .week-lb li.place1 span { color:#ffd76a; } .week-lb li.place2 span { color:#dfe4ea; } .week-lb li.place3 span { color:#e3a36a; }
+
+.pet-head { display:flex; align-items:center; gap:12px; margin:4px 0 10px; }
+.pet-pic { width:56px; height:56px; image-rendering:pixelated; background:#132230; border:2px solid #2c4256; border-radius:10px; }
+.pet-ok { color:#8fe3a0; margin:2px 0 0; } .pet-hungry { color:#ffb36b; margin:2px 0 0; }
+.pet-tricks { display:flex; gap:8px; flex-wrap:wrap; }
+.pet-btn { min-width:120px; }

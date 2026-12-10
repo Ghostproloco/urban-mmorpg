@@ -8,7 +8,7 @@ import { MEDAL_BY_ID, EVENT_NAME, weatherAt, isWet, type Weather, RIDE_BY_ID, in
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
   dayTime, nightFactor, boothNear, DJ_RANGE, PARTY_RADIUS, DANCE_BEAT_MS, lifeguardTower, LIFEGUARD_RANGE, castPoint, fishMarket, FISH, FISH_BY_ID, FISH_MARKET_RANGE, fishItem,
-  weeklyBoardSpot, WEEKLY_BOARD_RANGE,
+  weeklyBoardSpot, WEEKLY_BOARD_RANGE, PET_BY_ID,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -267,6 +267,8 @@ export class WorldScene extends Phaser.Scene {
     this.menu.onContract=id=>this.net.send({t:"contract",id});
     this.menu.onDaily=()=>this.net.send({t:"chat",text:"/daily"});
     this.menu.onSelfie = () => this.takeSelfie();
+    this.menu.petOut = () => this.player.pet?.id;
+    this.menu.onPet = (op, trick) => { if (op === "feed") this.net.send({ t: "use", item: "petfood" }); else this.net.send({ t: "pet", op: "trick", trick: trick ?? "" }); };
     this.menu.onWear = (id) => this.net.send({ t: "wear", medal: id });
     this.menu.homeCtx = () => ({
       home: this.home, money: this.money, account: !!this.menu.social?.account, inside: this.insideHome(),
@@ -813,6 +815,17 @@ export class WorldScene extends Phaser.Scene {
       }
       case "tourney": this.hud.setTourney(m.on ? m : null); break;
       case "weekly": this.menu.setWeekly(m); break;
+      case "pettrick": {
+        const ch = m.id === this.myId ? this.player : this.remotes.get(m.id)?.ch, pet = ch?.pet; if (!pet) break;
+        pet.trick(m.trick);
+        if (m.trick === "coin") {
+          this.floatText(pet.sprite.x, pet.sprite.y - 40, `+$${m.amount ?? 0}`, "#ffe27a");
+          const c = this.add.image(pet.sprite.x, pet.sprite.y - 20, "glow").setTint(0xffe27a).setBlendMode(Phaser.BlendModes.ADD).setScale(.1).setDepth(1_000_004);
+          this.tweens.add({ targets: c, scale: .35, alpha: 0, duration: 600, onComplete: () => c.destroy() });
+          if (m.id === this.myId) { this.audio.reward(); this.hud.addChat("", `¡${PET_BY_ID[pet.id]?.name ?? "Tu mascota"} ha encontrado $${m.amount ?? 0}!`, true); }
+        }
+        break;
+      }
       case "medal": {
         const md = MEDAL_BY_ID[m.id]; if (!md) break;
         this.floatText(this.player.x, this.player.y - 80, `¡Medalla: ${md.name}!`, "#ffd56b");

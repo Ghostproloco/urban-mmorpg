@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-petcare", date: "10 Dec 2026", title: "Cuida a tu mascota", items: [
+    "Nueva app Mascota en el móvil: dale de comer y pídele trucos (sentado, salta, da una vuelta). Todos lo ven.",
+    "Con comida (Pet Corner, $25) está contenta 12 horas y, mientras paseáis, encuentra monedas cada pocos minutos.",
+  ] },
   { id: "2026-12-10-weekly", date: "10 Dec 2026", title: "Récords de la semana", items: [
     "Nuevo cartel en Central Plaza (y en Móvil > Récords de la semana): quién pesca más, abre más cofres, rescata más bañistas y gana más carreras esta semana.",
     "Cada lunes los tres primeros de cada récord ganan $3000, $1500 y $750. Si no estás conectado, lo cobras al entrar.",

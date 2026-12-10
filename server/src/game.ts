@@ -9,6 +9,7 @@ import { EXPLORER_MEDAL, TREASURE_ALL_REWARD, TREASURE_BONUS, TREASURE_COUNT, TR
 import { Lifeguard } from "./lifeguard";
 import { CityEvents } from "./events";
 import { Weekly } from "./weekly";
+import { PetCare } from "./petcare";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
@@ -132,6 +133,7 @@ export class Game {
   fishing!: Fishing;
   events!: CityEvents;
   readonly weekly = new Weekly(this);
+  readonly petCare = new PetCare(this);
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -227,7 +229,7 @@ export class Game {
     this.timers.push(setInterval(() => this.tickBase(), 1000));
     this.timers.push(setInterval(() => this.tickJail(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
-    this.timers.push(setInterval(() => this.weekly.tick(), 1000));
+    this.timers.push(setInterval(() => { this.weekly.tick(); this.petCare.tick(); }, 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => { this.race.tick(); this.wheelRace.tick(); }, 500));
     this.timers.push(setInterval(() => this.heist.tick(), 500));
@@ -363,6 +365,7 @@ export class Game {
       case "dance": { const n = Number(m.move); p.dance = Number.isInteger(n) && n >= 0 && n < DANCES.length && !p.deadUntil && !this.cars.role(p) ? n : undefined; return; }
       case "dj": return this.onDjDrop(p);
       case "treasure": return this.onTreasure(p, m.i);
+      case "pet": return this.petCare.trick(p, m.trick);
       case "wear": {                                                       // wear an earned medal as your title (null = none)
         const i = MEDALS.findIndex((q) => q.id === m.medal);
         if (m.medal === null) delete p.inv.title_sel;
@@ -478,6 +481,7 @@ export class Game {
       }
       case "spawn": { const s = this.spawnPoint(); tp(s.x, s.y); break; }
       case "sorpresa": { if (this.events.ev) this.events.end(); if (!["gold", "icecream", "concert"].includes(a) || !this.events.start(a as "gold")) say("Uso: /sorpresa gold | icecream | concert"); break; }
+      case "mascota": { const pet = PETS[1]; p.inv[`pet_${pet.id}`] = 1; p.pet = pet.id; p.inv.petfood = (p.inv.petfood ?? 0) + 3; this.wallet(p); say(`${pet.name} + 3 comida (prueba).`); break; }
       case "tpto": { const o = byName(a); if (!o) return say("Player not found."); const f = free(o.x, o.y + 30); if (f) tp(f.x, f.y); break; }
       case "bring": {
         const o = byName(a); if (!o || o === p) return say("Player not found.");
@@ -916,6 +920,7 @@ export class Game {
       p.pet = p.pet === id ? undefined : id; if (p.userId) p.inv.pet_out = PETS.findIndex((q) => q.id === p.pet) + 1;
       return p.conn.send({ t: "notice", text: p.pet ? `${def.name} te acompaña.` : `${def.name} se ha ido a casa.` });
     }
+    if (def && def.id === "petfood" && p.inv.petfood > 0) return this.petCare.feed(p);
     if (def && def.id.startsWith("ride_") && p.inv[def.id] > 0) {           // skateboard / bike: get on, get off (not used up)
       const id = def.id.slice(5);
       if (p.ride !== id && (inRoom(this.map, p.x, p.y) || this.world.isWater(p.x, p.y))) return p.conn.send({ t: "notice", text: "Aquí no puedes montar: sal a la calle." });

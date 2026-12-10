@@ -50,6 +50,7 @@ export type ClientMsg =
   | { t: "dj"; op: "drop" }
   | { t: "treasure"; i: number }
   | { t: "wear"; medal: string | null }
+  | { t: "pet"; op: "trick"; trick: string }
   | { t: "cityevent"; op: "gold" | "icecream" }
   | { t: "deliver" }
   | { t: "edit"; ops: EditOp[] }
@@ -145,6 +146,8 @@ export type ServerMsg =
   | { t: "medal"; id: string }
   | { t: "tourney"; on: boolean; until: number; top: import("./fishing").TourneyEntry[] }
   | ({ t: "weekly" } & import("./weekly").WeeklyBoard)
+  /** a pet does something (everybody near sees it): a trick, eating, or finding a coin */
+  | { t: "pettrick"; id: string; trick: string; amount?: number }
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }
