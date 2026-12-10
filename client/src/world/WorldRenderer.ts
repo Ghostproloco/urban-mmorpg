@@ -8,7 +8,8 @@ const SOFT = ["sidewalk_moss", "pavers", "sidewalk_dark", "cobble1", "cobble2", 
 const SPOT: Record<string, string> = { manhole: "asphalt", drain: "asphalt" };
 
 export const OVERLAY_DEPTH = 1_000_000;
-export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; base: number }
+/** a night light. Windows (`win`) switch on one by one at dusk (`thr`), some go dark after midnight (`sleep`) */
+export interface Light { obj: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; base: number; win?: { thr: number; sleep: number } }
 
 /**
  * Builds the visible world from MapData: a ground tilemap (generated tileset),
@@ -221,7 +222,7 @@ export class WorldRenderer {
       // warm light behind the glass at night
       const glow = s.add.rectangle(b.x * T + w.x + wm.w / 2, b.y * T + w.y + wm.h / 2, wm.w - 14, wm.h - 18, 0xffc56b, 1)
         .setDepth(OVERLAY_DEPTH + 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-      this.lights.push({ obj: glow, base: Math.random() < 0.65 ? 0.35 : 0 }); glows.push(glow);
+      this.lights.push({ obj: glow, base: Math.random() < 0.65 ? 0.35 : 0, win: { thr: 0.05 + Math.random() * 0.55, sleep: Math.random() < 0.45 ? 0.04 + Math.random() * 0.14 : 1 } }); glows.push(glow);
     }
     if (b.door) {
       const dm = this.meta.building[b.door.piece];
@@ -275,9 +276,24 @@ export class WorldRenderer {
   }
 
   /** 0 = day, 1 = full night */
-  setNight(n: number) {
-    for (const l of this.lights) l.obj.setAlpha(l.base * n);
+  /** n = how dark it is (0..1); t = time of day (0..1, 0 = midnight) */
+  setNight(n: number, t = 0.5) {
+    const now = Date.now();
+    if (n > 0 && now >= this.nextFlip) {          // somebody in the city switches a light on or off
+      this.nextFlip = now + 6000 + Math.random() * 9000;
+      const wins = this.lights.filter((l) => l.win);
+      const w = wins[Math.floor(Math.random() * wins.length)];
+      if (w) w.base = w.base > 0 ? 0 : 0.35;
+    }
+    for (const l of this.lights) {
+      if (!l.win) { l.obj.setAlpha(l.base * n); continue; }
+      const asleep = t > l.win.sleep && t < 0.22;      // went to bed after midnight, up again before dawn
+      const want = n > l.win.thr && !asleep ? l.base : 0;
+      const a = l.obj.alpha + (want - l.obj.alpha) * 0.06;
+      l.obj.setAlpha(Math.abs(a - want) < 0.005 ? want : a);
+    }
   }
+  private nextFlip = 0;
 
   /** ground name to draw at (x, y): a lone variant slab inside a sidewalk uses its soft, faded version */
   private softName(x: number, y: number) {

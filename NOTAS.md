@@ -716,3 +716,9 @@
 - Ojo: en el móvil el zoom de cámara es 0,5, así que los efectos van al doble de tamaño (las estrellas con Graphics salían de 2 px y no se veían).
 - Retroceso del cuerpo al disparar: NO hecho (3 px a zoom 0,5 no se nota; ya hay fogonazo y temblor de cámara).
 - Probado: navegador 844×390 (`/kill` a uno mismo → polvo, estrellas, revivir con burbuja; correr → polvo), sin errores de consola. NO probado en iPhone ni con muchos jugadores corriendo a la vez (rendimiento).
+
+### La ciudad de noche + limpieza de playa (10 dic 2026)
+- `WorldRenderer.setNight(n, t)`: las ventanas iluminadas (`Light.win`) tienen un umbral propio (`thr`), así que se encienden poco a poco al anochecer; el 45 % «se va a dormir» entre las 01:00 y las 05:15 del ciclo (`sleep` … t<0,22) y cada 6–15 s alguien enciende o apaga una ventana. Transición suave (alpha se acerca 6 % por frame). Las farolas no cambian.
+- Solo afecta a los edificios generados con ventanas (`b.windows`); los edificios que son un único sprite no tienen ventanas separadas.
+- Servidor: `Game.beachSpots` (tiles de `sand` seca, libres). `spawnTrash` usa la playa el 25 % de las veces → el trabajo de recoger basura también limpia la playa. Test nuevo (211).
+- Probado: tests, typecheck, navegador forzando la noche: 38 ventanas; atardecer n=0,2 → 9 encendidas, n=0,5 → 21, noche → 23, madrugada → 14, día → 0; sin errores. NO probado: en iPhone ni el ciclo completo en tiempo real. Pendiente (no hecho): peatones/NPC según la hora y tráfico según la hora.

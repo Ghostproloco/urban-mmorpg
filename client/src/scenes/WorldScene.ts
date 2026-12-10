@@ -1391,7 +1391,7 @@ export class WorldScene extends Phaser.Scene {
     const night = interior || !this.menu.settings.night ? 0 : n;
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
     this.updateRain(interior);
-    this.renderer_.setNight(night);
+    this.renderer_.setNight(night, this.timeMode === "auto" ? t : 0.5);
   }
 
   private jailTimer = 0;

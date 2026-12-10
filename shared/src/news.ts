@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-night", date: "10 Dec 2026", title: "La ciudad de noche", items: [
+    "Al anochecer las ventanas se van encendiendo poco a poco; de madrugada algunos vecinos se van a dormir y apagan la luz, y de vez en cuando alguien la enciende o la apaga.",
+    "Limpieza de playa: parte de la basura del trabajo de recogida aparece ahora en la arena.",
+  ] },
   { id: "2026-12-10-anims", date: "10 Dec 2026", title: "Animaciones con más vida", items: [
     "Al caer se levanta una nube de polvo y, mientras estás noqueado, te dan vueltas estrellitas sobre la cabeza.",
     "Al revivir te levantas de un salto y, al correr, vas dejando polvo en el suelo.",

@@ -103,6 +103,8 @@ export class Game {
   private bullets = new Map<number, { from: string; weapon: string; x: number; y: number; fx: number; fy: number; traveled: number; landAt?: number; safeHits: Set<string>; pierce?: boolean; hit?: Set<object>; mult?: number; range?: number; speed?: number; dmg?: number; wave?: boolean; nochain?: boolean; bite?: boolean }>();
   private limitedSold: Record<string, number> = {};
   private trashSpots: { x: number; y: number }[] = [];
+  /** dry sand: about a quarter of the litter washes up on the beach (beach clean-up) */
+  readonly beachSpots: { x: number; y: number }[] = [];
   private baseOwner: string | null = null;
   private baseTag: string | null = null;
   private baseChallenger: string | null = null;
@@ -176,9 +178,10 @@ export class Game {
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
     for (let ty = 0; ty < map.height; ty++) for (let tx = 0; tx < cityW; tx++) {
       const name = map.palette[map.ground[ty * map.width + tx]] ?? "";
-      if (!/^(sidewalk|pavers|cobble|plaza)/.test(name)) continue;
+      const beach = name === "sand";
+      if (!beach && !/^(sidewalk|pavers|cobble|plaza)/.test(name)) continue;
       const x = (tx + 0.5) * T, y = (ty + 0.75) * T;
-      if (!this.world.playerBlocked(x, y) && !this.world.playerBlocked(x, y + 10)) this.trashSpots.push({ x, y });
+      if (!this.world.playerBlocked(x, y) && !this.world.playerBlocked(x, y + 10)) (beach ? this.beachSpots : this.trashSpots).push({ x, y });
     }
     for (let i = 0; i < TRASH_COUNT; i++) this.spawnTrash(false);
   }
@@ -186,7 +189,8 @@ export class Game {
   private spawnTrash(announce = true) {
     if (!this.trashSpots.length) return;
     for (let tries = 0; tries < 20; tries++) {
-      const s = this.trashSpots[Math.floor(Math.random() * this.trashSpots.length)];
+      const list = this.beachSpots.length && Math.random() < 0.25 ? this.beachSpots : this.trashSpots;
+      const s = list[Math.floor(Math.random() * list.length)];
       if ([...this.pickups.values()].some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 200)) continue;
       const item = { id: this.pickupSeq++, x: s.x, y: s.y };
       this.pickups.set(item.id, item);

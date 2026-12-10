@@ -220,6 +220,18 @@ describe("economy (server-authoritative)", () => {
     expect(p.hp).toBe(33);
   });
 
+  it("some litter washes up on dry beach sand (beach clean-up)", () => {
+    const { game } = make();
+    expect(game.beachSpots.length).toBeGreaterThan(50);
+    for (const s of game.beachSpots) {
+      const tx = Math.floor(s.x / map.tile), ty = Math.floor(s.y / map.tile);
+      expect(map.palette[map.ground[ty * map.width + tx]]).toBe("sand");
+    }
+    for (let i = 0; i < 200; i++) (game as unknown as { spawnTrash(a: boolean): void }).spawnTrash(false);
+    const onSand = [...game.pickups.values()].filter((it) => game.beachSpots.some((s) => s.x === it.x && s.y === it.y));
+    expect(onSand.length).toBeGreaterThan(0);
+  });
+
   it("trash pays only after selling at the recycling depot", () => {
     vi.useFakeTimers();
     const { game, p } = make();
