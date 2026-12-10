@@ -808,7 +808,7 @@ export class WorldScene extends Phaser.Scene {
     r.tx = p.x; r.ty = p.y;
     r.ch.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
     r.ch.carry=p.carry;
-    r.ch.hp = p.hp; r.ch.setScale(p.scale ?? 0.72);
+    r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
     r.ch.reloading = !!p.reloading;
     r.ch.setState_(p.dir, p.anim);

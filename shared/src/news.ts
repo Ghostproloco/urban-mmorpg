@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-anims", date: "10 Dec 2026", title: "Animaciones con más vida", items: [
+    "Al caer se levanta una nube de polvo y, mientras estás noqueado, te dan vueltas estrellitas sobre la cabeza.",
+    "Al revivir te levantas de un salto y, al correr, vas dejando polvo en el suelo.",
+  ] },
   { id: "2026-12-10-stairs", date: "10 Dec 2026", title: "Escaleras: primera planta", items: [
     "Los Apartamentos, la Tienda de ropa, el Restaurante, el Banco, el Hospital y el Neon Club tienen escaleras: ponte encima y pulsa E para subir a la primera planta.",
     "Arriba hay dormitorios, más ropa, una terraza, oficinas, habitaciones de hospital y una zona VIP. Para bajar, pulsa E junto a la barandilla.",

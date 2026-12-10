@@ -709,3 +709,10 @@
 - La planta se crea al este del mapa (columna nueva), con las mismas paredes y suelo que abajo, muebles propios, etiqueta y zona segura si la de abajo lo es. Puertas `stairs_up_<x>_<y>` («Subir · E») y `stairs_down_<x>_<y>` («Bajar · E»).
 - Sprites `stairs_up` / `stairs_down` dibujados por código (`tools/make_stairs.py`, decals planos). Se pueden sustituir por arte de ChatGPT (prompt en ASSET_PROMPTS §31).
 - Probado: test nuevo (cada subida tiene bajada y se llega a suelo libre), 210 tests, navegador (Clothing Store: «Subir · E» → 1ª planta → «Bajar» → tienda). NO probado en iPhone ni con el mapa guardado de producción (debería añadirse al arrancar: «map grew: upper floors added»).
+
+### Animaciones con más vida (10 dic 2026)
+- `Character.motionFx` (cliente; no toca los sprites del cuerpo): al pasar a `dead` → nube de polvo + anillo (`fallFx`); mientras está muerto → 3 estrellas (`add.star`) girando sobre la cabeza; al levantarse → polvo + estirón (`scaleY` 0,6→1, Back.easeOut); al correr → polvo detrás de los pies cada 170 ms.
+- `WorldScene`: el `setScale` de los remotos en cada snapshot se salta mientras hay un tween (si no, cortaba el estirón).
+- Ojo: en el móvil el zoom de cámara es 0,5, así que los efectos van al doble de tamaño (las estrellas con Graphics salían de 2 px y no se veían).
+- Retroceso del cuerpo al disparar: NO hecho (3 px a zoom 0,5 no se nota; ya hay fogonazo y temblor de cámara).
+- Probado: navegador 844×390 (`/kill` a uno mismo → polvo, estrellas, revivir con burbuja; correr → polvo), sin errores de consola. NO probado en iPhone ni con muchos jugadores corriendo a la vez (rendimiento).

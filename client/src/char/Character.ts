@@ -290,8 +290,56 @@ export class Character extends Phaser.GameObjects.Container {
   /** show-off: spin on the spot (all four facings, swinging) for `ms` */
   spin(ms: number) { this.spinStart = this.scene.time.now; this.spinUntil = this.spinStart + ms; }
   private spinStart = 0; private spinUntil = 0;
+  // ---- little animation touches drawn around the character (never move the body sprites themselves) ----
+  private shownAnim: Anim | null = null;
+  private dizzy: Phaser.GameObjects.Star[] | null = null;
+  private nextDust = 0;
+  private motionFx(now: number) {
+    const cam = this.scene.cameras.main, onScreen = this.visible && cam.worldView.contains(this.x, this.y);
+    const prev = this.shownAnim; this.shownAnim = this.anim;
+    if (prev !== null && prev !== this.anim && onScreen) {
+      if (this.anim === "dead") this.fallFx();
+      else if (prev === "dead") this.getUpFx();
+    }
+    // knocked out: three little stars circling over the head
+    if (this.anim === "dead" && this.visible) {
+      const stars = this.dizzy ??= [0, 1, 2].map(() => this.scene.add.star(0, 0, 5, 3.4, 8, 0xffe066).setStrokeStyle(2, 0x8a5a00, .9));
+      const t = now / 260, cx = this.x, cy = this.y - 47;
+      stars.forEach((st, i) => {
+        const a = t + (i * Math.PI * 2) / 3, front = Math.sin(a) > 0;
+        st.setPosition(cx + Math.cos(a) * 22, cy + Math.sin(a) * 5).setScale(front ? 1 : .75).setAlpha(front ? 1 : .7)
+          .setRotation(t * 1.5).setDepth(this.y + (front ? 30 : -1));
+      });
+    } else if (this.dizzy) { this.dizzy.forEach((st) => st.destroy()); this.dizzy = null; }
+    // running: small dust puffs kicked up behind the feet
+    if (this.anim === "run" && !this.swimming && onScreen && now >= this.nextDust) {
+      this.nextDust = now + 170;
+      const back = { south: [0, -4], north: [0, 4], east: [-8, 0], west: [8, 0] }[this.dir] ?? [0, 0];
+      const d = this.scene.add.circle(this.x + back[0] + (Math.random() - .5) * 6, this.y - 2 + back[1], 5 + Math.random() * 3, 0xeee6d6, .8).setDepth(this.y - 1);
+      this.scene.tweens.add({ targets: d, scale: 2.2, alpha: 0, y: d.y - 6, duration: 420, ease: "Quad.easeOut", onComplete: () => d.destroy() });
+    }
+  }
+  private puff(n: number, spread: number, col = 0xd8ceba) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, d = this.scene.add.circle(this.x, this.y - 3, 3 + Math.random() * 3, col, .6).setDepth(this.y + 1);
+      this.scene.tweens.add({ targets: d, x: this.x + Math.cos(a) * spread, y: this.y - 3 + Math.sin(a) * spread * .35 - 4, scale: 2, alpha: 0, duration: 450 + Math.random() * 200, ease: "Cubic.easeOut", onComplete: () => d.destroy() });
+    }
+  }
+  /** falling down: a dust cloud and a flat impact ring */
+  private fallFx() {
+    this.puff(9, 26);
+    const ring = this.scene.add.ellipse(this.x, this.y - 1, 16, 6).setStrokeStyle(2, 0xffffff, .7).setDepth(this.y);
+    this.scene.tweens.add({ targets: ring, scaleX: 3.4, scaleY: 3.4, alpha: 0, duration: 380, ease: "Cubic.easeOut", onComplete: () => ring.destroy() });
+  }
+  /** getting back up: springs up from the feet with a puff */
+  private getUpFx() {
+    this.puff(6, 18);
+    const base = this.scaleY;
+    this.scene.tweens.add({ targets: this, scaleY: { from: base * .6, to: base }, duration: 300, ease: "Back.easeOut" });
+  }
   refresh(dtMs: number) {
     const now = this.scene.time.now;
+    this.motionFx(now);
     if (now >= this.spinUntil) return this.refreshBody(dtMs);
     const real = this.dir;                                   // the real facing (sent to the server) is restored afterwards
     this.dir = (["south", "west", "north", "east"] as Dir[])[Math.floor((now - this.spinStart) / 85) % 4];
@@ -408,6 +456,7 @@ export class Character extends Phaser.GameObjects.Container {
   }
 
   destroy(fromScene?: boolean) {
+    this.dizzy?.forEach((st) => st.destroy()); this.dizzy = null;
     this.label.destroy();
     this.bubble?.destroy();
     this.emote?.destroy();
