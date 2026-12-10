@@ -1,9 +1,9 @@
 // Fighting NPCs on the client: drawn like players (same layered character), moved towards the server position each frame.
 import Phaser from "phaser";
-import { MOB_KINDS, type MobSnap } from "@urban/shared";
+import { MOB_KINDS, WALKER_KIND, type MobSnap } from "@urban/shared";
 import { Character, type CharMeta } from "./Character";
 
-interface View { kind: string; ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
+interface View { sit?: boolean; kind: string; ch: Character; tx: number; ty: number; atk: number; hp: number; maxHp: number; mv: boolean; dir: MobSnap["dir"]; bar: Phaser.GameObjects.Graphics; seen: number }
 
 export class MobLayer {
   private views = new Map<number, View>();
@@ -13,14 +13,16 @@ export class MobLayer {
   apply(list: MobSnap[],serverOffset=0) {
     this.stamp++;
     for (const s of list) {
-      const def = MOB_KINDS[s.k]; if (!def) continue;
+      const walker = s.k === "walker", def = walker ? WALKER_KIND : MOB_KINDS[s.k]; if (!def) continue;
       let v = this.views.get(s.id);
       if (!v) {
         const ch = new Character(this.scene, s.x, s.y, def.name, { head: s.head, body: s.body }, this.meta);
         ch.setScale(def.size); ch.setWeapon(def.weapon); ch.label.setColor(s.k === "civilian" ? "#e8e8e8" : "#ff8a8a");
         v = { kind: s.k, ch, tx: s.x, ty: s.y, atk: s.atk, hp: s.hp, maxHp: s.maxHp, mv: s.mv, dir: s.dir, bar: this.scene.add.graphics().setDepth(1_000_011), seen: this.stamp };
+        if (walker) { ch.label.setVisible(false); ch.setAlpha(0); this.scene.tweens.add({ targets: ch, alpha: 1, duration: 600 }); }
         this.views.set(s.id, v);
       }
+      v.sit = s.sit;
       v.ch.burning=(s.burnUntil??0)>Date.now()+serverOffset;
       if (s.atk !== v.atk) { v.atk = s.atk; v.ch.playAttack("punch"); }
       v.tx = s.x; v.ty = s.y; v.hp = s.hp; v.maxHp = s.maxHp; v.mv = s.mv; v.dir = s.dir; v.seen = this.stamp;
@@ -45,8 +47,9 @@ export class MobLayer {
     for (const v of this.views.values()) {
       if (Math.hypot(v.tx - v.ch.x, v.ty - v.ch.y) > 240) v.ch.setPosition(v.tx, v.ty);
       else v.ch.setPosition(v.ch.x + (v.tx - v.ch.x) * k, v.ch.y + (v.ty - v.ch.y) * k);
-      v.ch.setState_(v.dir, v.mv ? "walk" : "idle");
+      v.ch.setState_(v.dir, v.sit ? "sit" : v.mv ? "walk" : "idle");
       v.ch.refresh(dtMs);
+      if (v.kind === "walker") { v.bar.clear(); continue; }       // neighbours: no health bar
       const w = 34, y = v.ch.label.y + 3, x = v.ch.x - w / 2, f = Math.max(0, v.hp / v.maxHp);
       v.bar.clear().fillStyle(0x000000, 0.7).fillRect(x - 1, y - 1, w + 2, 6).fillStyle(f > 0.5 ? 0x57e389 : f > 0.25 ? 0xffd166 : 0xff5b6e, 1).fillRect(x, y, w * f, 4);
     }

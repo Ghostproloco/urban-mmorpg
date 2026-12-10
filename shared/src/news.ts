@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-walkers", date: "10 Dec 2026", title: "Vecinos por la ciudad", items: [
+    "Ahora hay vecinos paseando por las aceras y la plaza: de día hay mucha gente y de noche quedan pocos.",
+    "Se sientan en los bancos, toman el sol en la playa por el día y de noche se van de fiesta a Nightlife.",
+    "Son pacíficos: no se les puede atacar ni robar.",
+  ] },
   { id: "2026-12-10-night", date: "10 Dec 2026", title: "La ciudad de noche", items: [
     "Al anochecer las ventanas se van encendiendo poco a poco; de madrugada algunos vecinos se van a dormir y apagan la luz, y de vez en cuando alguien la enciende o la apaga.",
     "Limpieza de playa: parte de la basura del trabajo de recogida aparece ahora en la arena.",

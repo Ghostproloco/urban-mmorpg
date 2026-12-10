@@ -6,6 +6,7 @@ import {
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
   CAR_RANGE, carModel, type TurfInfo, SWIM_SPEED, rootMs, NOC_PRONE_CD, BANK_ROOM, HEIST_RANGE, REGISTER_TYPES, SHOP_ROB_RANGE, MUG_RANGE, plantFactor, runSpeed, aimRoot, levelOfInv,
+  dayTime, nightFactor,
 } from "@urban/shared";
 import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
@@ -35,7 +36,6 @@ import { session } from "../session";
 
 interface Remote { ch: Character; tx: number; ty: number; }
 
-const DAY_LENGTH_MS = 24 * 60 * 1000;     // one in-game day = 24 real minutes
 
 /** who stands behind each counter: [head, body] */
 const SHOP_LOOKS: Record<string, [string, string]> = {
@@ -1383,9 +1383,8 @@ export class WorldScene extends Phaser.Scene {
     this.nightOverlay.setFillStyle(0x16233a, 0.12 * this.rainLevel + (this.nightOverlay.fillAlpha ?? 0));
   }
   private updateDayNight() {
-    const t = ((Date.now() + this.serverTimeOffset) % DAY_LENGTH_MS) / DAY_LENGTH_MS; // 0..1, 0 = midnight
-    // night factor: 1 at midnight, 0 during the day, smooth dusk/dawn
-    let n = Phaser.Math.Clamp((Math.cos(t * Math.PI * 2) + 0.25) / 1.05, 0, 1);
+    const t = dayTime(Date.now() + this.serverTimeOffset);   // 0..1, 0 = midnight
+    let n = nightFactor(t);
     if (this.timeMode === "day") n = 0; else if (this.timeMode === "night") n = 1;
     const interior = !!this.currentRoom;
     const night = interior || !this.menu.settings.night ? 0 : n;

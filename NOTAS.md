@@ -722,3 +722,11 @@
 - Solo afecta a los edificios generados con ventanas (`b.windows`); los edificios que son un único sprite no tienen ventanas separadas.
 - Servidor: `Game.beachSpots` (tiles de `sand` seca, libres). `spawnTrash` usa la playa el 25 % de las veces → el trabajo de recoger basura también limpia la playa. Test nuevo (211).
 - Probado: tests, typecheck, navegador forzando la noche: 38 ventanas; atardecer n=0,2 → 9 encendidas, n=0,5 → 21, noche → 23, madrugada → 14, día → 0; sin errores. NO probado: en iPhone ni el ciclo completo en tiempo real. Pendiente (no hecho): peatones/NPC según la hora y tráfico según la hora.
+
+### Vecinos por la ciudad según la hora (10 dic 2026)
+- `shared/src/daytime.ts`: `DAY_LENGTH_MS` (24 min), `dayTime`, `nightFactor` (antes estaban solo en el cliente; ahora el servidor sabe la hora), `WALKERS` (máximos: calle 36, playa 14, noche 10), `walkerShare(role, t)` y `WALKER_SPEED`.
+- `server/src/walkers.ts` (`Game.walkers`): vecinos pacíficos aparte de `MobWorld`, así que los golpes, balas y atracos no los tocan. Pasean entre puntos cercanos de acera/plaza (también en zonas seguras), arena o Nightlife; el 18 % de las veces van a un banco libre y se sientan 9–22 s; en la playa se sientan a tomar el sol. Si se atascan, cambian de destino.
+- `census` cada 2 s ajusta cuántos hay a la hora: de día mucha gente en la calle, de noche el 25 %; playa solo de media mañana a la tarde; Nightlife solo de noche. Aparecen y se van solo donde ningún jugador lo ve (±960×560 px).
+- Snapshot: van en el mensaje `mobs` con `k:"walker"` y `sit`. Cliente (`MobLayer`): sin nombre ni barra de vida, aparecen con fundido y usan la animación `sit`.
+- Bancos: el destino es un punto libre delante del banco (el banco es sólido) y al levantarse vuelven a ese punto.
+- Probado: 4 tests nuevos (`tests/walkers.test.ts`), typecheck, navegador: plaza y playa (vecinos paseando y sentados en la arena), un vecino sentado en un banco de la calle, sin errores. NO probado: en iPhone, el rendimiento del servidor con muchos jugadores, ni un día completo en tiempo real.

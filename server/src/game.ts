@@ -2,6 +2,7 @@ import { Heist } from "./heist";
 import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
+import { Walkers } from "./walkers";
 import { MobWorld } from "./mobs";
 import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
@@ -112,6 +113,7 @@ export class Game {
   /** heads/bodies that exist (set by index.ts from characters.json) */
   looks = { head: ["default"], body: ["default"] };
   mobs = new MobWorld(this);
+  walkers!: Walkers;
   heist = new Heist(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
@@ -172,7 +174,7 @@ export class Game {
   readonly social: Social;
 
   constructor(public map: MapData, private meta: WorldMeta, readonly store: Store) {
-    this.world = new CollisionWorld(map, meta); this.siege.sync();
+    this.world = new CollisionWorld(map, meta); this.siege.sync(); this.walkers = new Walkers(this);
     this.social = new Social({ players: this.players, wallet: (p) => this.wallet(p) }, store);
     // trash can appear on any free sidewalk / paved tile of the city (not inside interiors)
     const T = map.tile, cityW = map.rooms?.length ? Math.min(...map.rooms.map((r) => r.x)) / T - 2 : map.width;
@@ -214,7 +216,7 @@ export class Game {
     this.timers.push(setInterval(() => { this.tickBullets(); this.tickAbilities(); }, 25));
     this.timers.push(setInterval(() => { this.burning.tick();this.siege.tick(); }, 100));
     this.mobs.spawnAll(); this.cars.spawnNpc();
-    this.timers.push(setInterval(() => this.mobs.tick(0.1), 100));
+    this.timers.push(setInterval(() => { this.mobs.tick(0.1); this.walkers.tick(0.1); }, 100));
     this.timers.push(setInterval(() => this.cars.tick(0.1), 100));
     // a gang raid every 6-11 minutes while somebody is online
     this.nextRaid = Date.now() + 3 * 60_000;
@@ -1583,6 +1585,7 @@ export class Game {
       const near = all.filter((o) => (o === p || !o.invisible) && homeAreaAt(this.map, o.x, o.y) === homeAreaAt(this.map, p.x, p.y) && Math.abs(o.x - p.x) < VIEW_RADIUS && Math.abs(o.y - p.y) < VIEW_RADIUS).map((o) => o.snap());
       p.conn.send({ t: "snap", time, players: near });
       const mobs = this.mobs.snapFor(p);
+      if (homeAreaAt(this.map, p.x, p.y) < 0) mobs.push(...this.walkers.snapFor(p.x, p.y));
       const cars = this.cars.snapFor(p);
       if (cars.length || p.sawCars) { p.conn.send({ t: "cars", list: cars }); p.sawCars = cars.length > 0; }
       if (mobs.length || p.sawMobs) { p.conn.send({ t: "mobs", list: mobs }); p.sawMobs = mobs.length > 0; }
