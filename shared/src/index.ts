@@ -15,6 +15,7 @@ export * from "./daytime";
 export * from "./lifeguard";
 export * from "./fishing";
 export * from "./party";
+export * from "./pets";
 export * from "./fronts";
 export * from "./vehicles";
 export * from "./landscaping";

@@ -1,6 +1,7 @@
 // Item catalogue and shop/job rules shared by client and server.
 // The server is the only one that changes money or inventory; the client only displays.
 import { FISH } from "./fishing";
+import { PETS } from "./pets";
 
 export interface ItemDef {
   id: string;
@@ -20,9 +21,12 @@ export const ITEMS: Record<string, ItemDef> = {
   // fishing catches (shared/src/fishing.ts): sold at the Fish Market
   ...Object.fromEntries(FISH.map((f) => [`fish_${f.id}`, { id: `fish_${f.id}`, name: f.name, icon: `ui/fish/${f.id}.png`, price: f.price,
     desc: `${f.rarity[0].toUpperCase()}${f.rarity.slice(1)}. Véndelo en el Fish Market por $${f.price}.` }])),
+  // pets (shared/src/pets.ts): use from the bag to have it follow you (use again to send it home)
+  ...Object.fromEntries(PETS.map((p) => [`pet_${p.id}`, { id: `pet_${p.id}`, name: p.name, icon: `pets/${p.id}_icon.png`, price: p.price,
+    desc: "Mascota. Úsala desde la mochila para que te siga; vuelve a usarla para dejarla en casa." }])),
 };
 
-export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk";
+export type ShopKind = "cafe" | "food" | "pharmacy" | "clothes" | "bait" | "cars" | "weapons" | "armory" | "hats" | "pk" | "pets";
 
 export const SHOP_STOCK: Record<ShopKind, string[]> = {
   cafe: ["coffee", "energy"],
@@ -35,6 +39,7 @@ export const SHOP_STOCK: Record<ShopKind, string[]> = {
   armory: [],
   hats: [],
   pk: [],
+  pets: PETS.map((p) => `pet_${p.id}`),
 };
 
 // ---- hats (drawn over the head; see tools/build_hats.py) ----

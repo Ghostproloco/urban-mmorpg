@@ -1,0 +1,40 @@
+// Pets: bought at the Pet Corner stall in Sunset Park; "use" one from the bag and it follows you (everybody sees it).
+import type { MapData, WorldMeta } from "./types";
+import { CollisionWorld } from "./collision";
+
+export interface PetDef { id: string; name: string; species: "dog" | "cat"; price: number }
+export const PETS: PetDef[] = [
+  { id: "dog_brown", name: "Perro canela", species: "dog", price: 600 },
+  { id: "dog_husky", name: "Husky", species: "dog", price: 900 },
+  { id: "cat_orange", name: "Gato naranja", species: "cat", price: 600 },
+  { id: "cat_black", name: "Gato negro", species: "cat", price: 900 },
+];
+export const PET_BY_ID: Record<string, PetDef> = Object.fromEntries(PETS.map((p) => [p.id, p]));
+export const petItem = (id: string) => `pet_${id}`;
+export const PET_SHOP_ID = "pets";
+export const PET_FRAME = 48;
+
+/** a stall with a pet seller in Sunset Park (idempotent: generated map and maps saved by admins) */
+export function ensurePetShop(map: MapData, meta: WorldMeta): boolean {
+  if (map.shops?.some((s) => s.id === PET_SHOP_ID)) return false;
+  const park = map.zones.find((z) => z.name === "Sunset Park");
+  if (!park || !meta.objects.market_stall) return false;
+  const world = new CollisionWorld(map, meta), T = map.tile;
+  const free = (x: number, y: number) => !world.playerBlocked(x, y);
+  const cx = park.x + park.w / 2, cy = park.y + park.h / 2;
+  let best: { x: number; y: number } | null = null, bd = Infinity;
+  for (let y = park.y + T * 2; y < park.y + park.h - T * 3; y += T / 2) for (let x = park.x + T * 2; x < park.x + park.w - T * 2; x += T / 2) {
+    // stall footprint, the seller behind it and room for customers in front
+    let ok = true;
+    for (let dx = -72; dx <= 72 && ok; dx += 24) for (let dy = -60; dy <= 70 && ok; dy += 20) ok = free(x + dx, y + dy);
+    if (!ok) continue;
+    const d = Math.hypot(x - cx, y - cy);
+    if (d < bd) { bd = d; best = { x, y }; }
+  }
+  if (!best) return false;
+  map.objects.push({ type: "market_stall", x: Math.round(best.x), y: Math.round(best.y) });
+  map.shops ??= [];
+  map.shops.push({ id: PET_SHOP_ID, kind: "pets", x: Math.round(best.x), y: Math.round(best.y + 34), title: "Pet Corner", npc: { x: Math.round(best.x), y: Math.round(best.y - 30) } });
+  map.labels.push({ x: Math.round(best.x), y: Math.round(best.y - 120), text: "PET CORNER" });
+  return true;
+}

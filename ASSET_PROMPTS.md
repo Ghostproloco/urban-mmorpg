@@ -584,3 +584,11 @@ Ahora son iconos provisionales hechos por código (`tools/make_fish.py`, 32×32 
 Original 2D pixel-art game icon sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, vivid but natural colours. Transparent background. 12 icons in a 4x3 grid, each icon centred in its own 128x128 cell with empty space around it, every creature seen from the side facing LEFT: (1) old brown leather boot with seaweed, (2) rusty dented drink can with no text or logo, (3) small silver-blue sardine, (4) green-striped mackerel, (5) silver gilt-head sea bream with a gold band over the eyes, (6) grey sea bass, (7) pale pink squid, (8) red octopus with curled tentacles, (9) yellow round pufferfish with little spikes, (10) purple stingray seen from above with a long tail, (11) blue swordfish with a long bill, (12) legendary golden leviathan fish, glowing, with fancy fins and sparkles. No text, no logos, nothing copied from existing games.
 ```
 Cuando la tengas, súbela como `raw/fish.png` y dime «integra los peces».
+
+---
+# 33 · Mascotas → `raw/pets.png`
+Ahora son dibujos provisionales hechos por código (`tools/make_pets.py`, hojas de 48×48 en `client/public/assets/pets/`).
+```
+Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background. 4 small pets, one per block of rows: (1) light-brown mixed-breed dog with a red collar, (2) grey and white husky with blue eyes, (3) orange tabby cat, (4) black cat with green eyes and a small bell. For each pet draw 3 rows (facing DOWN, facing UP, facing RIGHT) of 5 frames each: 4 walking frames and 1 sitting frame. Every frame is centred in its own 96x96 cell, the animal about 60 px long, feet at the same height in every frame. No text, no logos, nothing copied from existing games.
+```
+Cuando la tengas, súbela como `raw/pets.png` y dime «integra las mascotas».

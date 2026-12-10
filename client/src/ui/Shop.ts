@@ -50,7 +50,7 @@ export class ShopWindow {
     this.shop = shop; this.pick = pick;
     this.look = { ...currentLook };
     this.root.classList.add("open");
-    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", armory: "shop", weapons: "shop", hats: "shirt", pk: "trophy" }[shop.kind];
+    const icon = { cafe: "shop", food: "shop", pharmacy: "plus", clothes: "shirt", bait: "shop", cars: "shop", armory: "shop", weapons: "shop", hats: "shirt", pk: "trophy", pets: "shop" }[shop.kind];
     this.root.querySelector(".menu-title")!.innerHTML = `<img class="ic" src="assets/ui/icon_${icon}.png" alt="" /><span></span>`;
     this.root.querySelector(".menu-title span")!.textContent = shop.title;
     this.render();

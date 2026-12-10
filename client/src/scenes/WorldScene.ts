@@ -41,7 +41,7 @@ interface Remote { ch: Character; tx: number; ty: number; bob?: [number, number,
 /** who stands behind each counter: [head, body] */
 const SHOP_LOOKS: Record<string, [string, string]> = {
   clothes: ["bob_pink", "skater"], cafe: ["glam_blonde", "chef"], food: ["big_beard", "vendor"], hats: ["blue_hair", "skater"], weapons: ["scarred_veteran", "guard"],
-  pharmacy: ["office_woman", "doctor"], pk: ["punk", "firefighter"], cars: ["latino_slick", "office"], armory: ["grey_beard", "guard"], bait: ["old_man", "builder"],
+  pharmacy: ["office_woman", "doctor"], pets: ["blue_hair", "vendor"], pk: ["punk", "firefighter"], cars: ["latino_slick", "office"], armory: ["grey_beard", "guard"], bait: ["old_man", "builder"],
 };
 
 export class WorldScene extends Phaser.Scene {
@@ -848,7 +848,7 @@ export class WorldScene extends Phaser.Scene {
 
   private syncSelf(p: SnapPlayer) {
     this.player.burning=(p.burnUntil??0)>Date.now()+this.serverTimeOffset;
-    this.player.carry=p.carry;
+    this.player.carry=p.carry; this.player.setPet(p.pet);
     this.player.hp = p.hp;
     if (p.anim === "dead" && !this.dead) { this.dead = true; this.player.setState_(this.player.dir, "dead"); }
   }
@@ -865,7 +865,7 @@ export class WorldScene extends Phaser.Scene {
     r.ch.carry=p.carry;
     r.ch.hp = p.hp; if (!this.tweens.isTweening(r.ch)) r.ch.setScale(p.scale ?? 0.72);
     r.ch.setWeapon(p.weapon ?? "fists"); r.ch.setBack(p.back);
-    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance;
+    r.ch.reloading = !!p.reloading; r.bob = p.bob; r.ch.dance = p.dance; r.ch.setPet(p.pet);
     r.ch.setState_(p.dir, p.anim);
     if ((p.tag ?? "") !== r.ch.tag) r.ch.setDisplayName(p.name, p.tag);
     r.ch.setSwimming(this.world.isWater(r.ch.x, r.ch.y));

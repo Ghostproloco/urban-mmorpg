@@ -756,3 +756,11 @@
 - Cliente: `Character.danceFrame` mueve el cuerpo con el reloj del servidor (`Character.clock`), así todos bailan sincronizados sin enviar nada más. Botones de baile bajo los emotes y tecla B (otra vez = siguiente baile). Dentro de una sala con cabina: música `assets/music/club_loop.mp3` (original, generada con la API de música de ElevenLabs, 32 s en bucle) y focos de colores al ritmo, recortados a la sala con una máscara. Tras un drop: confeti, destello y estrobo durante 3 s.
 - Vecinos: nuevo rol `club` (máx. 10; 30 % de día y lleno de noche). Entran y salen por la puerta del club aunque se vea; el 75 % baila al llegar. Los de `night` (calle de Nightlife) bailan a veces.
 - Probado: 3 tests nuevos (`tests/party.test.ts`), todos los tests, navegador en el Neon Club: baile con B, música (volumen 0,51), vecinos entrando, prompt del DJ, drop con confeti; las luces no salen de la sala. NO probado: escuchar la música de verdad ni en iPhone (Safari puede pedir un toque antes de sonar).
+
+### Mascotas (10 dic 2026)
+- `shared/src/pets.ts`: 4 mascotas (Perro canela $600, Husky $900, Gato naranja $600, Gato negro $900) y `ensurePetShop`, que pone el puesto **Pet Corner** junto al centro de Sunset Park (también en el mapa guardado de producción, desde `server/src/index.ts`).
+- Se compran una vez (no se puede tener dos iguales). Se usan desde la mochila: la mascota te sigue; usarla otra vez la manda a casa. No se gasta. Queda guardada en `inv.pet_out` (no ocupa hueco) y vuelve contigo al entrar.
+- Servidor: `Player.pet` va en el snapshot (`SnapPlayer.pet`), así los demás ven tu mascota.
+- Cliente: `client/src/char/Pet.ts` la dibuja detrás de ti (anda, corre si se queda lejos, se sienta al pararte 1,2 s, aparece a tu lado tras puertas o teletransporte).
+- Arte provisional hecho por código: `tools/make_pets.py` → `client/public/assets/pets/`. Prompt para el arte bueno: `ASSET_PROMPTS.md` §33.
+- Probado: 3 tests (`tests/pets.test.ts`), todos los tests, navegador: tienda Pet Corner con las 4 mascotas, husky siguiendo y sentándose, gato andando. NO probado: comprar con dinero real de una cuenta en el navegador (el invitado tiene $250; la compra está cubierta por el test), iPhone, ver la mascota de otro jugador con dos navegadores.

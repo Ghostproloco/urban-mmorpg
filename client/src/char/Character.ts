@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { Pet } from "./Pet";
 import type { Anim, Appearance, Dir } from "@urban/shared";
 import { DANCE_BEAT_MS, DIRS, HAT_FRAME, HAT_PAD, WEAPONS, type WeaponStyle } from "@urban/shared";
 import { WorkProps } from "./WorkProps";
@@ -355,8 +356,15 @@ export class Character extends Phaser.GameObjects.Container {
     for (const o of [this.body_, this.head, this.hat, ...this.held.objects] as unknown as { x: number; y: number }[]) { o.x += dx; o.y += dy; }
     this.shadow.setScale(1 + dy / 30, 1 + dy / 40);
   }
+  /** the pet trailing this character (shop "Pet Corner") */
+  pet?: Pet;
+  setPet(id?: string) {
+    if ((this.pet?.id) === (Pet.valid(id) ? id : undefined)) return;
+    this.pet?.destroy(); this.pet = Pet.valid(id) ? new Pet(this.scene, id!, this.x - 26, this.y + 6) : undefined;
+  }
   refresh(dtMs: number) {
     const now = this.scene.time.now;
+    this.pet?.update(this.x, this.y, this.dir, dtMs, this.visible && !this.swimming && this.anim !== "dead");
     this.motionFx(now);
     if (this.dance !== undefined && this.anim === "idle" && now >= this.spinUntil && !this.swimming) return this.danceFrame(dtMs);
     if (now >= this.spinUntil) return this.refreshBody(dtMs);
@@ -479,6 +487,7 @@ export class Character extends Phaser.GameObjects.Container {
     this.label.destroy();
     this.bubble?.destroy();
     this.emote?.destroy();
+    this.pet?.destroy(); this.pet = undefined;
     super.destroy(fromScene);
   }
 }

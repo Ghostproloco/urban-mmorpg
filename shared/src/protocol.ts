@@ -71,6 +71,8 @@ export interface SnapPlayer {
   bob?: [number, number, number];
   /** dancing (index in DANCES) */
   dance?: number;
+  /** pet following them (id in PETS) */
+  pet?: string;
 }
 
 /** Remote Control (admin window): one row per connected player and one line of the activity log */

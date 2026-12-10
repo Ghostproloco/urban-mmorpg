@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-pets", date: "10 Dec 2026", title: "Mascotas", items: [
+    "Nuevo puesto Pet Corner en Sunset Park: perro canela, husky, gato naranja y gato negro.",
+    "Úsala desde la mochila y te seguirá por toda la ciudad; cuando te paras, se sienta. Úsala otra vez para dejarla en casa.",
+    "Los demás jugadores ven tu mascota, y vuelve contigo la próxima vez que entres.",
+  ] },
   { id: "2026-12-10-party", date: "10 Dec 2026", title: "Fiesta en el Neon Club", items: [
     "¡A bailar! Abre los emotes (o pulsa B) y elige Saltar, Paso lateral, Giro o Groove. Todos bailan al mismo ritmo, así que podéis hacer coreografías juntos.",
     "Dentro del Neon Club suena música y hay luces de colores. De noche se llena de gente bailando.",

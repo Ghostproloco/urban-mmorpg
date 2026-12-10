@@ -3,7 +3,7 @@ import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
 import { Walkers } from "./walkers";
-import { DANCES, boothNear, DJ_COOLDOWN_MS } from "@urban/shared";
+import { DANCES, boothNear, DJ_COOLDOWN_MS, PETS } from "@urban/shared";
 import { Lifeguard } from "./lifeguard";
 import { Fishing } from "./fishing";
 import { MobWorld } from "./mobs";
@@ -83,6 +83,8 @@ export class Player {
   cleanup = false;
   /** dance move while standing still (index in DANCES) */
   dance: number | undefined = undefined;
+  /** pet following this player (id in PETS) */
+  pet: string | undefined = undefined;
   lastCollect = 0;
   picking: {id:number;until:number} | null = null;
   lastEcon = 0;
@@ -91,7 +93,7 @@ export class Player {
   }
   state(): PlayerState { return { id: this.id, name: this.name, x: this.x, y: this.y, dir: this.dir, anim: this.anim, hp: this.hp, maxHp: MAX_HP, look: this.look, money: this.money, admin: this.admin }; }
   snap(): SnapPlayer { return { burnUntil:this.burnUntil, id: this.id, name: this.name, x: Math.round(this.x), y: Math.round(this.y), dir: this.dir, anim: this.anim, hp: this.hp, look: this.look, tag: this.tag,
-    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance }; }
+    carry: this.delivery && this.delivery.until>Date.now() ? "pizza" : this.cleanup ? "trashpick" : undefined, scale: this.adminScale, weapon: this.shown(), back: this.back && this.back !== this.equipped && this.weapons.includes(this.back) ? this.back : undefined, reloading: this.reloadUntil > Date.now(), dance: this.dance, pet: this.pet }; }
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
@@ -253,6 +255,7 @@ export class Game {
     const old = [...this.players.values()].find((o) => p.userId && o.userId === p.userId);
     if (old) { old.conn.send({ t: "error", code: "replaced", text: "Logged in from another device." }); this.leave(old.id); old.conn.close(4000, "replaced"); }
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
+    { const pet = PETS[(p.inv.pet_out ?? 0) - 1]; if (pet && p.inv[`pet_${pet.id}`]) p.pet = pet.id; }        // your pet comes back with you
     const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
     p.inv[`outfit_${p.look.body}`] = 1;
@@ -832,6 +835,7 @@ export class Game {
     const n = qty === undefined ? 1 : Number(qty);
     if (!shop || !def || !SHOP_STOCK[shop.kind].includes(def.id) || !Number.isInteger(n) || n < 1 || n > 5) return;
     const have = p.inv[def.id] ?? 0;
+    if (def.id.startsWith("pet_") && (have || n > 1)) return p.conn.send({ t: "notice", text: `Ya tienes ${def.name}.` });
     if (have + n > MAX_STACK) return p.conn.send({ t: "notice", text: `You can carry at most ${MAX_STACK} ${def.name}.` });
     if (!have && invCount(p.inv) >= BAG_SLOTS) return p.conn.send({ t: "notice", text: "Your backpack is full." });
     const cost = def.price * n;
@@ -866,6 +870,11 @@ export class Game {
   private onUse(p: Player, itemId: unknown) {
     if (this.econThrottle(p)) return;
     const def = typeof itemId === "string" ? ITEMS[itemId] : undefined;
+    if (def && def.id.startsWith("pet_") && p.inv[def.id] > 0) {             // pets are not used up: they come along / go home
+      const id = def.id.slice(4);
+      p.pet = p.pet === id ? undefined : id; if (p.userId) p.inv.pet_out = PETS.findIndex((q) => q.id === p.pet) + 1;
+      return p.conn.send({ t: "notice", text: p.pet ? `${def.name} te acompaña.` : `${def.name} se ha ido a casa.` });
+    }
     if (!def || !def.heal || !(p.inv[def.id] > 0) || p.deadUntil) return;
     if (def.heal && p.hp >= MAX_HP) return p.conn.send({ t: "notice", text: "You are already at full health." });
     p.inv[def.id]--;
