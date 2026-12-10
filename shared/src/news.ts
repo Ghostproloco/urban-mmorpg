@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-jail", date: "10 Dec 2026", title: "La cárcel", items: [
+    "Los admins ya no echan del juego: quien se porte mal va a la CÁRCEL, una celda cerrada sin puertas, durante el tiempo que decida el admin.",
+    "Arriba verás el tiempo que te queda y el motivo. Al terminar sales solo a la ciudad.",
+  ] },
   { id: "2026-12-10-nopolice", date: "10 Dec 2026", title: "Sin policía por ahora", items: [
     "La policía y las estrellas de búsqueda están desactivadas de momento: los atracos siguen pagando, pero nadie viene a por ti.",
   ] },

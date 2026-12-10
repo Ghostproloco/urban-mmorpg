@@ -119,6 +119,8 @@ export type ServerMsg =
   | { t: "reload"; reason: string }
   | { t: "social"; account: boolean; friends: FriendInfo[]; blocked: string[]; gang: GangInfo | null; invite: { gang: string; tag: string; from: string } | null }
   | { t: "wanted"; stars: number }
+  | { t: "jail"; until: number; reason: string }
+  | { t: "power"; kind: string; x: number; y: number }
   | { t: "heist"; sec: number }
   | { t: "mugged"; id: number; loot: number; by: string }
   | { t: "market"; listings: import("./items").MarketListing[]; credit: number }

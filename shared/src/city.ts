@@ -9,6 +9,7 @@ import { ensureBaseSiege } from "./siege";
 import { ensureSafehouses } from "./safehouses";
 import { ensureCombatZone } from "./combat";
 import { ensureHalls } from "./halls";
+import { ensureJail } from "./jail";
 import { refreshHallArt, refreshBaseFronts } from "./hallart";
 
 const T = 48;
@@ -708,5 +709,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   refreshHallArt(map, meta);    // their art, and the art of the five gang bases
   refreshBaseFronts(map, meta); // the outside of the gang bases
   ensureBaseSiege(map, meta);
+  ensureJail(map, meta);        // closed cell for players an admin jails or bans
   return map;
 }

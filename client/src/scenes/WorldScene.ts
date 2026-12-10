@@ -111,6 +111,7 @@ export class WorldScene extends Phaser.Scene {
   private net!: Net;
   private remotes = new Map<string, Remote>();
   private myId = "";
+  private myName = "";
   private seq = 0;
   private lastSent = { x: 0, y: 0, dir: "south" as Dir, anim: "idle" as Anim, t: 0 };
   private currentZone: Zone | null = null;
@@ -346,7 +347,7 @@ export class WorldScene extends Phaser.Scene {
     this.net.connect();
     // expose for automated tests / debugging
     (window as unknown as { __game: unknown }).__game = {
-      scene: this, player: () => ({ x: this.player.x, y: this.player.y, dir: this.player.dir, anim: this.player.anim }),
+      scene: this, player: () => ({ x: this.player.x, y: this.player.y, dir: this.player.dir, anim: this.player.anim, name: this.myName }),
       remotes: () => [...this.remotes.keys()], online: () => this.net.online,
       teleport: (x: number, y: number) => {
         if (this.net.online) this.net.send({ t: "chat", text: `/tp ${Math.round(x)} ${Math.round(y)}` });
@@ -417,7 +418,7 @@ export class WorldScene extends Phaser.Scene {
   private onServer(m: ServerMsg) {
     switch (m.t) {
       case "welcome": {
-        this.myId = m.you.id; this.panel.myId = m.you.id;
+        this.myId = m.you.id; this.myName = m.you.name; this.panel.myId = m.you.id;
         this.admin = !!m.you.admin;
         document.body.classList.toggle("is-admin", this.admin);
         this.serverTimeOffset = m.serverTime - Date.now();
@@ -623,6 +624,8 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case "heist": { this.heistEnd = m.sec > 0 ? Date.now() + m.sec * 1000 : 0; break; }
+      case "jail": { this.showJail(m.until, m.reason); break; }
+      case "power": { if (m.kind === "jail") this.jailFx(m.x, m.y); break; }
       case "wanted": {
         let el = document.getElementById("wanted");
         if (!el) { el = document.createElement("div"); el.id = "wanted"; document.body.append(el); }
@@ -1366,5 +1369,49 @@ export class WorldScene extends Phaser.Scene {
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
     this.updateRain(interior);
     this.renderer_.setNight(night);
+  }
+
+  private jailTimer = 0;
+  /** the jail banner with a live countdown (until = 0 hides it) */
+  private showJail(until: number, reason: string) {
+    let el = document.getElementById("jailbar");
+    if (!el) { el = document.createElement("div"); el.id = "jailbar"; document.body.append(el); }
+    window.clearInterval(this.jailTimer);
+    if (!until) { el.hidden = true; return; }
+    el.hidden = false;
+    const draw = () => {
+      const left = Math.max(0, until - Date.now()), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+      const h = Math.floor(m / 60), t = h ? `${h}h ${m % 60}m` : `${m}:${String(sec).padStart(2, "0")}`;
+      el!.innerHTML = `<b>EN LA CÁRCEL</b><span>${t}</span>${reason ? `<i></i>` : ""}`;
+      const i = el!.querySelector("i"); if (i) i.textContent = reason;
+    };
+    draw(); this.jailTimer = window.setInterval(draw, 1000);
+  }
+  /** admin jail power: steel bars slam down around the player, with sparks and dust */
+  private jailFx(x: number, y: number) {
+    const W = 84, H = 104, top = y - H + 14, g = this.add.graphics().setDepth(y + 40);
+    const bars = 7, t0 = this.time.now;
+    const upd = () => {
+      const k = Math.min(1, (this.time.now - t0) / 260), drop = (1 - k * k) * -260, fade = Math.max(0, 1 - Math.max(0, this.time.now - t0 - 1300) / 500);
+      g.clear().setAlpha(fade);
+      g.fillStyle(0x000000, 0.25 * k).fillEllipse(x, y + 6, W + 16, 22);
+      for (let i = 0; i < bars; i++) {
+        const bx = x - W / 2 + (i * W) / (bars - 1);
+        g.fillStyle(0x2a2f38, 1).fillRect(bx - 3, top + drop, 6, H);
+        g.fillStyle(0x9aa3b2, 1).fillRect(bx - 2, top + drop, 2, H);
+      }
+      g.fillStyle(0x2a2f38, 1).fillRect(x - W / 2 - 6, top + drop - 6, W + 12, 9).fillRect(x - W / 2 - 6, top + drop + H - 10, W + 12, 9);
+      g.fillStyle(0xc8ced8, 1).fillRect(x - W / 2 - 5, top + drop - 5, W + 10, 2).fillRect(x - W / 2 - 5, top + drop + H - 9, W + 10, 2);
+      if (fade <= 0) { this.events.off("update", upd); g.destroy(); }
+    };
+    this.events.on("update", upd);
+    this.time.delayedCall(260, () => {
+      this.cameras.main.shake(140, 0.006);
+      for (let i = 0; i < 22; i++) {
+        const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 50, d = this.add.circle(x + Math.cos(a) * 30, y, 2 + Math.random() * 3, i % 3 ? 0xb8b0a0 : 0xffd27a).setDepth(y + 41);
+        this.tweens.add({ targets: d, x: d.x + Math.cos(a) * r, y: d.y - 10 - Math.random() * 30, alpha: 0, scale: 0.3, duration: 500 + Math.random() * 300, ease: "Cubic.easeOut", onComplete: () => d.destroy() });
+      }
+      this.audio.carDoor();
+    });
   }
 }

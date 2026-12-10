@@ -1126,7 +1126,7 @@ describe("admin tools, staff titles, halls and planting", () => {
     run(g, A.p, "/turf hp 10 Industrial Zone"); expect(g.turf.health("Industrial Zone")).toBe(10);
     run(g, A.p, "/turf reset"); expect(g.turf.health("Industrial Zone")).toBe(50);
     run(g, A.p, "/turf list"); expect(A.c.got.some((m) => m.t === "notice" && /Industrial Zone: free/.test(m.text))).toBe(true);
-    run(g, A.p, "/ban Vic 30"); expect(g.isBanned("Vic")).toBe(true); expect(g.isBanned("Boss")).toBe(false);
+    run(g, A.p, "/ban Vic 30"); expect(g.jailOf(B.p)).toBeTruthy(); expect(g.jailOf(A.p)).toBeNull();
     g.leave(A.p.id);
   });
   it("the Admin House only opens for admins; the Events Hall is open and safe", () => {
@@ -1567,5 +1567,59 @@ describe("street crime: mugging citizens and the bank heist", () => {
     expect(claimContract(inv, "mugger")).toBeGreaterThan(0);
     advanceContract(inv, "heist");
     expect(claimContract(inv, "heist")).toBe(600);
+  });
+});
+
+describe("admin jail", () => {
+  const mk = () => {
+    const game = new Game(map, meta, new FileStore(`/tmp/urban-jail-${Date.now()}-${Math.random()}.json`));
+    const ca = fakeConn(), cb = fakeConn();
+    const admin = new Player("adm", "Boss", { head: "default", body: "default" }, ca, 500, 500, null); admin.admin = true;
+    const s = map.spawns[0];
+    const bad = new Player("bad", "Troll", { head: "default", body: "default" }, cb, s.x, s.y, null);
+    game.join(admin); game.join(bad);
+    const cmd = (t: string) => { admin.lastChat = 0; admin.tokens = 40; game.handle(admin, { t: "chat", text: t }); };
+    const room = map.rooms!.find((r) => r.title === "Jail")!;
+    return { game, admin, bad, cb, cmd, room };
+  };
+  const inRoom = (p: Player, r: { x: number; y: number; w: number; h: number }) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  const tick = (g: Game) => (g as unknown as { tickJail(): void }).tickJail();
+  it("the map has a closed jail cell with no door into it", () => {
+    const room = map.rooms!.find((r) => r.title === "Jail")!;
+    expect(room).toBeTruthy();
+    expect(map.doors.some((d) => d.to.x >= room.x && d.to.x <= room.x + room.w && d.to.y >= room.y && d.to.y <= room.y + room.h)).toBe(false);
+  });
+  it("/ban sends the player to the cell instead of kicking, with a banner and a countdown", () => {
+    const { game, bad, cb, cmd, room } = mk();
+    cmd("/ban Troll 5 spam en el chat");
+    expect(inRoom(bad, room)).toBe(true);
+    expect(cb.got.some((m) => m.t === "error")).toBe(false);
+    const j = cb.got.find((m) => m.t === "jail") as { until: number; reason: string };
+    expect(j.until).toBeGreaterThan(Date.now()); expect(j.reason).toBe("spam en el chat");
+    expect(game.jailOf(bad)).toBeTruthy();
+  });
+  it("a jailed player can't use doors and is put back if they get out", () => {
+    const { game, bad, cmd, room } = mk();
+    cmd("/jail Troll 5");
+    const d = map.doors[0]; bad.x = d.rect.x + 2; bad.y = d.rect.y + 2;
+    game.handle(bad, { t: "door", id: d.id });
+    expect(bad.x).toBe(d.rect.x + 2);
+    tick(game);
+    expect(inRoom(bad, room)).toBe(true);
+  });
+  it("is released when the time is up, and by /unjail", () => {
+    const { game, bad, cb, cmd, room } = mk();
+    cmd("/jail Troll 5");
+    (game as unknown as { jailed: Map<string, { until: number }> }).jailed.get("troll")!.until = Date.now() - 1;
+    tick(game);
+    expect(inRoom(bad, room)).toBe(false);
+    expect(cb.got.some((m) => m.t === "jail" && m.until === 0)).toBe(true);
+    cmd("/jail Troll 5"); expect(inRoom(bad, room)).toBe(true);
+    cmd("/unjail Troll"); expect(inRoom(bad, room)).toBe(false); expect(game.jailOf(bad)).toBeNull();
+  });
+  it("admins can't be jailed and players can't use the command", () => {
+    const { game, admin, bad, room } = mk();
+    bad.lastChat = 0; game.handle(bad, { t: "chat", text: "/jail Boss 5" });
+    expect(inRoom(admin, room)).toBe(false);
   });
 });

@@ -914,3 +914,11 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 
 .wc-live { width: 100%; max-width: 280px; aspect-ratio: 280 / 120; background-size: 1000% 200%; background-repeat: no-repeat; image-rendering: pixelated; filter: drop-shadow(0 0 10px #ff2a48aa); }
 @media (max-height: 540px) { .wcard .wc-art > .wc-live { width: 110px; } }
+
+#jailbar { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; gap: 10px; align-items: center;
+  padding: 6px 14px; border-radius: 10px; background: linear-gradient(#2b2f37, #15181d); border: 2px solid #8a93a3; color: #e9edf3;
+  font: 800 12px/1.2 Inter, sans-serif; box-shadow: 0 4px 14px #0008; pointer-events: none; }
+#jailbar b { letter-spacing: .14em; color: #ffcf5a; }
+#jailbar span { font-variant-numeric: tabular-nums; font-size: 14px; }
+#jailbar i { font-style: normal; font-weight: 600; opacity: .75; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#jailbar[hidden] { display: none; }

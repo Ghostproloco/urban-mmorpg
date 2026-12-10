@@ -538,3 +538,34 @@ Súbelas como `raw/heads_<nombre>.png`.
 30. `heads_gold_hair_glam`: voluminous styled blonde wavy hair, glam makeup, light skin.
 
 **Consejos:** pídelas de una en una; si cambia el tamaño o la cuadrícula añade `Do not resize the head, keep the exact same grid and cell size as the reference.`; si dibuja sombrero, añade `NO hat, NO cap.`
+
+---
+# 30 · Ciudad moderna en pixel art «clásico online» (rehacer suelo, calles y casas)
+Objetivo: un mundo coherente de pixel art moderno, colorido y limpio, como los RPG online 2D clásicos de ciudad, pero **con diseño 100 % nuestro**. El problema del arte actual es que mezcla resoluciones; por eso aquí **todo se dibuja en una rejilla de 16 px por tile** y el juego lo amplía ×3 (48 px) sin suavizado. El script de importación ajusta cada hoja a esa rejilla.
+
+Bloque de estilo (cópialo al principio de cada prompt):
+```
+STYLE: original modern-city pixel art for a top-down 2D online RPG, drawn on a strict 16x16 pixel grid per tile (as if each tile were 16x16 real pixels, then scaled up with nearest neighbour: big square pixels, absolutely no anti-aliasing, no blur, no gradients). Bright, saturated, cheerful palette with clean colour ramps (max 4 shades per material), 1px darker outline on objects, top-down view with a slight 3/4 tilt so building fronts are visible. Light from the top-left. Contemporary city: asphalt, concrete, glass, brick, neon, palm trees, parked cars. No text, no letters, no real brands or logos, nothing copied from existing games. Perfectly aligned grid, every tile seamless with its neighbours.
+```
+
+## 30.1 Suelo de calle (sin costuras) → `raw/px_ground.png`
+```
+[STYLE BLOCK] Output a 1024x1024 image: a grid of 8 columns x 8 rows of tiles, each tile exactly 128x128 output pixels (= 16x16 art pixels, each art pixel an 8x8 block). Every tile fills its cell completely and tiles seamlessly. Row 1: dark asphalt plain x4 variants (subtle speckles), asphalt with a small crack, asphalt with an oil stain, manhole, drain grate. Row 2: white dashed centre line vertical, horizontal; yellow double line vertical, horizontal; zebra crosswalk vertical, horizontal; parking bay line; white arrow. Row 3: light grey concrete sidewalk slabs x4 variants, sidewalk with tree pit, sidewalk with small crack, tactile yellow strip, brick red paving. Row 4: curb pieces between sidewalk and asphalt: top, bottom, left, right, 4 outer corners. Row 5: bright green grass x4 variants (tiny blades and a few flowers), grass with flowers, hedge top, dirt path, grass-to-sidewalk edge. Row 6: plaza stone tiles cream x2, plaza checker, round cobble, wooden deck, rubber playground floor, basketball court floor with line, gravel. Row 7: sand x3, wet sand, sand-to-water edge with white foam (top, left, right, corner). Row 8: turquoise water x2 animated frames, deep water, water-to-concrete harbour edge x4, pier planks.
+```
+
+## 30.2 Casas modernas (fachada + tejado, listas para colocar) → `raw/px_houses.png`
+```
+[STYLE BLOCK] Output a 2048x2048 image with 8 complete detached modern houses, each fully separated by transparent space, each about 6 tiles wide by 6 tiles tall (roof seen from above on top, front facade with door and windows visible at the bottom). Houses: (1) white cubic modern villa with flat roof, solar panels and big glass windows, (2) blue wooden suburban house with grey pitched roof and porch, (3) red brick two-storey townhouse with chimney, (4) beige stucco house with orange tile roof and palm tree, (5) dark grey modern house with wooden slats and roof terrace, (6) small yellow bungalow with garden fence, (7) green apartment block 3 floors with balconies and AC units, (8) pink beach house on stilts. Each has a centred front door (1 tile wide) at the bottom edge, front steps, mailbox, small lights. Transparent background around each house.
+```
+
+## 30.3 Tiendas y edificios de servicios → `raw/px_shops.png`
+```
+[STYLE BLOCK] Output a 2048x2048 image with 9 complete city buildings, each fully separated by transparent space, about 7 tiles wide by 6 tiles tall, flat roofs with AC units, vents and water tanks seen from above, front facade at the bottom with a big entrance door centred on the bottom edge. Buildings: clothing store (mannequins in glass windows, striped awning), café (terrace awning, small tables), burger diner (retro chrome, neon strip), gun shop (steel shutters, bars), bank (white columns, marble steps), hospital (white with a red cross, glass doors), police station (blue and white, blue lamp), night club (purple neon, black facade), gym (big windows with weights visible). Every sign board is EMPTY (blank coloured panel, no letters) so the game can write the name.
+```
+
+## 30.4 Árboles, farolas y mobiliario moderno → `raw/px_props.png`
+```
+[STYLE BLOCK] Output a 2048x2048 image, transparent background, objects separated by at least 16 output pixels: palm tree x2, round green tree x3, pine x1, autumn tree, hedge pieces, flower bed, street lamp (single, double), traffic light, stop-less blank road sign, bus stop with glass shelter (no text), bench x2, trash bin x2, fire hydrant, vending machine (no text), phone booth, mailbox, parking meter, bike rack with bikes, scooter, newspaper box (no text), fountain 3x3 tiles, planter boxes, traffic cone, barrier, café table with umbrella, ATM (no text), dumpster, recycling bins, car (red, blue, white, black, taxi yellow without text) seen top-down 2x3 tiles each.
+```
+
+**Orden recomendado:** 30.1 primero (el suelo cambia el aspecto de todo), después 30.2, 30.3 y 30.4. Súbelas a `raw/` con el nombre indicado y dime «integra la hoja 30.X». Si salen borrosas, añade: `Crisp pixel art only, every art pixel is an exact square block of identical colour.`

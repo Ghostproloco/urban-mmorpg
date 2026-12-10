@@ -150,7 +150,7 @@ export class AdminPanel {
         this.section("Moderation", [
           this.input("name [minutes]", "Mute", (v) => `/mute ${v}`), this.input("name", "Unmute", (v) => `/unmute ${v}`),
           this.input("name [seconds]", "Freeze", (v) => `/freeze ${v}`), this.input("name", "Unfreeze", (v) => `/unfreeze ${v}`),
-          this.input("name [minutes]", "Ban", (v) => `/ban ${v}`), this.input("name", "Unban", (v) => `/unban ${v}`)], "admin-col"),
+          this.input("name [minutes] [reason]", "Cárcel", (v) => `/jail ${v}`), this.input("name", "Liberar", (v) => `/unjail ${v}`)], "admin-col"),
         this.section("Give", [this.input("name weapon|all", "Weapon", (v) => `/giveweapon ${v}`), this.input("name car_id", "Car", (v) => { const [n, c] = v.split(/\s+/); return `/givecar ${c ?? ""} ${n}`; })], "admin-col"));
     } else {
       out.push(
@@ -175,7 +175,7 @@ export class AdminPanel {
       const n = p.name;
       acts.append(this.chip("Go to", `/tpto ${n}`), this.chip("Bring", `/bring ${n}`), this.chip("Heal", `/heal ${n}`), this.chip("+$1000", `/give ${n} 1000`),
         this.chip("Manager", `/title ${n} manager`), this.chip("Freeze 15s", `/freeze ${n} 15`), this.chip("Mute 10m", `/mute ${n} 10`),
-        this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"), this.chip("Ban 1h", `/ban ${n} 60`, false, "danger"));
+        this.chip("Knock out", `/kill ${n}`, false, "danger"), this.chip("Kick", `/kick ${n}`, false, "danger"), this.chip("Cárcel 1h", `/jail ${n} 60`, false, "danger"), this.chip("Liberar", `/unjail ${n}`));
       const head = document.createElement("div"); head.className = "admin-phead"; head.append(name, info); row.append(head, acts); list.append(row);
     }
   }

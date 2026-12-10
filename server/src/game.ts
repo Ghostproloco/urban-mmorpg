@@ -7,7 +7,7 @@ import { CarWorld } from "./cars";
 import { TurfWorld } from "./turf";
 import { RaceWorld } from "./race";
 import { MarketWorld } from "./market";
-import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR, POLICE_ENABLED } from "@urban/shared";
+import { WANTED_DECAY_MS, WANTED_MAX, COPS_PER_STAR, POLICE_ENABLED, JAIL_MAX_MIN, JAIL_ROOM, jailSpot } from "@urban/shared";
 import {
   CAR_MODELS, carModel, BAG_SLOTS, CHAT_MAX, CollisionWorld, DELIVERY_BASE, DELIVERY_PER_TILE, DELIVERY_RANGE, DELIVERY_TIME_MS, EMOTES, ITEMS,
   MAX_STACK, HEAD_PRICE, OUTFIT_PRICE, headOwned, PICKUP_RANGE, RUN_SPEED, SHOP_RANGE, SHOP_STOCK, TRASH_COUNT, TRASH_RESPAWN_MS, TRASH_REWARD, invCount,
@@ -194,6 +194,7 @@ export class Game {
     this.timers.push(setInterval(() => { for (const p of this.players.values()) p.tokens = Math.min(40, p.tokens + 20); }, 1000));
     this.timers.push(setInterval(() => this.saveAll(), 30_000));
     this.timers.push(setInterval(() => this.tickBase(), 1000));
+    this.timers.push(setInterval(() => this.tickJail(), 1000));
     this.timers.push(setInterval(() => this.turf.tick(), 1000));
     this.timers.push(setInterval(() => this.tickPolice(), 2000));
     this.timers.push(setInterval(() => this.race.tick(), 500));
@@ -248,6 +249,7 @@ export class Game {
     p.conn.send({ t: "pickups", items: [...this.pickups.values()] });
     p.conn.send(this.siege.message()); p.conn.send(this.baseMessage()); p.conn.send(this.turf.message()); p.conn.send(this.race.message(p, 0)); this.market.collect(p);
     this.broadcast({ t: "notice", text: `${p.name} joined the city.` }, p.id);
+    if (this.jailOf(p)) this.toJail(p);
     void this.social.onJoin(p).catch((e) => console.error("social join", e));
   }
 
@@ -471,12 +473,18 @@ export class Game {
       case "unmute": { const o = byName(a); if (!o) return say("Player not found."); o.mutedUntil = 0; o.conn.send({ t: "notice", text: "You can chat again." }); say(`${o.name} unmuted.`); break; }
       case "freeze": { const o = byName(a); if (!o) return say("Usage: /freeze <player> [seconds]"); const s = Math.min(300, Math.max(1, Number(b) || 15)); o.rootUntil = Date.now() + s * 1000; o.conn.send({ t: "notice", text: `You were frozen for ${s}s.` }); say(`${o.name} frozen ${s}s.`); break; }
       case "unfreeze": { const o = byName(a); if (!o) return say("Player not found."); o.rootUntil = 0; say(`${o.name} can move.`); break; }
-      case "ban": {
-        const o = byName(a); if (!o || o === p || o.admin) return say("Usage: /ban <player> [minutes]  (not admins)");
-        const m = Math.min(10080, Math.max(1, Number(b) || 60)); this.banned.set(o.name.toLowerCase(), Date.now() + m * 60_000);
-        o.conn.send({ t: "error", code: "kicked", text: `You were banned for ${m} min.` }); o.conn.close(4005, "banned"); say(`${o.name} banned ${m} min (until the server restarts).`); break;
+      case "ban": case "jail": case "carcel": {   // /jail <player> [minutes] [reason] ; /ban does the same (the cell instead of a kick)
+        const o = byName(a); if (!o || o === p || o.admin) return say(`Usage: /${cmd} <player> [minutes] [reason]  (not admins)`);
+        const m = Math.min(JAIL_MAX_MIN, Math.max(1, Math.floor(Number(b) || 60)));
+        const reason = args.slice(3).join(" ").replace(/[\u0000-\u001f]/g, "").slice(0, 80);
+        if (!this.jail(o, m, reason, p.name)) return say("This map has no jail.");
+        say(`${o.name} jailed ${m} min.`); break;
       }
-      case "unban": { if (a) this.banned.delete(a.toLowerCase()); say(`Unbanned ${a}.`); break; }
+      case "unban": case "unjail": {
+        const o = byName(a); const key = (a ?? "").toLowerCase(); this.banned.delete(key);
+        if (o) this.release(o, true); else this.jailed.delete(key);
+        say(`Released ${a}.`); break;
+      }
       case "giveweapon": {
         const o = byName(a) ?? p, id = (byName(a) ? b : a) ?? "";
         if (id === "all") o.weapons = Object.keys(WEAPONS).filter((k) => !WEAPONS[k].hidden); else if (WEAPONS[id] && !WEAPONS[id].hidden) { if (!o.weapons.includes(id)) o.weapons.push(id); } else return say("Usage: /giveweapon [player] <weapon|all>");
@@ -607,7 +615,7 @@ export class Game {
     const publish = () => { p.conn.send({ t: "home", home: p.home }); void this.store.setHome(p.userId!, p.home).catch((e) => console.error("setHome", e)); };
     if (m.op === "enter") { if (!p.home) return say("You have no home yet."); return this.enterHome(p); }
     if (m.op === "leave") {                                   // from the phone: straight back to the city
-      if (homeAreaAt(this.map, p.x, p.y) < 0) return;
+      if (homeAreaAt(this.map, p.x, p.y) < 0 || this.jailOf(p)) return;
       const s = p.homeReturn ?? { ...this.spawnPoint(), dir: "south" as Dir }; p.homeReturn = null;
       p.x = s.x; p.y = s.y; p.dir = s.dir; p.lastMoveAt = Date.now();
       return p.conn.send({ t: "teleport", x: p.x, y: p.y, dir: p.dir });
@@ -1417,7 +1425,7 @@ export class Game {
 
   private onDoor(p: Player, id: string) {
     const d = this.map.doors.find((x) => x.id === id);
-    if (!d || p.deadUntil) return;
+    if (!d || p.deadUntil || this.jailOf(p)) return;
     if (d.admin && !p.admin) return p.conn.send({ t: "notice", text: "Solo los admins pueden entrar aquí." });
     const r = d.rect, pad = 24;
     if (!pointInRect(p.x, p.y, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad })) return;
@@ -1446,6 +1454,60 @@ export class Game {
     this.broadcast(this.baseMessage());
   }
   private banned = new Map<string, number>();
+  /** players in the jail cell: lower-case name -> release time and reason (guests too); accounts also keep inv.jail_until */
+  private jailed = new Map<string, { until: number; reason: string }>();
+  jailOf(p: Player) {
+    const now = Date.now(), key = p.name.toLowerCase();
+    let j = this.jailed.get(key);
+    if (!j && (p.inv.jail_until ?? 0) > now) { j = { until: p.inv.jail_until, reason: "" }; this.jailed.set(key, j); }
+    if (!j) return null;
+    if (j.until <= now) return null;
+    return j;
+  }
+  /** send a player to the cell for `min` minutes */
+  jail(o: Player, min: number, reason: string, by: string) {
+    if (!this.map.rooms?.some((r) => r.title === JAIL_ROOM)) return false;
+    const until = Date.now() + min * 60_000;
+    this.jailed.set(o.name.toLowerCase(), { until, reason });
+    if (o.userId) { o.inv.jail_until = until; this.save(o); }
+    if (o.carOf) this.cars.leaveCar(o);
+    if (o.deadUntil) { o.deadUntil = 0; o.hp = MAX_HP; o.conn.send({ t: "respawn", id: o.id, x: o.x, y: o.y, hp: o.hp }); }
+    o.wanted = 0; o.wantedUntil = 0;
+    this.broadcastNear(o.x, o.y, { t: "power", kind: "jail", x: Math.round(o.x), y: Math.round(o.y) });
+    this.toJail(o);
+    this.broadcast({ t: "notice", text: `⛓ ${o.name} ha ido a la cárcel (${min} min)${reason ? `: ${reason}` : ""}.` });
+    return true;
+  }
+  private toJail(o: Player) {
+    const j = this.jailOf(o), s = jailSpot(this.map);
+    if (!j || !s) return;
+    o.x = s.x + (Math.random() - 0.5) * this.map.tile * 6; o.y = s.y; o.dir = "south"; o.lastMoveAt = Date.now();
+    o.conn.send({ t: "teleport", x: o.x, y: o.y, dir: o.dir });
+    o.conn.send({ t: "jail", until: j.until, reason: j.reason });
+  }
+  release(o: Player, early = false) {
+    this.jailed.delete(o.name.toLowerCase());
+    if (o.inv.jail_until) { delete o.inv.jail_until; if (o.userId) this.save(o); }
+    const s = this.spawnPoint();
+    o.x = s.x; o.y = s.y; o.dir = "south"; o.lastMoveAt = Date.now();
+    o.conn.send({ t: "teleport", x: o.x, y: o.y, dir: o.dir });
+    o.conn.send({ t: "jail", until: 0, reason: "" });
+    o.conn.send({ t: "notice", text: early ? "Un admin te ha sacado de la cárcel." : "Has cumplido tu condena. Eres libre." });
+  }
+  /** once a second: free those who served their time, put back anyone who left the cell (respawn, phone, bugs) */
+  private tickJail() {
+    const room = this.map.rooms?.find((r) => r.title === JAIL_ROOM);
+    if (!room) return;
+    const now = Date.now();
+    for (const o of this.players.values()) {
+      const j = this.jailed.get(o.name.toLowerCase()) ?? ((o.inv.jail_until ?? 0) ? { until: o.inv.jail_until, reason: "" } : null);
+      if (!j) continue;
+      if (j.until <= now) { this.release(o); continue; }
+      if (o.deadUntil) continue;
+      if (!pointInRect(o.x, o.y, room)) this.toJail(o);
+    }
+    for (const [k, j] of this.jailed) if (j.until <= now && ![...this.players.values()].some((o) => o.name.toLowerCase() === k)) this.jailed.delete(k);
+  }
   /** Remote Control activity log (joins, leaves, admin commands, chat, PMs); only admins receive it */
   private rcLog: RcLogEntry[] = [];
   private rcAdd(kind: RcLogEntry["kind"], text: string) {
@@ -1460,7 +1522,7 @@ export class Game {
         zone: this.map.zones.find((z) => pointInRect(o.x, o.y, z))?.name ?? "", weapon: o.equipped, level: levelOfInv(o.inv), kills: o.kills, deaths: o.deaths, npcKills: o.npcKills,
         wanted: o.wanted, mutedSec: Math.max(0, Math.ceil((o.mutedUntil - now) / 1000)), frozenSec: Math.max(0, Math.ceil((o.rootUntil - now) / 1000)),
         sessionMin: Math.floor((now - o.joined) / 60000), tag: o.tag ?? "", inCar: !!o.carOf, dead: now < o.deadUntil })),
-      bans: [...this.banned].filter(([, t]) => t > now).map(([name, t]) => ({ name, mins: Math.ceil((t - now) / 60000) })),
+      bans: [...this.jailed].filter(([, j]) => j.until > now).map(([name, j]) => ({ name, mins: Math.ceil((j.until - now) / 60000) })),
       stats: { players: this.players.size, upMin: Math.round((now - this.startedAt) / 60000), ramMb: Math.round(process.memoryUsage().rss / 1048576), mobs: this.mobs.count(), cars: this.cars.cars.size } };
   }
   isBanned(name: string) { const t = this.banned.get(name.toLowerCase()); if (!t) return false; if (t < Date.now()) { this.banned.delete(name.toLowerCase()); return false; } return true; }

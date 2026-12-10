@@ -667,6 +667,14 @@
 
 ### Policía desactivada (10 dic 2026)
 - Petición del usuario: quitar policía y estrellas «por ahora». `POLICE_ENABLED = false` en `shared/src/mobs.ts`; `Game.police` lo copia: `addWanted`, `spawnCop` y `spawnCopAt` no hacen nada. Para volver a activarla basta con poner `true`. Los tests de policía/crimen ponen `game.police = true`; hay un test nuevo que comprueba que por defecto no hay estrellas ni agentes.
-- `shared/src/jail.ts` (cárcel de admins, `ensureJail`) está escrito pero AÚN NO se usa: falta engancharlo al mapa, al servidor (/jail, /ban que encarcele) y al cliente.
+- `shared/src/jail.ts`: ver «Cárcel de admins» abajo.
 - Pedido y rechazado: usar los tilesets de Graal Era (copyright; repo público y producción automática). Propuesto en su lugar el pack CC0 «Zelda-like tilesets and sprites» (opengameart) en una rama aparte.
 - Probado: 198 tests, typecheck. NO probado en el navegador ni en iPhone.
+
+### Cárcel de admins (10 dic 2026)
+- `ensureJail` (shared/src/jail.ts) añade una celda 14×11 sin puertas al este del mapa (sala y zona segura «Jail», etiqueta CÁRCEL). Se llama al final de `generateCity` y en `server/src/index.ts` para mapas guardados.
+- Servidor (`game.ts`): `/jail <nombre> [min] [motivo]` (alias `/carcel`, y `/ban` hace lo mismo en vez de echar); `/unjail` o `/unban` libera. Máximo 7 días. Mapa `jailed` por nombre en minúsculas (vale para invitados) + `inv.jail_until` para cuentas (sobrevive a reinicios). `tickJail` cada segundo: libera al cumplir y devuelve a la celda a quien salga (respawn, teléfono…). Puertas y «salir de casa» bloqueados. No se puede encarcelar a admins. El panel Remote Control lista a los encarcelados en «bans».
+- Mensajes nuevos: `{t:"jail",until,reason}` (cartel arriba con cuenta atrás, `#jailbar`) y `{t:"power",kind:"jail",x,y}` (barrotes que caen + chispas + temblor de cámara, dibujado en `jailFx`).
+- AdminPanel: botones «Cárcel»/«Liberar» y chips «Cárcel 1h»/«Liberar» por jugador. `window.__game.player()` ahora devuelve también `name` (para pruebas).
+- Prompts nuevos en `ASSET_PROMPTS.md` §30 (ciudad moderna en pixel art, rejilla de 16 px ×3): el usuario rechazó los tiles de Kenney por feos; esperamos sus imágenes de ChatGPT.
+- Probado: 5 tests nuevos (203 en total), typecheck, build, y en el navegador con dos invitados (admin encarcela → celda + cartel 2:56 + barrotes; /unjail → vuelve a la plaza). Para esa prueba hubo que hacer admin solo al primer invitado (cambio temporal, deshecho). NO probado en iPhone ni con cuentas registradas tras reiniciar el servidor.
