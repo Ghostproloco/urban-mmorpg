@@ -1,5 +1,5 @@
 // Fishing (server side): cast, bite, reel in at the right moment, sell at the Fish Market.
-import { BAG_SLOTS, FISH, FISH_LAG_MS, FISH_MARKET_RANGE, FISH_MOVE_TOL, FISH_WAIT_MS, FISH_XP, MAX_STACK, castPoint, dayTime, fishDexKey, fishItem, fishMarket, invCount, nightFactor, rollFish, type FishDef } from "@urban/shared";
+import { BAG_SLOTS, FISH, FISH_LAG_MS, FISH_MARKET_RANGE, FISH_MOVE_TOL, FISH_WAIT_MS, FISH_XP, MAX_STACK, castPoint, dayTime, fishDexKey, fishItem, fishMarket, invCount, nightFactor, rollFish, weatherAt, RAIN_RARE_BOOST, STORM_RARE_BOOST, type FishDef } from "@urban/shared";
 import type { Game, Player } from "./game";
 
 export interface Line { x: number; y: number; bx: number; by: number; biteAt: number; fish: FishDef; bitten: boolean }
@@ -14,7 +14,8 @@ export class Fishing {
     if (p.deadUntil || this.lines.has(p.id) || this.g.cars.role(p)) return;
     const at = castPoint((x, y) => this.g.world.isWater(x, y), p.x, p.y, p.dir);
     if (!at) return p.conn.send({ t: "notice", text: "Ponte en la orilla o en el muelle mirando al agua." });
-    const fish = rollFish(nightFactor(dayTime(now)));
+    const sky = weatherAt(now);                                          // rain brings the rare ones out
+    const fish = rollFish(nightFactor(dayTime(now)), Math.random(), sky === "storm" ? STORM_RARE_BOOST : sky === "rain" ? RAIN_RARE_BOOST : 1);
     this.lines.set(p.id, { x: p.x, y: p.y, bx: at.x, by: at.y, biteAt: now + rand(FISH_WAIT_MS[0], FISH_WAIT_MS[1]), fish, bitten: false });
     p.conn.send({ t: "fish", state: "wait", x: at.x, y: at.y });
   }

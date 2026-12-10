@@ -2,7 +2,7 @@ import { cameraFlash, framePhoto, showSelfie } from "../ui/Selfie";
 import { logoutFirebase } from "../net/firebaseAuth";
 import { GateLayer } from "../world/GateLayer";
 import Phaser from "phaser";
-import { RIDE_BY_ID, inRoom,
+import { weatherAt, isWet, type Weather, RIDE_BY_ID, inRoom,
   CollisionWorld, START_WEAPONS, pointInRect, RUN_SPEED, WALK_SPEED, PICKUP_RANGE, SHOP_RANGE, DELIVERY_RANGE, TRASH_REWARD,
   type Pickup, type HomeInfo, plotAt, homeAreaAt, exteriorBuilding, houseType, furnitureSpot, furnitureIn, MAX_FURNITURE, applyOps, WEAPONS, recyclingPoint, TRASH_CAPACITY,
   type Anim, type Dir, type MapData, type PlayerState, type ServerMsg, type SnapPlayer, type WorldMeta, type Zone,
@@ -1516,36 +1516,106 @@ export class WorldScene extends Phaser.Scene {
     if (other && om) this.audio.engine("other", om.engine, Math.min(1, other.speed / om.speed), Math.max(0, 1 - other.d / 520) * .8); else this.audio.engineOff("other");
   }
 
-  /** Weather: it rains in 5-minute slots chosen from the server clock, so everybody sees the same sky. */
+  /** Weather (shared/src/weather.ts): 5-minute slots from the server clock, so everybody sees the same sky. */
   private rainDrops: { x: number; y: number; v: number }[] = [];
   private rainGfx?: Phaser.GameObjects.Graphics;
-  private rainLevel = 0;
-  isRaining(now = Date.now() + this.serverTimeOffset) {
-    const slot = Math.floor(now / 300_000);
-    let h = (slot * 2654435761) >>> 0; h ^= h >>> 15;
-    return h % 100 < 28;
-  }
+  private rainLevel = 0; private stormLevel = 0; private fogLevel = 0;
+  private fogImgs: Phaser.GameObjects.Image[] = [];
+  private puddles: Phaser.GameObjects.Ellipse[] = [];
+  private nextBolt = 0; private nextRipple = 0;
+  private lastSky?: Weather;
+  /** browser tests only: force the sky on this screen */
+  skyOverride?: Weather;
+  isRaining(now = Date.now() + this.serverTimeOffset) { return isWet(weatherAt(now)); }
   private updateRain(interior: boolean) {
-    const want = this.menu.settings.night && !interior && this.isRaining() ? 1 : 0;
-    this.rainLevel += (want - this.rainLevel) * 0.02;
-    this.audio.rain(this.rainLevel);
+    const sky = this.skyOverride ?? weatherAt(Date.now() + this.serverTimeOffset), fx = this.menu.settings.night && !interior;
+    if (this.lastSky && sky !== this.lastSky && this.net.online) this.hud.addChat("", {
+      rain: "Empieza a llover: los peces raros pican más.", storm: "¡Tormenta! Los peces raros pican muchísimo. Cuidado con los rayos.",
+      fog: "Ha bajado la niebla sobre la ciudad.", clear: "Se ha despejado el cielo.",
+    }[sky], true);
+    this.lastSky = sky;
+    const k = this.game.loop.delta / 1000;
+    this.rainLevel += ((fx && isWet(sky) ? 1 : 0) - this.rainLevel) * Math.min(1, k * 1.2);
+    this.stormLevel += ((fx && sky === "storm" ? 1 : 0) - this.stormLevel) * Math.min(1, k * 1.2);
+    this.fogLevel += ((fx && sky === "fog" ? 1 : 0) - this.fogLevel) * Math.min(1, k * .6);
+    this.audio.rain(this.rainLevel * (1 + this.stormLevel * .6));
+    const w = this.scale.width, h = this.scale.height, dt = k, z = this.cameras.main.zoom || 1;
     if (!this.rainGfx) {
       this.rainGfx = this.add.graphics().setScrollFactor(0).setDepth(9e6);
-      const w = this.scale.width, h = this.scale.height;
-      for (let i = 0; i < 140; i++) this.rainDrops.push({ x: Math.random() * w, y: Math.random() * h, v: 520 + Math.random() * 300 });
+      for (let i = 0; i < 300; i++) this.rainDrops.push({ x: Math.random() * w, y: Math.random() * h, v: 520 + Math.random() * 300 });
     }
-    const g = this.rainGfx; g.clear();
-    if (this.rainLevel < 0.03) return;
-    const w = this.scale.width, h = this.scale.height, dt = this.game.loop.delta / 1000, z = this.cameras.main.zoom || 1;
     const sx = (x: number) => (x - w / 2) / z + w / 2, sy = (y: number) => (y - h / 2) / z + h / 2;   // screen -> scrollFactor-0 coordinates
-    g.lineStyle(2 / z, 0x5f7fb8, 0.75 * this.rainLevel);
-    for (const d of this.rainDrops) {
-      d.y += d.v * dt; d.x -= d.v * dt * 0.18;
-      if (d.y > h) { d.y = -10; d.x = Math.random() * (w + 80); }
-      if (d.x < -20) d.x = w + 20;
-      g.lineBetween(sx(d.x), sy(d.y), sx(d.x + 3), sy(d.y - 16));
+    const g = this.rainGfx; g.clear();
+    if (this.rainLevel >= 0.03) {
+      const n = Math.round(140 + 160 * this.stormLevel), slant = .18 + .22 * this.stormLevel;
+      g.lineStyle(2 / z, 0x5f7fb8, 0.75 * this.rainLevel);
+      for (const d of this.rainDrops.slice(0, n)) {
+        d.y += d.v * dt * (1 + this.stormLevel * .3); d.x -= d.v * dt * slant;
+        if (d.y > h) { d.y = -10; d.x = Math.random() * (w + 160); }
+        if (d.x < -20) d.x = w + 20;
+        g.lineBetween(sx(d.x), sy(d.y), sx(d.x + 3 + slant * 10), sy(d.y - 16));
+      }
+      this.nightOverlay.setFillStyle(0x16233a, (0.12 + 0.14 * this.stormLevel) * this.rainLevel + (this.nightOverlay.fillAlpha ?? 0));
     }
-    this.nightOverlay.setFillStyle(0x16233a, 0.12 * this.rainLevel + (this.nightOverlay.fillAlpha ?? 0));
+    // lightning: a flash, then the thunder a moment later
+    const now = Date.now();
+    if (this.stormLevel > .6 && now > this.nextBolt) {
+      if (this.nextBolt) {
+        this.cameras.main.flash(160, 220, 230, 255, true);
+        this.time.delayedCall(90, () => this.cameras.main.flash(260, 200, 215, 255, true));
+        this.time.delayedCall(300 + Math.random() * 1200, () => this.audio.thunder());
+      }
+      this.nextBolt = now + 7000 + Math.random() * 9000;
+    }
+    this.updatePuddles();
+    this.updateFog(w, h, sx, sy);
+  }
+  /** puddles on the ground while it rains, with drops rippling in them */
+  private updatePuddles() {
+    const v = this.cameras.main.worldView, on = this.rainLevel > .05;
+    if (!this.puddles.length) for (let i = 0; i < 18; i++) this.puddles.push(this.add.ellipse(0, 0, 80, 26, 0x4d6a8c, 0).setDepth(2).setVisible(false));
+    for (const p of this.puddles) {
+      p.setVisible(on);
+      if (!on) { p.setData("set", false); continue; }
+      if (!p.getData("set") || !v.contains(p.x, p.y)) {                // (re)place it somewhere in view on open ground
+        for (let t = 0; t < 14; t++) {
+          const x = v.x + Math.random() * v.width, y = v.y + Math.random() * v.height;
+          if (this.world.playerBlocked(x, y) || this.world.isWater(x, y) || this.currentRoom) continue;
+          const T = this.map.tile, tile = this.map.palette[this.map.ground[Math.floor(y / T) * this.map.width + Math.floor(x / T)]] ?? "";
+          if (!/asphalt|road|sidewalk|pavers|cobble|plaza|parking|crosswalk|brick_paving/.test(tile)) continue;     // on hard ground only
+          const s = .7 + Math.random() * 1.1;
+          p.setPosition(x, y).setScale(s, s).setData("set", true); break;
+        }
+      }
+      p.setFillStyle(0x3c5a7e, .4 * this.rainLevel).setStrokeStyle(2, 0x9fc0e0, .3 * this.rainLevel);
+    }
+    const now = Date.now();
+    if (on && now > this.nextRipple) {
+      this.nextRipple = now + 90 - 50 * this.stormLevel;
+      const p = this.puddles[Math.floor(Math.random() * this.puddles.length)];
+      if (p.getData("set")) {
+        const r = this.add.ellipse(p.x + (Math.random() - .5) * p.width * .6, p.y + (Math.random() - .5) * p.height * .5, 4, 2).setStrokeStyle(1.2, 0xbcd6f0, .8).setDepth(3);
+        this.tweens.add({ targets: r, scaleX: 4, scaleY: 4, alpha: 0, duration: 520, onComplete: () => r.destroy() });
+      }
+    }
+  }
+  /** fog: big soft patches drifting across the screen */
+  private updateFog(w: number, h: number, sx: (x: number) => number, sy: (y: number) => number) {
+    if (this.fogLevel < .02 && !this.fogImgs.length) return;
+    if (!this.textures.exists("fogpuff")) {                              // soft grey-white puff
+      const c = this.textures.createCanvas("fogpuff", 256, 256)!, g = c.getContext(), gr = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+      gr.addColorStop(0, "rgba(226,232,240,.9)"); gr.addColorStop(.55, "rgba(220,228,236,.45)"); gr.addColorStop(1, "rgba(220,228,236,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256); c.refresh();
+    }
+    if (!this.fogImgs.length) for (let i = 0; i < 9; i++)
+      this.fogImgs.push(this.add.image(Math.random() * w, Math.random() * h, "fogpuff").setScrollFactor(0).setDepth(9e6 - 1).setData("v", 8 + Math.random() * 14));
+    const z = this.cameras.main.zoom || 1, dt = this.game.loop.delta / 1000;
+    for (const [i, f] of this.fogImgs.entries()) {
+      let x = (f.getData("x") as number | undefined) ?? Math.random() * w; x += (f.getData("v") as number) * dt; if (x > w + 300) x = -300;
+      f.setData("x", x);
+      const y = (i % 3 + .5) / 3 * h + Math.sin(Date.now() / 7000 + i) * 30;
+      f.setPosition(sx(x), sy(y)).setScale((1.6 + (i % 4) * .35) / z).setAlpha(.6 * this.fogLevel).setVisible(this.fogLevel > .02);
+    }
   }
   private updateDayNight() {
     const t = dayTime(Date.now() + this.serverTimeOffset);   // 0..1, 0 = midnight

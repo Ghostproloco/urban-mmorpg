@@ -49,11 +49,12 @@ export function castPoint(isWater: (x: number, y: number) => boolean, x: number,
 }
 
 /** pick what bites, for the time of day (n = night factor 0..1) */
-export function rollFish(n: number, r = Math.random()): FishDef {
+export function rollFish(n: number, r = Math.random(), rareBoost = 1): FishDef {
   const ok = FISH.filter((f) => !f.when || (f.when === "night" ? n > 0.5 : n < 0.5));
-  const total = ok.reduce((s, f) => s + f.weight, 0);
+  const w = (f: FishDef) => f.weight * (f.rarity === "rara" || f.rarity === "épica" || f.rarity === "legendaria" ? rareBoost : 1);
+  const total = ok.reduce((s, f) => s + w(f), 0);
   let x = r * total;
-  for (const f of ok) { x -= f.weight; if (x <= 0) return f; }
+  for (const f of ok) { x -= w(f); if (x <= 0) return f; }
   return ok[ok.length - 1];
 }
 

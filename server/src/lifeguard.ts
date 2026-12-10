@@ -34,7 +34,7 @@ export class Lifeguard {
   }
 
   /** the beach is open (bathers about) at this time of day */
-  open(now = Date.now()) { return walkerShare("beach", dayTime(now)) > 0.08; }
+  open(now = Date.now()) { return walkerShare("beach", dayTime(now)) > 0.08; }        // the tower opens by daylight, rain or shine
   nearTower(p: Player) { return !!this.tower && Math.hypot(p.x - this.tower.x, p.y - this.tower.y) <= LIFEGUARD_RANGE; }
 
   start(p: Player, now = Date.now()) {

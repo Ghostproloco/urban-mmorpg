@@ -34,3 +34,4 @@ export * from "./hallart";
 export * from "./siege";
 export * from "./treasure";
 export * from "./ride";
+export * from "./weather";

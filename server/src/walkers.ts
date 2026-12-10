@@ -1,7 +1,7 @@
 // Neighbours: peaceful people who stroll the sidewalks, sit on benches, sunbathe on the beach or party at night.
 // How many are out depends on the hour; they appear and leave only where no player can see it happen.
 // They never fight and can't be hurt (the fighting code only looks at MobWorld).
-import { WALKERS, WALKER_SPEED, dayTime, walkerShare, homeAreaAt, pointInRect, VIEW_RADIUS, type Dir, type MobSnap, type WalkerRole } from "@urban/shared";
+import { WALKERS, WALKER_SPEED, dayTime, walkerShare, weatherAt, isWet, homeAreaAt, pointInRect, VIEW_RADIUS, type Dir, type MobSnap, type WalkerRole } from "@urban/shared";
 import type { Game } from "./game";
 
 interface Spot { x: number; y: number }
@@ -94,7 +94,7 @@ export class Walkers {
     const t = dayTime(now);
     for (const role of Object.keys(WALKERS) as WalkerRole[]) {
       const grid = this.spots[role]; if (!grid.all.length) continue;
-      const want = Math.round(WALKERS[role] * walkerShare(role, t));
+      const want = Math.round(WALKERS[role] * walkerShare(role, t, isWet(weatherAt(now))));
       const mine = [...this.list.values()].filter((w) => w.role === role && !w.help && !w.towedBy && !w.leaving);
       if (role === "club" && this.clubDoors.length) {                 // the club: in and out through the door
         if (mine.length < want) this.spawn(role, pickOf(this.clubDoors), now);

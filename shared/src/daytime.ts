@@ -12,10 +12,10 @@ export type WalkerRole = keyof typeof WALKERS;
 /** px/s: strolling, not hurrying */
 export const WALKER_SPEED: Record<WalkerRole, number> = { street: 54, beach: 42, night: 48, club: 38 };
 /** 0..1: share of each kind out at time t */
-export function walkerShare(role: WalkerRole, t: number) {
+export function walkerShare(role: WalkerRole, t: number, wet = false) {
   const n = nightFactor(t);
   if (role === "street") return 1 - 0.75 * n;                                        // busy by day, a few night owls
   if (role === "night") return n;
   if (role === "club") return 0.3 + 0.7 * n;                                         // the club is busiest at night                                                    // party people in Nightlife
-  return Math.min(1, Math.max(0, Math.sin(((t - 0.3) / 0.45) * Math.PI)) * 1.3);    // beach: late morning to evening
+  return Math.min(1, Math.max(0, Math.sin(((t - 0.3) / 0.45) * Math.PI)) * 1.3) * (wet ? 0.15 : 1);    // beach: late morning to evening; nearly empty in the rain
 }

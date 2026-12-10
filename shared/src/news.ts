@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-weather", date: "10 Dec 2026", title: "Tormentas y niebla", items: [
+    "Ahora hay tormentas con rayos y truenos, días de niebla y charcos en las calles cuando llueve.",
+    "Con lluvia los peces raros pican mucho más, y con tormenta todavía más. ¡Al muelle!",
+    "Cuando llueve casi nadie va a la playa.",
+  ] },
   { id: "2026-12-10-ride", date: "10 Dec 2026", title: "Monopatín y bici", items: [
     "Nuevo puesto Wheels & Boards en el Skatepark: monopatín y bici.",
     "Úsalos desde la mochila para montarte: vas mucho más rápido que corriendo. Vuelve a usarlo para bajarte.",

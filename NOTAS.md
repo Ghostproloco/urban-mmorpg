@@ -786,3 +786,9 @@
 - Cliente: `Character.applyRide` dibuja la tabla / la bici (vista lateral o frontal) y levanta al jugador; con bici mirando al sur, la rueda va delante. Te deslizas (anim «idle») y se ve igual en los demás jugadores.
 - Arte provisional por código: `tools/make_rides.py` → `client/public/assets/rides/` (prompt en `ASSET_PROMPTS.md` §36).
 - Probado: 3 tests (`tests/ride.test.ts`: compra, a pie 100 px en 200 ms se corrige, en bici se acepta, al bajar vuelve a corregirse, no en interiores), navegador: tienda con los dos, monopatín y bici dibujados en las 3 vistas. NO probado: comprar y montar de verdad en el navegador con una cuenta con dinero (el invitado tiene $250), iPhone.
+
+### Tiempo: lluvia, tormenta y niebla (10 dic 2026)
+- `shared/src/weather.ts`: `weatherAt(now)` en tramos de 5 min con el reloj del servidor (los mismos tramos de lluvia que antes; un tercio son tormenta; 10 % niebla). Cliente y servidor lo calculan igual, sin mensajes.
+- Servidor: con lluvia los peces raros/épicos/legendarios pican ×2,2 (tormenta ×3) (`rollFish(n, r, rareBoost)`); la playa se vacía (85 % menos bañistas). El socorrista sigue abierto de día.
+- Cliente: tormenta con más lluvia inclinada, cielo más oscuro, rayos (doble destello) y trueno (`thunder`, ElevenLabs). Charcos en asfalto y aceras con gotas que hacen ondas. Niebla con nubes suaves que pasan. Mensaje en el chat cuando cambia el tiempo. `scene.skyOverride` fuerza el cielo solo en pantalla para pruebas.
+- Probado: 2 tests (`tests/weather.test.ts`), navegador forzando tormenta, niebla y despejado. NO probado: el trueno escuchado, rendimiento en iPhone con lluvia fuerte.
