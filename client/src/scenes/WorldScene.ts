@@ -477,7 +477,7 @@ export class WorldScene extends Phaser.Scene {
         this.myId = m.you.id; this.myName = m.you.name; this.panel.myId = m.you.id;
         this.admin = !!m.you.admin;
         document.body.classList.toggle("is-admin", this.admin);
-        this.serverTimeOffset = m.serverTime - Date.now(); Character.clock = this.serverTimeOffset;
+        this.serverTimeOffset = m.serverTime - Date.now(); Character.clock = this.serverTimeOffset; this.hud.serverOffset = this.serverTimeOffset;
         this.applySelf(m.you);
         this.treasures?.place(m.treasures ?? []); this.treasures?.sync(this.inv);
         if (this.admin && !this.adminPanel) {
@@ -806,6 +806,7 @@ export class WorldScene extends Phaser.Scene {
         if (m.medal) { this.cameras.main.flash(300, 255, 226, 122); this.confettiFx(m.x, m.y - 40, 0); }
         break;
       }
+      case "tourney": this.hud.setTourney(m.on ? m : null); break;
       case "cityevent": {
         const old = this.cityEv?.ev;
         if (m.fx === "gold" && old) { this.cityEv!.goldBurst(old.x, old.y); this.audio.reward(); this.floatText(old.x, old.y - 60, `${m.by} · +$${m.amount}`, "#ffd84a"); }

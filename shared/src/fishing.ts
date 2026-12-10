@@ -63,3 +63,9 @@ export function fishMarket(map: MapData): { x: number; y: number } | null {
   const b = map.buildings.find((q) => q.sign === "FISH MARKET");
   return b ? { x: (b.x + b.w / 2) * map.tile, y: (b.y + b.h) * map.tile + 20 } : null;
 }
+
+// Fishing tournament: 10 minutes, everybody's single best catch (by price) counts; top 3 win prizes.
+export const TOURNEY_LEN_MS = 10 * 60_000;
+export const TOURNEY_GAP_MS: [number, number] = [30 * 60_000, 45 * 60_000];
+export const TOURNEY_PRIZES = [1500, 800, 400];
+export interface TourneyEntry { name: string; fish: string; price: number }

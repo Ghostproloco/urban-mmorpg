@@ -131,6 +131,22 @@ export class Hud {
     this.status.src = `assets/ui/signal_${on ? "on" : "off"}.png`;
     this.status.title = this.status.alt = on ? "online" : "offline";
   }
+  /** fishing tournament banner: time left and the top three */
+  private tourneyEl?: HTMLDivElement; private tourneyTimer = 0;
+  setTourney(t: { until: number; top: { name: string; fish: string; price: number }[] } | null) {
+    window.clearInterval(this.tourneyTimer);
+    if (!t) { this.tourneyEl?.remove(); this.tourneyEl = undefined; return; }
+    if (!this.tourneyEl) { this.tourneyEl = document.createElement("div"); this.tourneyEl.className = "tourney"; document.body.append(this.tourneyEl); }
+    const el = this.tourneyEl;
+    const draw = () => {                                                  // names are typed by players: text only, never HTML
+      const s = Math.max(0, Math.round((t.until - Date.now() - this.serverOffset) / 1000));
+      const lines = [`TORNEO DE PESCA · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`,
+        ...(t.top.length ? t.top.map((e, i) => `${i + 1}º ${e.name} · ${e.fish} $${e.price}`) : ["Nadie ha pescado todavía"])];
+      el.replaceChildren(...lines.map((txt, i) => { const d = document.createElement(i ? "div" : "b"); d.textContent = txt; return d; }));
+    };
+    draw(); this.tourneyTimer = window.setInterval(draw, 1000);
+  }
+  serverOffset = 0;
   setJob(text: string | null) {
     const el = this.el.querySelector<HTMLDivElement>(".job")!;
     el.textContent = text ?? "";

@@ -947,3 +947,6 @@ button, input, select, textarea, a, [role=button] { touch-action: manipulation; 
 .selfie-flash { position:fixed; inset:0; z-index:80; background:#fff; pointer-events:none; animation:selfieflash .45s ease-out forwards; }
 @keyframes selfieflash { from { opacity:.95 } to { opacity:0 } }
 @keyframes selfiein { from { transform:scale(.85); opacity:0 } to { transform:none; opacity:1 } }
+/* fishing tournament banner (Hud.setTourney) */
+.tourney { position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:30; pointer-events:none; background:rgba(12,32,48,.86); border:2px solid #6fc3ff; border-radius:10px; padding:5px 12px; font:600 12px Inter,system-ui,sans-serif; color:#dff2ff; text-align:center; line-height:1.35; }
+.tourney b { color:#8fd8ff; font-weight:900; letter-spacing:.5px; }

@@ -139,6 +139,7 @@ export type ServerMsg =
   /** a DJ dropped the beat at the booth (x, y) */
   | { t: "djdrop"; x: number; y: number; by: string }
   | { t: "treasure"; i: number; x: number; y: number; found: number; reward: number; medal?: boolean }
+  | { t: "tourney"; on: boolean; until: number; top: import("./fishing").TourneyEntry[] }
   | { t: "cityevent"; ev: import("./events").CityEvent | null; /** what just happened, for effects */ fx?: "gold" | "icecream" | "tip"; by?: string; amount?: number }
   | { t: "look"; id: string; look: Appearance }
   | { t: "edit"; ops: EditOp[]; by: string }

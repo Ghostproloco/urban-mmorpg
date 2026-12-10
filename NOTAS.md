@@ -807,3 +807,8 @@
 - Solo cuentan los que van montados (bici o monopatín, fuera de edificios y del agua). Inscripción $50; el ganador se lleva el bote + $200 si hay rivales, o recupera la inscripción + $100 si corre solo (contrarreloj). Récord de tiempo en memoria (se reinicia con el servidor) y `inv.wheel_wins`.
 - Se abre sola cada 8–14 min (la primera a los 9 min) o con `/carrera` (admin). Círculo rosa de salida y controles azules; aparece en Móvil > Mapa como «CARRERA · …».
 - Probado: 2 tests (`tests/wheelrace.test.ts`), navegador: `/carrera`, aviso, destino en el mapa y círculo de salida. NO probado: una carrera completa conduciendo de verdad en el navegador (sí en el test), varios corredores a la vez.
+
+### Torneo de pesca (10 dic 2026)
+- `FishTourney` en `server/src/fishing.ts`: uno cada 30–45 min (el primero a los 12–20 min de arrancar) o con `/torneo` (admin). Dura 10 min; cuenta la mejor pieza (por precio) de cada jugador. Al acabar: $1500 / $800 / $400 a los tres primeros (si siguen conectados), XP y `inv.tourney_wins` al ganador. Aviso cuando alguien pasa a liderar.
+- Mensaje `{t:"tourney", on, until, top}`; el cliente muestra un cartel arriba con la cuenta atrás y el top 3 (`Hud.setTourney`, solo texto: los nombres no se meten como HTML).
+- Probado: 2 tests (`tests/tourney.test.ts`), navegador: `/torneo`, aviso y cartel con la cuenta atrás. NO probado: pescar de verdad durante un torneo en el navegador (el reparto sí en el test).

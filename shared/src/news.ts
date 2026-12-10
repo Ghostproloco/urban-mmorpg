@@ -3,6 +3,10 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-10-tourney", date: "10 Dec 2026", title: "Torneo de pesca", items: [
+    "De vez en cuando empieza un torneo de pesca de 10 minutos. Gana quien saque el pez más caro.",
+    "Premios: $1500, $800 y $400 para los tres primeros. Arriba verás quién va ganando.",
+  ] },
   { id: "2026-12-10-wheelrace", date: "10 Dec 2026", title: "Carreras de bici y monopatín", items: [
     "Cada rato se abre una carrera sobre ruedas en el Skatepark. Entra en el círculo rosa montado en tu bici o monopatín.",
     "Pasa por los controles azules y vuelve a la salida. El primero se lleva el bote.",
