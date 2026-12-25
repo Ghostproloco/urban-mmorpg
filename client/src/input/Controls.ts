@@ -34,6 +34,7 @@ export class Controls {
   private aim: Dir | null = null;
   private queuedAim: Dir | null = null;
   private resetTouch = () => {};
+  private joyEl: HTMLDivElement | null = null;
   get enabled() { return this.active; }
   set enabled(value: boolean) {
     this.active = value;
@@ -71,6 +72,13 @@ export class Controls {
     return len > 1 ? { x: x / len, y: y / len } : { x, y };
   }
 
+  /** Light up the joystick arrow of the cardinal direction the character is walking (null = none). */
+  showMoveDir(d: Dir | null) {
+    const el = this.joyEl;
+    if (!el || (el.dataset.dir ?? null) === d) return;
+    if (d) el.dataset.dir = d; else delete el.dataset.dir;
+  }
+
   /** the action is being held (keyboard or touch): used for automatic weapons */
   holding(a: Action) { return this.enabled && (this.down(a) || (a === "attack" && this.touchAttack)); }
 
@@ -99,6 +107,7 @@ export class Controls {
         </button>
       </div>`;
     const joy = root.querySelector<HTMLDivElement>("#joy")!;
+    this.joyEl = joy;
     const knob = root.querySelector<HTMLDivElement>("#joy-knob")!;
     let id: number | null = null;
     const radius = () => joy.getBoundingClientRect().width * 0.36;
@@ -141,7 +150,7 @@ export class Controls {
     let attackId: number | null = null;
     const aimFrom = (e: PointerEvent) => {
       const r = pad.getBoundingClientRect();
-      this.aim = attackDirection((e.clientX - r.left - r.width / 2) / (r.width / 2), (e.clientY - r.top - r.height / 2) / (r.height / 2));
+      this.aim = attackDirection((e.clientX - r.left - r.width / 2) / (r.width / 2), (e.clientY - r.top - r.height / 2) / (r.height / 2), 0.22, this.aim);
       this.queuedAim = this.aim;
       pad.dataset.dir = this.aim ?? "";
     };
@@ -161,7 +170,7 @@ export class Controls {
     pad.addEventListener("pointercancel", e => { if (e.pointerId !== attackId) return; release(e); this.queuedAim = null; this.pressed.delete("attack"); });
     pad.addEventListener("lostpointercapture", release);
     this.resetTouch = () => {
-      id = attackId = null; knob.style.transform = "translate(0,0)";
+      id = attackId = null; knob.style.transform = "translate(0,0)"; delete joy.dataset.dir;
       root.querySelectorAll(".on, .down").forEach(el => el.classList.remove("on", "down"));
       delete pad.dataset.dir;
     };

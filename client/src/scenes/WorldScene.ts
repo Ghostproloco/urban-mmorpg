@@ -14,6 +14,7 @@ import { Character, type CharMeta } from "../char/Character";
 import { CityMotion } from "../world/CityMotion";
 import { WorldRenderer, OVERLAY_DEPTH } from "../world/WorldRenderer";
 import { Controls } from "../input/Controls";
+import { cardinalFacing } from "../input/direction";
 import { WeaponDock } from "../ui/WeaponDock";
 import { AbilityBar } from "../ui/AbilityBar";
 import { Hud } from "../ui/Hud";
@@ -1074,8 +1075,7 @@ export class WorldScene extends Phaser.Scene {
     else {
       const planted = !this.carRole && Date.now() < this.rootUntil;
       if ((this.myNoc.prone && !this.carRole || planted && this.plantF === 0) && (v.x || v.y)) {      // heavy weapon: turn on the spot
-        if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
-        else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
+        dir = cardinalFacing(dir, v.x, v.y);
       } else if ((v.x || v.y) && this.carRole !== "passenger") {
         this.sitting = false;
         const run = this.controls.running();
@@ -1088,11 +1088,10 @@ export class WorldScene extends Phaser.Scene {
           : this.world.move(p.x, p.y, v.x * speed * dt, v.y * speed * dt);
         if (!(this.carRole === "driver" && this.world.isWater(next.x, next.y))) p.setPosition(next.x, next.y);   // cars stay out of the sea
         anim = ride ? "idle" : run && !swim ? "run" : "walk";                              // on wheels you glide
-        // pick the facing from the dominant axis; keep current facing on exact diagonals
-        if (Math.abs(v.x) > Math.abs(v.y) + 0.01) dir = v.x < 0 ? "west" : "east";
-        else if (Math.abs(v.y) > Math.abs(v.x) + 0.01) dir = v.y < 0 ? "north" : "south";
-        else if ((dir === "west" || dir === "east") !== (v.x !== 0)) dir = v.x < 0 ? "west" : "east";
+        // cardinal facing with hysteresis: no flicker when the joystick rests near a diagonal
+        dir = cardinalFacing(dir, v.x, v.y);
       } else if (this.sitting) anim = "sit";
+      this.controls.showMoveDir((v.x || v.y) && this.carRole !== "passenger" ? dir : null);
       dir = this.controls.attackFacing() ?? dir;
       const wNow = WEAPONS[p.weapon] ?? WEAPONS.fists, tapped = this.controls.consume("attack");
       const burst = (!!wNow.auto || (wNow.id === "nocturna" && this.myNoc.prone)) && this.controls.holding("attack");                  // automatic weapons keep firing while held
