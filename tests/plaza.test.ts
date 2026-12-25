@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CollisionWorld, PLAZA, PLAZA_BEDS, STREET_AREA, ensurePlazaBeds, surfaceAt, surfaceOf, type MapData, type WorldMeta } from '../shared/src';
+import { CollisionWorld, PLAZA, PLAZA_BEDS, ensurePlazaBeds, surfaceAt, surfaceOf, type MapData, type WorldMeta } from '../shared/src';
 
 const meta = JSON.parse(readFileSync('client/public/assets/world/world.json', 'utf8')) as WorldMeta;
 const load = () => JSON.parse(readFileSync('shared/maps/city.json', 'utf8')) as MapData;
@@ -25,19 +25,14 @@ describe('Central Plaza lawn beds', () => {
   });
   it('do not change where players can walk', () => {
     const a = new CollisionWorld(old(), meta), b = new CollisionWorld(load(), meta), T = 48;
-    for (let y = STREET_AREA.y * T + 12; y < (STREET_AREA.y + STREET_AREA.h) * T; y += 24)
-      for (let x = STREET_AREA.x * T + 12; x < (STREET_AREA.x + STREET_AREA.w) * T; x += 24) expect(b.playerBlocked(x, y)).toBe(a.playerBlocked(x, y));
+    for (let y = 25 * T + 12; y < 54 * T; y += 24)
+      for (let x = 25 * T + 12; x < 54 * T; x += 24) expect(b.playerBlocked(x, y)).toBe(a.playerBlocked(x, y));
   });
 });
 describe('street surfaces', () => {
   it('treat every paving variant as the same pavement and keep roads apart', () => {
-    for (const n of ['sidewalk1', 'sidewalk_moss', 'sidewalk_dark', 'pavers']) { expect(surfaceOf(n)).toBe('walk'); expect(surfaceOf(n, true)).toBe('plaza'); }
-    expect(surfaceOf('manhole')).toBe('road'); expect(surfaceOf('crosswalk_v')).toBe('crossing'); expect(surfaceOf('grass2')).toBe('lawn'); expect(surfaceOf('water1')).toBe('other');
-    expect(surfaceAt(load(), -1, 0)).toBe('other');
-  });
-  it('ships every piece the composed ground needs', () => {
-    const src = readFileSync('client/src/world/StreetGround.ts', 'utf8').match(/PAVE_PIECES = \[(.*?)\]/)![1].match(/\w+(?=")/g)!;
-    expect(src.length).toBe(11);
-    for (const p of src) expect(existsSync(`client/public/assets/world/pave/${p}.png`)).toBe(true);
+    for (const n of ['sidewalk1', 'sidewalk_moss', 'sidewalk_dark', 'pavers']) { expect(surfaceOf(n)).toBe('walk'); expect(surfaceOf(n, true, true)).toBe('plaza'); }
+    expect(surfaceOf('manhole')).toBe('road'); expect(surfaceOf('crosswalk_v')).toBe('crossing'); expect(surfaceOf('grass2')).toBe('lawn'); expect(surfaceOf('water1')).toBe('water');
+    expect(surfaceAt(load(), -1, 0)).toBe('void');
   });
 });

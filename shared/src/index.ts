@@ -21,6 +21,7 @@ export * from "./vehicles";
 export * from "./landscaping";
 export * from "./plaza";
 export * from "./street";
+export * from "./cozy";
 export * from "./turf";
 export * from "./achievements";
 export * from "./news";

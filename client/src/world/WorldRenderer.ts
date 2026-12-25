@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Building, Layer, MapData, Placed, WorldMeta } from "@urban/shared";
 import { FRONTS, frontLayout } from "@urban/shared";
-import { StreetGround, paintRoadMark } from "./StreetGround";
+import { AWNINGS, StreetGround, paintRoadMark } from "./StreetGround";
 
 /** ground variants that, when alone inside a sidewalk, are drawn faded into it */
 const SOFT = ["sidewalk_moss", "pavers", "sidewalk_dark", "cobble1", "cobble2", "manhole", "drain"];
@@ -118,7 +118,7 @@ export class WorldRenderer {
   /** editor: repaint one tile (the map data was already updated by applyOps) */
   setTile(x: number, y: number, name: string) {
     this.layer.putTileAt(this.tileOf(name), x, y);
-    this.street?.refresh();
+    this.street?.refresh((x + .5) * this.map.tile, (y + .5) * this.map.tile);
     this.refreshPaletteColors();
   }
 
@@ -153,14 +153,14 @@ export class WorldRenderer {
   /** editor: an object was appended to map[layer] at `index` */
   addObject(layer: Layer, index: number) {
     this.imgs[layer].splice(index, 0, this.makeImage(layer, this.map[layer][index]));
-    this.street?.refresh();
+    const o = this.map[layer][index]; this.street?.refresh(o.x, o.y);
   }
 
   /** editor: the object at `index` was removed from map[layer] */
   removeObject(layer: Layer, index: number) {
     const [img] = this.imgs[layer].splice(index, 1);
     if (!img) return;
-    this.street?.refresh();
+    this.street?.refresh(img.x, img.y);
     const glow = this.glows.get(img);
     if (glow) { this.glows.delete(img); this.lights.splice(this.lights.findIndex((l) => l.obj === glow), 1); glow.destroy(); }
     img.destroy();
@@ -179,10 +179,10 @@ export class WorldRenderer {
 
   private bnodes = new Map<string, { c: Phaser.GameObjects.Container; glows: Phaser.GameObjects.Rectangle[] }>();
   /** home exteriors are added and swapped while the game runs */
-  addBuilding(b: Building) { this.buildBuilding(b); }
+  addBuilding(b: Building) { this.buildBuilding(b); this.street?.refresh(); }
   removeBuilding(id: string) {
     const n = this.bnodes.get(id); if (!n) return;
-    this.bnodes.delete(id);
+    this.bnodes.delete(id); this.street?.refresh();
     for (const g of n.glows) { this.lights.splice(this.lights.findIndex((l) => l.obj === g), 1); g.destroy(); }
     n.c.destroy();
   }
@@ -196,7 +196,7 @@ export class WorldRenderer {
     const s = this.scene;
     if (b.front && FRONTS[b.front] && s.textures.exists(`front_${b.front}`)) { this.buildFront(b, c); return; }
     // --- roof ---
-    c.add(s.add.tileSprite(0, 0, W, roofH, `building_${b.roof}`).setOrigin(0));
+    c.add(s.add.tileSprite(0, 0, W, roofH, b.flat && s.textures.exists("pave_roof") ? "pave_roof" : `building_${b.roof}`).setOrigin(0));
     const g = s.add.graphics();
     if (b.flat) {
       g.fillStyle(0xb9b4ad, 1).fillRect(0, 0, W, 7).fillRect(0, 0, 7, roofH).fillRect(W - 7, 0, 7, roofH);
@@ -226,12 +226,16 @@ export class WorldRenderer {
         .setDepth(OVERLAY_DEPTH + 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
       this.lights.push({ obj: glow, base: Math.random() < 0.65 ? 0.35 : 0, win: { thr: 0.05 + Math.random() * 0.55, sleep: Math.random() < 0.45 ? 0.04 + Math.random() * 0.14 : 1 } }); glows.push(glow);
     }
+    if (b.sign && b.facade <= 2) for (const w of b.windows) {      // street shops get an awning over their windows
+      const wm = this.meta.building[w.piece], key = `pave_awning_${AWNINGS[(b.x * 3 + b.y) % AWNINGS.length]}`;
+      if (wm.w >= 60 && s.textures.exists(key)) c.add(s.add.image(w.x + wm.w / 2, w.y - 7, key).setOrigin(.5, 0).setDisplaySize(wm.w + 14, 34));
+    }
     if (b.door) {
       const dm = this.meta.building[b.door.piece];
       c.add(s.add.image(b.door.x, H - dm.h, `building_${b.door.piece}`).setOrigin(0));
     }
     if (b.sign) {
-      const y = b.facade >= 4 ? H - 2 * T - 4 : roofH + 2;
+      const y = b.facade >= 4 ? H - 2 * T - 4 : roofH - 8;
       const t = s.add.text(W / 2, y, b.sign, {
         fontFamily: "Inter, system-ui, sans-serif", fontStyle: "bold", fontSize: "13px", color: "#fff8e1",
         backgroundColor: "#1b1b24", padding: { x: 7, y: 3 }, resolution: 3,
@@ -246,16 +250,13 @@ export class WorldRenderer {
     const s = this.scene, T = this.map.tile, W = b.w * T, H = b.h * T, fl = frontLayout(b.front!, W, H);
     const roofH = Math.max(0, fl.y);
     const free = !!FRONTS[b.front!].free;
-    if (!free) {
-      const g = s.add.graphics();
-      g.fillStyle(0x3a3640, 1).fillRect(0, 0, W, H);                                   // dark parapet behind everything
-      g.fillStyle(0x58535d, 1).fillRect(0, 0, W, roofH + 6);
-      g.fillStyle(0x7d7873, 1).fillRect(5, 5, W - 10, 4);
-      g.fillStyle(0x000000, 0.18).fillRect(0, roofH - 8, W, 8);
+    if (!free && roofH > 4) {                                                            // only the roof behind the picture, as wide as the picture
+      const g = s.add.graphics(), x = fl.x + 4, w = fl.w - 8;
+      g.fillStyle(0x4a4652, 1).fillRect(x, 0, w, roofH + 12);
+      g.fillStyle(0x8d8790, 1).fillRect(x, 0, w, 5).fillRect(x, 0, 5, roofH + 12).fillRect(x + w - 5, 0, 5, roofH + 12);
+      g.fillStyle(0x000000, 0.2).fillRect(x + 5, 5, w - 10, 4);
       c.add(g);
     }
-    const sideWall = this.meta.building[b.wall] ? `building_${b.wall}` : null;
-    if (!free && sideWall && (fl.x > 1)) c.add(s.add.tileSprite(0, roofH, W, H - roofH, sideWall).setOrigin(0));
     const key = `front_${b.front}`;
     s.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     c.add(s.add.image(fl.x, fl.y, key).setOrigin(0).setDisplaySize(fl.w, fl.h));

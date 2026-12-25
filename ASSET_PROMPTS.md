@@ -634,3 +634,11 @@ Ahora son dibujos provisionales (`tools/make_petfood.py`).
 ```
 Original 2D pixel-art game sprite sheet, crisp hard-edged pixels, no anti-aliasing, 1px dark outline, soft top-left light, top-down 3/4 view like a modern city RPG. Transparent background, each sprite centred in its own 128x128 cell: (1) a red pet bowl full of brown kibble, about 48x36 px, usable as an item icon, (2) a small pink pixel heart, about 18x16 px, (3) an orange paw print app icon, about 64x64 px. No text, no logos, nothing copied from existing games.
 ```
+
+---
+# 40 · Fachadas que faltan → `raw/shops_exterior_v3.png`
+Estos locales siguen hechos por piezas. Mismo estilo que `raw/shops_exterior_v2.png` (súbela a ChatGPT como referencia de estilo).
+```
+Original 2D pixel-art storefront sheet, same style as the attached reference: front view, thick dark outline, warm lit windows, soft shading, two gooseneck lamps above a blank dark signboard. Flat pure magenta background (#FF00FF), no glow behind the buildings. 8 storefronts in a 4x2 grid, each about 300x280 px with at least 30 px of empty space around it, one clear door each, plants or props at the foot: (1) gym with dumbbells and treadmills behind the glass, (2) night club, black facade with purple and blue neon tubes and a rope barrier, (3) 1950s style diner in chrome and red, (4) gang headquarters, dark brick with a steel door and a security camera, (5) grocery store with fruit crates, (6) bakery with bread and cakes in the window, (7) fish market with an ice display, (8) skate shop with boards in the window. Every signboard is EMPTY: no letters, no logos, nothing copied from existing games or brands.
+```
+Cuando la tengas, súbela con ese nombre y dime «integra las fachadas nuevas».

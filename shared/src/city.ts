@@ -14,6 +14,7 @@ import { ensurePetShop } from "./pets";
 import { ensureRideShop } from "./ride";
 import { ensureUpperFloors } from "./floors";
 import { ensurePlazaBeds } from "./plaza";
+import { ensureCozyCity } from "./cozy";
 import { refreshHallArt, refreshBaseFronts } from "./hallart";
 
 const T = 48;
@@ -718,5 +719,6 @@ export function generateCity(meta: WorldMeta, seed = 1337): MapData {
   ensureRideShop(map, meta);    // skateboards and bikes at the Skatepark
   ensureUpperFloors(map, meta); // stairs up to a first floor in some buildings
   ensurePlazaBeds(map);         // lawn beds in the corners of the Central Plaza
+  ensureCozyCity(map, meta);    // furniture for the half-empty rooms, tiled roofs
   return map;
 }

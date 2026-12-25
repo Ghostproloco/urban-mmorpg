@@ -864,4 +864,16 @@
 - Joystick: `cardinalFacing` (`client/src/input/direction.ts`) con histéresis: no parpadea entre dos direcciones cerca de la diagonal; se ilumina la flecha de la dirección real. El pad de ataque usa la misma regla.
 - **Probado**: 266 pruebas, typecheck, build; Chromium emulando móvil 844×390: antes/después, mapa guardado antiguo con una edición (se conserva), repintado al editar, dedo temblando a 45° (0 cambios de dirección), sin errores de página.
 - **NO probado**: iPhone real, rendimiento en móvil, de noche, PostgreSQL.
-- Pendiente: extenderlo al resto de la ciudad (hacerlo por trozos: una imagen única sería demasiado grande para el móvil), tejados/escala de edificios, rectángulo oscuro detrás del banco, rótulos «Central Plaza» y «Casa de Admins» solapados, mobiliario agrupado. El arte definitivo del suelo sigue siendo el prompt 30.1.
+- (Extendido después a toda la ciudad: ver la sección siguiente.)
+
+## Suelo compuesto en toda la ciudad e interiores (25 dic 2026, misma rama, sin fusionar)
+- El usuario aprobó el estilo de la plaza y pidió extenderlo «a todo, hasta los interiores».
+- `StreetGround` pinta ahora todo el mapa en trozos de 12×12 baldosas alrededor de la cámara y los reutiliza (unos 12 en pantalla de móvil, unos 4 ms cada uno en escritorio). `shared/src/street.ts` dice qué es cada baldosa. Césped, arena y agua se repiten cada 2 baldosas; hierba, arena y grava se funden; espuma en la orilla; muelle de tablones; bordillos; remates.
+- Interiores: suelos `in_*` menos chillones, sombra junto a las paredes, marco oscuro de sección, luz bajo las ventanas y sombra bajo los muebles.
+- `shared/src/cozy.ts` (`ensureCozyCity`, marca `cozy-v1`): 132 muebles y alfombras más en salas de la ciudad (no en viviendas de jugadores), tejados de césped → teja, rótulo «Central Plaza» separado. Llega a mapas guardados una vez, sin tocar ediciones.
+- Edificios: tejado solo del ancho de la fachada (adiós al parche oscuro del banco), tejados planos lisos, toldos (`raw/shops_exterior_v2.png`) en tiendas pequeñas.
+- Fallo anterior arreglado: la capa de noche medía 10×10 px hasta cambiar el tamaño de la pantalla, así que la noche no oscurecía.
+- Ojo en el editor: las variantes sueltas de acera (musgo, oscura) se ven como losa normal a propósito.
+- **Probado**: 269 pruebas (nueva: en cada sala se llega a todas las puertas, escaleras y mostradores), typecheck, build; Chromium 844×390 táctil emulado: plaza, playa, combate, café, banco, gimnasio, casa, vivienda propia y jardín, noche, lluvia, mapa guardado antiguo; capturas de toda la ciudad y de las salas; sin errores de página.
+- **NO probado**: iPhone real y su rendimiento, varios jugadores a la vez, PostgreSQL/Firestore.
+- Pendiente: edificios hechos por piezas (gimnasio, Neon Club, HQ, Diner, tiendas de Southside) sin fachada ilustrada propia (prompt en ASSET_PROMPTS §40); primeros 10 minutos de juego.

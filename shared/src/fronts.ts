@@ -32,7 +32,7 @@ export const FRONTS: Record<string, FrontDef> = {
   church:     { w: 256, h: 82, doorCx: 0.36, doorW: 30, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   school:     { w: 278, h: 66, doorCx: 0.5, doorW: 40, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
   hotel:      { w: 279, h: 88, doorCx: 0.5, doorW: 50, signX: 0.5, signY: 0.5, signColor: "#fff", free: true },
-  hospital: { w: 310, h: 288, doorCx: 0.49, doorW: 100, signX: 0.50, signY: 0.25, signColor: "#a31f1f" },
+  hospital: { w: 310, h: 288, doorCx: 0.49, doorW: 100, signX: 0.50, signY: 0.325, signColor: "#a31f1f" },
 };
 
 /** where the picture goes inside a building of W x H px: scaled to fit, centred, glued to the bottom */

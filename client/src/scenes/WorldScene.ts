@@ -1694,6 +1694,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.timeMode === "day") n = 0; else if (this.timeMode === "night") n = 1;
     const interior = !!this.currentRoom;
     const night = interior || !this.menu.settings.night ? 0 : n;
+    const cam = this.cameras.main, vw = cam.width / cam.zoom, vh = cam.height / cam.zoom;      // always the whole screen, at any zoom
+    this.nightOverlay.setPosition((cam.width - vw) / 2 - 2, (cam.height - vh) / 2 - 2).setSize(Math.ceil(vw) + 4, Math.ceil(vh) + 4);
     this.nightOverlay.setFillStyle(0x0a1030, night * 0.5);
     this.updateRain(interior);
     this.renderer_.setNight(night, this.timeMode === "auto" ? t : 0.5);
