@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Building, Layer, MapData, Placed, WorldMeta } from "@urban/shared";
 import { FRONTS, frontLayout } from "@urban/shared";
+import { StreetGround, paintRoadMark } from "./StreetGround";
 
 /** ground variants that, when alone inside a sidewalk, are drawn faded into it */
 const SOFT = ["sidewalk_moss", "pavers", "sidewalk_dark", "cobble1", "cobble2", "manhole", "drain"];
@@ -22,6 +23,7 @@ export class WorldRenderer {
   readonly tileNames: string[] = [];
   private tileIndex = new Map<string, number>();
   private tileColors: number[] = [];
+  private street?: StreetGround;
   private layer!: Phaser.Tilemaps.TilemapLayer;
   /** images aligned with map.objects / map.decals so the editor can remove them */
   private imgs: Record<Layer, Phaser.GameObjects.Image[]> = { objects: [], decals: [] };
@@ -70,12 +72,7 @@ export class WorldRenderer {
         ctx.fillStyle = "#0b0d12"; ctx.fillRect(tx, ty, T, T);
       }
       if(road) {
-        ctx.fillStyle="#e4e6df";
-        if(name==="road_line_h") {ctx.fillRect(tx,ty+3,T,2);ctx.fillRect(tx,ty+T-5,T,2);}
-        if(name==="road_dash_v") ctx.fillRect(tx+T/2-2,ty+12,4,24);
-        if(name==="crosswalk_v") for(let y=4;y<T;y+=12)ctx.fillRect(tx+3,ty+y,T-6,6);
-        if(name==="parking") {ctx.fillRect(tx,ty,2,T);ctx.fillRect(tx,ty,T,2);}
-        if(name==="arrow_up") {ctx.fillRect(tx+22,ty+14,4,25);ctx.beginPath();ctx.moveTo(tx+24,ty+6);ctx.lineTo(tx+14,ty+18);ctx.lineTo(tx+34,ty+18);ctx.fill();}
+        ctx.save(); ctx.translate(tx, ty); paintRoadMark(ctx, name, T); ctx.restore();
       }
       // Extruded gutters prevent neighbouring textures bleeding at fractional camera zoom.
       ctx.drawImage(tex.getSourceImage() as HTMLCanvasElement, tx,ty,1,T,tx-pad,ty,pad,T);
@@ -102,6 +99,8 @@ export class WorldRenderer {
     const layer = tm.createLayer(0, ts, 0, 0)!.setDepth(-100);
     this.layer = layer;
     this.buildSeaDepth();
+    this.street = new StreetGround(this.scene, this.map, this.meta, (c, n, x, y, t) => this.drawSoft(c, n, x, y, t));
+    this.street.build();
     if (this.map.rot) {
       this.map.rot.forEach((r, i) => {
         if (!r) return;
@@ -119,6 +118,7 @@ export class WorldRenderer {
   /** editor: repaint one tile (the map data was already updated by applyOps) */
   setTile(x: number, y: number, name: string) {
     this.layer.putTileAt(this.tileOf(name), x, y);
+    this.street?.refresh();
     this.refreshPaletteColors();
   }
 
@@ -153,12 +153,14 @@ export class WorldRenderer {
   /** editor: an object was appended to map[layer] at `index` */
   addObject(layer: Layer, index: number) {
     this.imgs[layer].splice(index, 0, this.makeImage(layer, this.map[layer][index]));
+    this.street?.refresh();
   }
 
   /** editor: the object at `index` was removed from map[layer] */
   removeObject(layer: Layer, index: number) {
     const [img] = this.imgs[layer].splice(index, 1);
     if (!img) return;
+    this.street?.refresh();
     const glow = this.glows.get(img);
     if (glow) { this.glows.delete(img); this.lights.splice(this.lights.findIndex((l) => l.obj === glow), 1); glow.destroy(); }
     img.destroy();

@@ -1,3 +1,4 @@
+import { PAVE_PIECES } from "../world/StreetGround";
 import Phaser from "phaser";
 import type { MapData, WorldMeta } from "@urban/shared";
 import { CAR_MODELS, FISH, FRONTS, HAT_FRAME, HATS, PETS, PET_FRAME, RIDE_COLORS, WEAPONS, armoryShowcaseOrder, tidyStreetTrees } from "@urban/shared";
@@ -53,6 +54,7 @@ export class BootScene extends Phaser.Scene {
     for (const [k, f] of Object.entries(world.ground)) this.load.image(`ground_${k}`, BASE + "world/" + f);
     for (const [k, o] of Object.entries(world.objects)) this.load.image(`obj_${k}`, BASE + "world/" + o.file);
     for (const [k, o] of Object.entries(world.building)) this.load.image(`building_${k}`, BASE + "world/" + o.file);
+    for (const p of PAVE_PIECES) this.load.image(`pave_${p}`, BASE + `world/pave/${p}.png`);
     for (const id of Object.keys(FRONTS)) this.load.image(`front_${id}`, BASE + `world/fronts/${id}.png`);
     for (const b of chars.body.list) this.load.spritesheet(`body_${b}`, BASE + `characters/body_${b}.png`,
       { frameWidth: chars.body.frameWidth, frameHeight: chars.body.frameHeight });

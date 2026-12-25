@@ -855,3 +855,13 @@
 - Cliente: bloque «Fiestas» arriba en Vivienda; dentro de una casa en fiesta suenan la música del club y salen las luces de colores (las mismas del Neon Club, recortadas al suelo de la casa).
 - Ojo: `shared/src/party.ts` es el de los bailes y el DJ; lo de las casas va en `homeparty.ts`.
 - Probado: 1 test (`tests/homeparty.test.ts`: sin fiesta un desconocido no entra, con fiesta sí, XP bailando, récord de invitados, fin y descanso), navegador con dos cuentas locales: anfitrión monta la fiesta, el otro la ve en Vivienda, pulsa Ir, entra con luces y música (volumen 0,5). NO probado: varias fiestas a la vez, iPhone, música escuchada.
+
+## Suelo compuesto: manzana de la plaza (25 dic 2026, rama `claude/plaza-suelo-v3`, sin fusionar)
+- Queja del usuario: «los tiles no me gustan nada». Causa: cada baldosa iba suelta (grieta repetida, juntas oscuras, sin bordillos, cuadros al azar, 4 suelos en una pantalla). Prueba en UNA manzana antes de extenderlo.
+- `client/src/world/StreetGround.ts`: dibuja `STREET_AREA` (`shared/src/street.ts`, plaza + calles de alrededor, 29×29) como una sola imagen: losas lisas, bordillos (rebajados en los pasos de cebra), remate de piedra en el césped y sombra bajo objetos y fachadas. Solo cambia el dibujo; el mapa y las colisiones son los mismos. Las variantes (musgo, oscura, adoquín suelto) se pintan como losa normal. Se repinta si un admin edita.
+- Arte: `tools/import_pave.py` recorta 11 piezas de `raw/ground_edges_v2.png` y `raw/city_ground_v2.png` a `assets/world/pave/`. Nada inventado.
+- `shared/src/plaza.ts` (`ensurePlazaBeds`, marca `plaza-beds-v1`): 4 jardines en las esquinas; llega a mapas guardados sin borrar ediciones. No sube `LAYOUT_ART`.
+- Joystick: `cardinalFacing` (`client/src/input/direction.ts`) con histéresis: no parpadea entre dos direcciones cerca de la diagonal; se ilumina la flecha de la dirección real. El pad de ataque usa la misma regla.
+- **Probado**: 266 pruebas, typecheck, build; Chromium emulando móvil 844×390: antes/después, mapa guardado antiguo con una edición (se conserva), repintado al editar, dedo temblando a 45° (0 cambios de dirección), sin errores de página.
+- **NO probado**: iPhone real, rendimiento en móvil, de noche, PostgreSQL.
+- Pendiente: extenderlo al resto de la ciudad (hacerlo por trozos: una imagen única sería demasiado grande para el móvil), tejados/escala de edificios, rectángulo oscuro detrás del banco, rótulos «Central Plaza» y «Casa de Admins» solapados, mobiliario agrupado. El arte definitivo del suelo sigue siendo el prompt 30.1.

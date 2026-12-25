@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { LAYOUT_ART, ensureBaseSiege, ensureSafehouses, ensureHalls, ensureJail, ensureUpperFloors, ensurePetShop, ensureRideShop, refreshHallArt, refreshBaseFronts, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, graftArmoryCases, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
+import { LAYOUT_ART, ensureBaseSiege, ensureSafehouses, ensureHalls, ensureJail, ensureUpperFloors, ensurePetShop, ensureRideShop, ensurePlazaBeds, refreshHallArt, refreshBaseFronts, tidyStreetTrees, ensureHousing, ensureCombatZone, graftDistrict, graftNewShops, graftArmoryCases, refreshArmory, SOUTH_FROM_ROW, CITY_COLS, HATS, NAME_RE, START_MONEY, WEAPONS, START_WEAPONS, type Appearance, type ClientMsg, type MapData, type WorldMeta } from "@urban/shared";
 import { hashPassword, newToken, verifyPassword } from "./auth";
 import { makeStore } from "./store";
 import { FirestoreStore } from "./firestore-store";
@@ -45,6 +45,7 @@ if (ensureUpperFloors(map, meta)) console.log("map grew: upper floors added");
 if (refreshBaseFronts(map, meta)) console.log("map upgraded: gang base facades");
 if (refreshHallArt(map, meta)) console.log("map upgraded: art for the bases, Events Hall and Admin House");
 ensureBaseSiege(map, meta);
+if (ensurePlazaBeds(map)) console.log("map upgraded: lawn beds in the Central Plaza");
 const movedTrees=tidyStreetTrees(map,meta);
 if(movedTrees) console.log("Street trees repositioned:",movedTrees);
 const store = makeStore();
