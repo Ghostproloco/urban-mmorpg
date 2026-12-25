@@ -870,7 +870,7 @@
 - El usuario aprobó el estilo de la plaza y pidió extenderlo «a todo, hasta los interiores».
 - `StreetGround` pinta ahora todo el mapa en trozos de 12×12 baldosas alrededor de la cámara y los reutiliza (unos 12 en pantalla de móvil, unos 4 ms cada uno en escritorio). `shared/src/street.ts` dice qué es cada baldosa. Césped, arena y agua se repiten cada 2 baldosas; hierba, arena y grava se funden; espuma en la orilla; muelle de tablones; bordillos; remates.
 - Interiores: suelos `in_*` menos chillones, sombra junto a las paredes, marco oscuro de sección, luz bajo las ventanas y sombra bajo los muebles.
-- `shared/src/cozy.ts` (`ensureCozyCity`, marca `cozy-v1`): 132 muebles y alfombras más en salas de la ciudad (no en viviendas de jugadores), tejados de césped → teja, rótulo «Central Plaza» separado. Llega a mapas guardados una vez, sin tocar ediciones.
+- `shared/src/cozy.ts` (`ensureCozyCity`, marca `cozy-v1`): 159 muebles y alfombras más en salas de la ciudad (no en viviendas de jugadores), tejados de césped → teja, rótulo «Central Plaza» separado. Llega a mapas guardados una vez, sin tocar ediciones.
 - Edificios: tejado solo del ancho de la fachada (adiós al parche oscuro del banco), tejados planos lisos, toldos (`raw/shops_exterior_v2.png`) en tiendas pequeñas.
 - Fallo anterior arreglado: la capa de noche medía 10×10 px hasta cambiar el tamaño de la pantalla, así que la noche no oscurecía.
 - Ojo en el editor: las variantes sueltas de acera (musgo, oscura) se ven como losa normal a propósito.
