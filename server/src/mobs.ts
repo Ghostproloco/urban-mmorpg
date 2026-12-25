@@ -182,7 +182,7 @@ export class MobWorld {
     m.deadUntil = Date.now() + MOB_RESPAWN_MS; m.burnUntil=0;
     p.npcKills++; p.money += reward; this.g.addXp(p, Math.max(8, Math.round(reward / 3)));
     if (p.userId) { advanceContract(p.inv, "fighter"); if (m.raid) advanceContract(p.inv, "raid"); }
-    this.g.wallet(p, reward);
+    this.g.wallet(p, reward); this.g.intro.event(p, "fight");
     this.g.broadcastNear(m.x, m.y, { t: "mobdie", id: m.id, by: p.id, reward });
   }
 

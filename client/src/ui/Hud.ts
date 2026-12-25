@@ -151,6 +151,7 @@ export class Hud {
     const el = this.el.querySelector<HTMLDivElement>(".job")!;
     el.textContent = text ?? "";
     el.style.display = text ? "block" : "none";
+    document.body.classList.toggle("has-job", !!text);          // the chat lines move down so they do not cover it
   }
   setPrompt(text: string | null) { this.prompt.textContent = text ?? ""; this.prompt.style.display = text ? "block" : "none"; }
 

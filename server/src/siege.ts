@@ -12,7 +12,7 @@ export class SiegeWorld {
   const key='gate:'+d.id;if(hits.has(key))return;hits.add(key);
   const s=this.states.get(d.id)!;if(s.open)return;
   s.hp=Math.max(0,s.hp-Math.max(1,Math.round((WEAPONS[weapon]?.damage??12)*.7*factor)));
-  if(!s.hp){s.open=true;s.rebuildAt=Date.now()+GATE_REBUILD_MS;this.g.world.barriers.delete(d.id);p.conn.send({t:'notice',text:'Puerta destruida. ¡Avanza a la siguiente sala!'});}
+  if(!s.hp){s.open=true;s.rebuildAt=Date.now()+GATE_REBUILD_MS;this.g.world.barriers.delete(d.id);p.conn.send({t:'notice',text:'Puerta destruida. ¡Avanza a la siguiente sala!'});this.g.intro.event(p,'base');}
   this.g.broadcast(this.message());
  }
  blast(x:number,y:number,radius:number,p:Player,weapon:string,hits:Set<string>){

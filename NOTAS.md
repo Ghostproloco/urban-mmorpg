@@ -877,3 +877,12 @@
 - **Probado**: 269 pruebas (nueva: en cada sala se llega a todas las puertas, escaleras y mostradores), typecheck, build; Chromium 844×390 táctil emulado: plaza, playa, combate, café, banco, gimnasio, casa, vivienda propia y jardín, noche, lluvia, mapa guardado antiguo; capturas de toda la ciudad y de las salas; sin errores de página.
 - **NO probado**: iPhone real y su rendimiento, varios jugadores a la vez, PostgreSQL/Firestore.
 - Pendiente: edificios hechos por piezas (gimnasio, Neon Club, HQ, Diner, tiendas de Southside) sin fachada ilustrada propia (prompt en ASSET_PROMPTS §40); primeros 10 minutos de juego.
+
+## Misión inicial: Nico (25 dic 2026, rama `claude/mision-inicial`, sin fusionar)
+- Sustituye a la tarjeta «Primeros pasos». Siete pasos (`shared/src/intro.ts`): hablar con Nico en la plaza, repartir una pizza, comprar un arma, vencer a un matón, romper una puerta de la base, banda (se puede dejar para después) y volver.
+- `server/src/intro.ts` decide cada paso con acciones ya validadas (`inv.intro`, 100 = terminada). Paga $400 al caer la puerta y $100 al final, una vez y solo a cuentas registradas; medalla «Del barrio» (`intro_won`). Las medallas nuevas van SIEMPRE al final de `MEDALS`.
+- Quien ya jugaba (armas, bajas, más de 1 h o tutorial cobrado) no la ve. Se puede saltar.
+- Cliente: `ui/Intro.ts` (tarjeta y panel de Nico), flecha junto al jugador y marca en el minimapa (`introTarget` sabe salir de una sala y entrar en otra). Textos en 4 idiomas.
+- El cartel del reparto ya no se pisa con el chat (`has-job`). `tools/smoke-profile-phone.mjs` esperaba 19 apps y hay 22.
+- **Probado**: 274 pruebas, typecheck, build; Chromium 844×390 táctil: la misión entera con una cuenta y el inicio como invitado, sin errores.
+- **NO probado**: iPhone real, terminarla con PostgreSQL/Firestore, jugadores nuevos de verdad.

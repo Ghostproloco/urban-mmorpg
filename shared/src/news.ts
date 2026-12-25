@@ -3,6 +3,11 @@
 export interface NewsEntry { id: string; date: string; title: string; items: string[] }
 
 export const NEWS: NewsEntry[] = [
+  { id: "2026-12-25-nico", date: "25 Dec 2026", title: "Nueva misión: Nico, el del barrio", items: [
+    "Si acabas de llegar, busca a Nico en Central Plaza: te guía por tu primer trabajo, tu primera arma, una pelea y la base. Una flecha te lleva a cada sitio.",
+    "Con cuenta registrada ganas $500 en total y la medalla «Del barrio». Puedes saltarla cuando quieras.",
+    "Ciudad renovada: aceras, césped, playa e interiores nuevos, y la noche vuelve a oscurecer.",
+  ] },
   { id: "2026-12-10-homeparty", date: "10 Dec 2026", title: "Fiestas en casa", items: [
     "En Móvil > Vivienda pulsa «Montar una fiesta en casa»: durante 15 minutos tu casa tiene luces y música, y toda la ciudad está invitada.",
     "Para ir a una fiesta: Móvil > Vivienda > Fiestas > Ir. Si bailas allí ganas XP.",

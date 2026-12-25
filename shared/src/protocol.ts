@@ -26,7 +26,8 @@ export type ClientMsg =
   | { t: "profile"; id: string }
   | { t: "weapon"; op: "buy" | "equip" | "reload" | "back"; id?: string }
   | { t: "trade"; op: "offer" | "accept" | "decline" | "cancel"; to?: string; give?: string; askWeapon?: string; askMoney?: number; id?: number }
-  | { t: "tutorial" }
+  /** first mission: talk to Nico, leave the gang for later, skip everything */
+  | { t: "intro"; op: "talk" | "later" | "quit" }
   | { t: "ability"; n?: number }                                                                          // press button n (0 = first) of the weapon in the hand
   | { t: "hat"; op: "buy" | "claim" | "wear"; id?: string }
   | { t: "status"; text: string }
@@ -133,6 +134,7 @@ export type ServerMsg =
   | { t: "emote"; from: string; e: number }
   | { t: "xp"; xp: number; gain: number }
   | { t: "wallet"; money: number; inv: Record<string, number>; earned?: number; kills?: number }
+  | { t: "intro"; step: number; earned: number; /** the mission was just finished */ won: boolean }
   | { t: "hp"; hp: number }
   | { t: "pickups"; items: Pickup[] }
   | { t: "pickup_gone"; id: number; by: string }

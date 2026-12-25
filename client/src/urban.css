@@ -169,3 +169,7 @@ body.urban.touch .chat:not(.open) .log { max-height: 48px; font-size: 11px; }
 #login .l-link { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12px; line-height: 1.4; }
 #login .l-link input { width: 20px; min-height: 24px; flex: 0 0 20px; }
 #login .card { max-height: calc(var(--uc-vh, 100dvh) - 24px); overflow-y: auto; }
+
+/* a running job has its own line under the health bar: chat lines go below it */
+body.urban.has-job .chat:not(.open) { top: 84px; }
+body.urban.touch.has-job .chat:not(.open) { top: 84px; }

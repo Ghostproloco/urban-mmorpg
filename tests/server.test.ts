@@ -1342,16 +1342,6 @@ describe("trading swords between players", () => {
       expect(last(A.c, "gone")?.reason).toMatch(/caducó/); send(g, A.p, { t: "trade", op: "accept", id }); expect(A.p.weapons).not.toContain("sword");
     } finally { vi.useRealTimers(); }
   });
-  it("tutorial reward: registered accounts, after buying a first weapon, once", async () => {
-    const store = new FileStore(`/tmp/urban-tut-${Date.now()}.json`); await store.init();
-    const user = await store.createUser("Newbie", "hash", { head: "default", body: "default" });
-    const g = new Game(map, meta, store), c = fakeConn();
-    const p = new Player("nb", user.name, user.look, c, map.spawns[0].x, map.spawns[0].y, user.id); g.join(p); p.money = 100;
-    send(g, p, { t: "tutorial" }); expect(p.money).toBe(100);                       // no weapon bought yet
-    p.weapons.push("bat"); send(g, p, { t: "tutorial" }); expect(p.money).toBe(250);
-    send(g, p, { t: "tutorial" }); expect(p.money).toBe(250);                       // only once
-    const guest = mk("guesty"); g.join(guest.p); guest.p.weapons.push("bat"); guest.p.money = 5; send(g, guest.p, { t: "tutorial" }); expect(guest.p.money).toBe(5);
-  });
 });
 
 describe("NOCTURNA: vampire sniper with twin pistols and four buttons", () => {

@@ -24,6 +24,8 @@ export const MEDALS: MedalDef[] = [
   { id: "skater", name: "Skater", title: "Skater", text: "Haz un combo de 300 puntos en el Skatepark", icon: "skateboard", goal: 300, progress: n("skate_best") },
   { id: "host", name: "Anfitrión", title: "Anfitrión", text: "Ten 3 invitados a la vez en una fiesta en tu casa", icon: "house", goal: 3, progress: n("party_guests_best") },
   { id: "petlover", name: "Amigo de los animales", title: "Amigo de los animales", text: "Ten una mascota", icon: "friends", goal: 1, progress: (inv) => PETS.filter((p) => inv[`pet_${p.id}`]).length },
+  // new medals go at the END: the worn title is saved as a position in this list
+  { id: "neighbour", name: "Del barrio", title: "Del barrio", text: "Termina la misión de Nico", icon: "city", goal: 1, progress: n("intro_won") },
 ];
 export const MEDAL_BY_ID: Record<string, MedalDef> = Object.fromEntries(MEDALS.map((m) => [m.id, m]));
 export const medalEarned = (m: MedalDef, inv: Record<string, number>) => m.progress(inv) >= m.goal;

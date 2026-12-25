@@ -1,4 +1,5 @@
 import { Heist } from "./heist";
+import { IntroMission } from "./intro";
 import { SiegeWorld } from "./siege";
 import { BurningWorld } from "./burning";
 // Authoritative game simulation: validates movement, doors, combat and chat.
@@ -107,7 +108,6 @@ export class Player {
   timePlayed() { return this.playSeconds + Math.floor((Date.now() - this.sessionStarted) / 1000); }
 }
 
-const TUTORIAL_REWARD = 150;
 export class Game {
   world: CollisionWorld;
   /** called after the map changed (index.ts saves it to disk) */
@@ -139,6 +139,7 @@ export class Game {
   readonly rideTricks = new RideTricks(this);
   readonly parties = new HomeParties(this);
   heist = new Heist(this);
+  intro = new IntroMission(this);
   private nextRaid = 0;
   cars = new CarWorld(this);
   turf = new TurfWorld(this);
@@ -275,6 +276,7 @@ export class Game {
     if (process.env.DEV_COMMANDS === "1") p.admin = true;
     { const pet = PETS[(p.inv.pet_out ?? 0) - 1]; if (pet && p.inv[`pet_${pet.id}`]) p.pet = pet.id; }        // your pet comes back with you
     this.checkMedals(p);                                                            // what they already have (no notices)
+    this.intro.join(p);
     { const r = RIDES[(p.inv.ride_out ?? 0) - 1]; if (r && p.inv[`ride_${r.id}`]) p.ride = r.id; }             // and your board / bike
     const inPlot = homeAreaAt(this.map, p.x, p.y);
     if (this.world.playerBlocked(p.x, p.y) || (inPlot >= 0 && inPlot !== p.home?.plot)) { const s = this.spawnPoint(); p.x = s.x; p.y = s.y; }
@@ -349,7 +351,7 @@ export class Game {
       case "profile": return void this.onProfile(p, m.id);
       case "weapon": return this.onWeapon(p, m.op, m.id);
       case "trade": return this.onTrade(p, m);
-      case "tutorial": return this.onTutorial(p);
+      case "intro": return this.intro.handle(p, m.op);
       case "ability": return this.onAbility(p, m.n);
       case "home": return this.onHome(p, m);
       case "hat": return this.onHat(p, m.op, m.id);
@@ -1040,17 +1042,8 @@ export class Game {
     this.rcAdd("trade", `${seller.name} → ${p.name}: ${WEAPONS[t.give].name}${serial ? ` #${serial}` : ""}${t.askWeapon ? ` ⇄ ${WEAPONS[t.askWeapon].name}` : ""}${t.askMoney ? ` por $${t.askMoney}` : ""}`);
   }
 
-  /** the first-steps reward: once per registered account, after buying a first weapon */
-  private onTutorial(p: Player) {
-    const say = (text: string) => p.conn.send({ t: "notice", text });
-    if (!p.userId) return say("Regístrate para cobrar la recompensa del tutorial.");
-    if (p.inv.tutorial_done) return say("Ya cobraste la recompensa del tutorial.");
-    if (!p.weapons.some((w) => !START_WEAPONS.includes(w))) return say("Compra tu primera arma para cobrar la recompensa.");
-    p.inv.tutorial_done = 1; p.money += TUTORIAL_REWARD; this.wallet(p, TUTORIAL_REWARD); this.save(p);
-    say(`¡Tutorial completado! +$${TUTORIAL_REWARD}`);
-  }
-
   private expireDeliveries(){
+    this.intro.tick();
     for(const p of this.players.values()) if(p.delivery && p.delivery.until<=Date.now()){
       p.delivery=null;p.conn.send({t:"job",target:null});p.conn.send({t:"notice",text:"The pizza got cold. Return to a restaurant for a new delivery."});
     }
@@ -1069,6 +1062,7 @@ export class Game {
     p.money += d.reward;
     this.wallet(p, d.reward);
     p.conn.send({ t: "job", target: null });
+    this.intro.event(p, "job");
     p.conn.send({ t: "notice", text: `Delivered! +$${d.reward}` });
   }
 
@@ -1173,7 +1167,7 @@ export class Game {
         void this.store.saveKv("limited", this.limitedSold).catch((e) => console.error("save limited", e));
         this.broadcast({ t: "notice", text: `${p.name} bought ${w.name} #${n} of ${w.limited}!` });
       }
-      this.wallet(p); this.arsenal(p); this.save(p);
+      this.wallet(p); this.arsenal(p); this.save(p); this.intro.event(p, "weapon");
     } else if (op === "equip" && p.weapons.includes(w.id) ) {
       this.cancelCollection(p);p.cleanup=false;
       if (p.equipped !== w.id) this.nocReset(p);
